@@ -268,8 +268,9 @@
         chars: {},
       },
       runeParams: {
-        baseCritRate: 25,
-        baseCritDmg: 150,
+        baseCritRate: 28,
+        baseCritDmg: 190,
+        combatMode: 'party',
       },
       charRuneParams: {},
       charRunes: {},

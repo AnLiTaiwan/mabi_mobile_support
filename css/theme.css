@@ -578,6 +578,15 @@ html .px-badge {
   line-height: 1.25;
 }
 
+html .px-badge.block {
+  display: block;
+  line-height: var(--leading-ui);
+}
+
+html .px-badge.font-normal {
+  font-weight: 400;
+}
+
 html .px-tone-primary {
   background-color: rgb(var(--c-primary) / 0.15);
   color: rgb(var(--c-primary-text));
