@@ -749,6 +749,200 @@
     return slots;
   }
 
+  // Pre-calculated S1 class-specific community builds (Bahamut & KR Meta: Pursuit / Crit-Pursuit / Counting Combos)
+  const CLASS_S1_COMMUNITY_PRESETS = {
+    greatsword: [
+      {
+        suffix: 'pursuit_ice',
+        title: '結晶＋雪山・零神話冰凍追擊流',
+        desc: '巴哈大劍熱門追擊套：避開復仇攻擊%稀釋，以「結晶」冰凍同時觸發連擊與「雪山」+16%追擊，搭「龜裂之地＋盲眼預言者」達 67% 覺醒覆蓋（驗算 7.52x，較一般零神話套 +15.2%）。',
+        gear: {
+          weapon: 's1_w_crystal',
+          emblem: 's1_e_crackedearth',
+          armors: ['s1_a_overwhelming', 's1_a_delicate', 's1_a_blindprophet', 's1_a_snowmountain', 's1_a_ancientguard'],
+        },
+      },
+      {
+        suffix: 'pursuit_raid',
+        title: '結晶＋搖曳火焰・團本頂配追擊流',
+        desc: '大劍 S1 追擊流團本完全體：將雪山升級為塔巴勒塔斯團本「搖曳火焰」（追擊+22%＋前段30%追加攻擊，需配充電附魔），蓄力重斬二段跳傷極高（驗算 8.04x，+23.1%）。',
+        gear: {
+          weapon: 's1_w_crystal',
+          emblem: 's1_e_crackedearth',
+          armors: ['s1_a_overwhelming', 's1_a_delicate', 's1_a_blindprophet', 's1_a_flickerflame', 's1_a_ancientguard'],
+        },
+      },
+    ],
+    swordmaster: [
+      {
+        suffix: 'crit_pursuit',
+        title: '烈焰＋野火＋龜裂・暴追雙修一閃流',
+        desc: '巴哈劍術士進階實戰配置：平靜滿層劍氣已給足增傷，先以「烈焰＋野火」灼燒聯動撐高實效暴率至 63%+，確保「一閃／秘劍」暴擊同時觸發「龜裂之地」二段追擊（驗算 8.47x，+21.0%）。',
+        gear: {
+          weapon: 's1_w_flame',
+          emblem: 's1_e_crackedearth',
+          armors: ['s1_a_overwhelming', 's1_a_delicate', 's1_a_blindprophet', 's1_a_wildfire', 's1_a_ancientguard'],
+        },
+      },
+    ],
+    icemage: [
+      {
+        suffix: 'native_freeze_pursuit',
+        title: '天生冰凍・雪山＋搖曳雙追擊黑霜流',
+        desc: '冰法專屬紅利配置：天生常駐冰凍無須綁定結晶武器即可 100% 吃滿「雪山」，武器保留「霜風+」攻速與施法並雙搭「雪山＋搖曳火焰」，配合「冰河+」追擊雙倍疊層（驗算 11.06x，比拿結晶高 +19.2%）。',
+        gear: {
+          weapon: 's1_w_frostwind',
+          emblem: 's1_e_crackedearth',
+          armors: ['s1_a_overwhelming', 's1_a_delicate', 's1_a_blindprophet', 's1_a_snowmountain', 's1_a_flickerflame'],
+        },
+      },
+    ],
+    lightningmage: [
+      {
+        suffix: 'overcharge_pursuit',
+        title: '霜風+＋龜裂＋搖曳・22層過充追擊流',
+        desc: '雷法過充追擊優化版：保留「霜風+」蓄力引導速度維持疊層手感，徽章改採「龜裂之地＋盲眼預言者」搭團本「搖曳火焰」，與飾品「暴風雨+」電荷追擊完美乘算（驗算 12.99x，+13.4%）。',
+        gear: {
+          weapon: 's1_w_frostwind',
+          emblem: 's1_e_crackedearth',
+          armors: ['s1_a_overwhelming', 's1_a_delicate', 's1_a_blindprophet', 's1_a_flickerflame', 's1_a_ancientguard'],
+        },
+      },
+    ],
+    firemage: [
+      {
+        suffix: 'native_burn_crit',
+        title: '天生灼燒・野火＋遙遠高暴重砲流',
+        desc: '火法專屬紅利配置：天生灼燒免綁烈焰武器即可常駐觸發防具「野火」+14%暴率，搭配「霜風+＋遙遠之光＋覺醒三件套」將實效暴率推上 53%+ 穩定引爆火球重砲（驗算 9.39x）。',
+        gear: {
+          weapon: 's1_w_frostwind',
+          emblem: 's1_e_distantlight',
+          armors: ['s1_a_overwhelming', 's1_a_delicate', 's1_a_blindprophet', 's1_a_wildfire', 's1_a_ancientguard'],
+        },
+      },
+    ],
+    archer: [
+      {
+        suffix: 'pursuit_ice',
+        title: '結晶＋雪山＋龜裂・高頻連射追擊流',
+        desc: '巴哈弓手 156 錨組合高人氣流派：弓手高連打頻率極度契合追擊乘區，以「結晶＋雪山」冰凍聯動搭配「龜裂之地」67% 覺醒覆蓋，零神話零團本即可爆發（驗算 9.37x，+23.8%）。',
+        gear: {
+          weapon: 's1_w_crystal',
+          emblem: 's1_e_crackedearth',
+          armors: ['s1_a_overwhelming', 's1_a_delicate', 's1_a_blindprophet', 's1_a_snowmountain', 's1_a_ancientguard'],
+        },
+      },
+    ],
+    crossbow: [
+      {
+        suffix: 'bolt_crit_pursuit',
+        title: '劍舞+＋野火＋搖曳・爆裂電火追擊流',
+        desc: '弩手防稀釋暴追配置：利用爆裂弩箭灼燒常駐觸發「野火」暴率，武器採「劍舞+」補足攻擊%與暴率缺口，再疊加「龜裂之地＋搖曳火焰」雙追擊鏈（驗算 9.54x，+37.1%）。',
+        gear: {
+          weapon: 's1_w_sworddance',
+          emblem: 's1_e_crackedearth',
+          armors: ['s1_a_overwhelming', 's1_a_delicate', 's1_a_blindprophet', 's1_a_wildfire', 's1_a_flickerflame'],
+        },
+      },
+    ],
+    longbow: [
+      {
+        suffix: 'celestial_gemini',
+        title: '天體排列＋雙子星・計數疊層追擊流',
+        desc: '巴哈弓系專文推薦套裝：「雙子星」讓「天體排列」計數疊層翻倍加速暖機，搭配「超音波+」尋心箭音波追擊與團本「搖曳火焰」，五乘區極度均衡（驗算 9.09x，+34.3%）。',
+        gear: {
+          weapon: 's1_w_celestial',
+          emblem: 's1_e_distantlight',
+          armors: ['s1_a_gemini', 's1_a_overwhelming', 's1_a_delicate', 's1_a_blindprophet', 's1_a_flickerflame'],
+        },
+      },
+    ],
+    thief: [
+      {
+        suffix: 'basic_cdr_pursuit',
+        title: '遺忘+＋解決者+＋龜裂・極速突襲追擊流',
+        desc: '盜賊 S1 攻速追擊特化：保留「遺忘+」普攻減冷卻維持毒霧突襲循環，防具納入「解決者+」（攻速/普攻追擊+30%）配「龜裂之地＋搖曳火焰」（驗算 11.01x，+18.4%）。',
+        gear: {
+          weapon: 's1_w_oblivion',
+          emblem: 's1_e_crackedearth',
+          armors: ['s1_a_fixer', 's1_a_overwhelming', 's1_a_delicate', 's1_a_blindprophet', 's1_a_flickerflame'],
+        },
+      },
+    ],
+    dualblade: [
+      {
+        suffix: 'liberate_pursuit',
+        title: '結晶＋解決者+＋雪山・狂風連斬追擊流',
+        desc: '雙刀客 S1 大師徽章「解放」（普攻傷+50%）絕配流派：以「結晶＋雪山」冰凍追擊聯動加上「解決者+」30%攻速與普攻追擊，零神話即達破十倍率（驗算 10.44x，+18.9%）。',
+        gear: {
+          weapon: 's1_w_crystal',
+          emblem: 's1_e_crackedearth',
+          armors: ['s1_a_fixer', 's1_a_delicate', 's1_a_blindprophet', 's1_a_snowmountain', 's1_a_ancientguard'],
+        },
+      },
+    ],
+    fighter: [
+      {
+        suffix: 'combo_pursuit',
+        title: '遺忘+＋龜裂＋搖曳・極速連段追擊流',
+        desc: '格鬥家 S1 連段追擊流：「遺忘+」普攻刷技能冷卻搭配「武術家+」補齊攻擊%，再由「龜裂之地＋盲眼預言者＋搖曳火焰」放大連段三進追擊頻率（驗算 9.46x，+18.8%）。',
+        gear: {
+          weapon: 's1_w_oblivion',
+          emblem: 's1_e_crackedearth',
+          armors: ['s1_a_overwhelming', 's1_a_delicate', 's1_a_blindprophet', 's1_a_flickerflame', 's1_a_martialartist'],
+        },
+      },
+    ],
+    priest: [
+      {
+        suffix: 'spear_ice_pursuit',
+        title: '結晶＋雪山＋幻影+・神聖光矛追擊流',
+        desc: '巴哈治癒系專文點名輸出祭司配裝：以「結晶」冰凍觸發連擊與「雪山」追擊，同時利用神聖精神屬性觸發「幻影+」（攻+18%＋敵受傷+10%）（驗算 8.58x，零神話零團本）。',
+        gear: {
+          weapon: 's1_w_crystal',
+          emblem: 's1_e_crackedearth',
+          armors: ['s1_a_phantom', 's1_a_overwhelming', 's1_a_delicate', 's1_a_blindprophet', 's1_a_snowmountain'],
+        },
+      },
+    ],
+    monk: [
+      {
+        suffix: 'spirit_cdr_pursuit',
+        title: '遺忘+＋幻影+＋龜裂・氣功破防追擊流',
+        desc: '修道士 S1 輸出最佳解：修道士氣功屬精神攻擊可常駐觸發「幻影+」10%易傷，搭配「遺忘+」普攻減 CD 與「龜裂之地＋搖曳火焰」雙追擊放大三連掌（驗算 11.19x，+21.8%）。',
+        gear: {
+          weapon: 's1_w_oblivion',
+          emblem: 's1_e_crackedearth',
+          armors: ['s1_a_phantom', 's1_a_overwhelming', 's1_a_delicate', 's1_a_blindprophet', 's1_a_flickerflame'],
+        },
+      },
+    ],
+    darkmage: [
+      {
+        suffix: 'erosion_spirit_pursuit',
+        title: '劍舞+＋幻影+＋龜裂・黑槍侵蝕追擊流',
+        desc: '巴哈暗黑術士 S1 專文防稀釋版：以「劍舞+＋幻影+」撐滿攻擊%、暴率與精神 10% 易傷，搭配「龜裂之地＋搖曳火焰」強化黑槍高頻侵蝕追擊（驗算 10.64x，+22.6%）。',
+        gear: {
+          weapon: 's1_w_sworddance',
+          emblem: 's1_e_crackedearth',
+          armors: ['s1_a_phantom', 's1_a_overwhelming', 's1_a_delicate', 's1_a_blindprophet', 's1_a_flickerflame'],
+        },
+      },
+    ],
+    dancer: [
+      {
+        suffix: 'encore_ice_pursuit',
+        title: '結晶＋雪山＋龜裂・靈感連舞追擊流',
+        desc: '舞者 S1 大師徽章「靈感+」（疊層加暴率與追擊）特化流：以「結晶＋雪山」冰凍聯動搭配「龜裂之地＋覺醒三件套」，高機動舞步全程吃滿追擊收益（驗算 10.12x，+23.0%）。',
+        gear: {
+          weapon: 's1_w_crystal',
+          emblem: 's1_e_crackedearth',
+          armors: ['s1_a_overwhelming', 's1_a_delicate', 's1_a_blindprophet', 's1_a_snowmountain', 's1_a_ancientguard'],
+        },
+      },
+    ],
+  };
+
   function generateAllClassPresets() {
     const presets = [];
 
@@ -769,7 +963,7 @@
         });
       }
 
-      // S1 Presets (TW current: Mythic BiS + Zero-Mythic practical build)
+      // S1 Presets (TW current: Mythic BiS + Community Pursuit/Specialty Builds + Zero-Mythic practical build)
       if (cls.introSeason === 'S0' || cls.introSeason === 'S1') {
         const acc1 = getTop3AccIdsForClassSeason(cls.id, 'S1');
         presets.push({
@@ -780,6 +974,19 @@
           desc: `台服 S1 主流天花板（特化 ${cls.skillMod}｜細工 ${cls.gemPriority}）：結合塔巴勒塔斯團本與覺醒/永恆核心。`,
           slots: buildSlotMap(prof.S1, acc1),
         });
+
+        const communityList = CLASS_S1_COMMUNITY_PRESETS[cls.id] || [];
+        communityList.forEach((cp) => {
+          presets.push({
+            id: `preset_s1_${cls.id}_${cp.suffix}`,
+            classId: cls.id,
+            season: 'S1',
+            title: `${cls.icon} [S1 社群推薦] ${cls.name}：${cp.title}`,
+            desc: cp.desc,
+            slots: buildSlotMap(cp.gear, acc1),
+          });
+        });
+
         presets.push({
           id: `preset_s1_${cls.id}_practical`,
           classId: cls.id,

@@ -156,6 +156,24 @@
       (x) => x.rune.slot === 'emblem' && (x.rune.tags || []).includes('覺醒')
     );
     const hasBlindProphet = uniqueIds.has('s1_a_blindprophet');
+    const hasLongAwakenEmblem = uniqueIds.has('s1_e_crackedearth');
+    const hasSnowMountain = uniqueIds.has('s1_a_snowmountain');
+    const hasIceTrigger =
+      uniqueIds.has('s1_w_crystal') ||
+      uniqueIds.has('s1_w_echoingwrath') ||
+      uniqueIds.has('s1_a_elemental') ||
+      classId === 'icemage' ||
+      classId === 'mage';
+    const hasWildfire = uniqueIds.has('s1_a_wildfire');
+    const hasFireTrigger =
+      uniqueIds.has('s1_w_flame') ||
+      uniqueIds.has('s1_w_echoingwrath') ||
+      uniqueIds.has('s1_a_elemental') ||
+      classId === 'firemage' ||
+      classId === 'mage' ||
+      classId === 'crossbow';
+    const hasCelestialGemini =
+      uniqueIds.has('s1_w_celestial') && uniqueIds.has('s1_a_gemini');
     const erosionCount = equippedRunes.filter((x) => (x.rune.tags || []).includes('侵蝕套')).length;
     const hasEternalNight = uniqueIds.has('s2_e_eternalnight');
 
@@ -177,14 +195,51 @@
       let up = Math.min(1, Math.max(0.1, Number(rune.uptime ?? 1)));
       let synergyMult = 1.0;
 
-      // Awakening Set Synergy: 壓倒性力量 / 細膩手法 double during Emblem Awakening window
+      // 1) Blind Prophet reduces Emblem Awakening CD (90s -> 52s), significantly raising 35s Cracked Earth & 20s Emblem uptime
+      if (rune.slot === 'emblem' && (rune.tags || []).includes('覺醒') && hasBlindProphet) {
+        synergyMult = rune.id === 's1_e_crackedearth' ? 1.24 : 1.18;
+      }
+
+      // 2) Awakening Set Synergy: 壓倒性力量 / 細膩手法 double during Emblem Awakening window
       if ((rune.tags || []).includes('覺醒套') && rune.id !== 's1_a_blindprophet') {
         if (hasAwakenEmblem) {
-          synergyMult = hasBlindProphet ? 1.32 : 1.22; // 20s / 90s (or 20s / 52s with Blind Prophet) 2x stat window
+          synergyMult = hasBlindProphet
+            ? hasLongAwakenEmblem
+              ? 1.38
+              : 1.32
+            : hasLongAwakenEmblem
+            ? 1.26
+            : 1.22;
         }
       }
 
-      // S2 Erosion Set Synergy with Eternal Night emblem
+      // 3) S1 Ice Pursuit Synergy: 雪山 (+16% pursuit on frozen targets) with 結晶 / 迴盪震怒 / 元素調和 / 天生冰系職業
+      if (rune.id === 's1_a_snowmountain') {
+        if (hasIceTrigger) {
+          up = 0.98;
+          synergyMult = 1.12;
+        } else {
+          up = 0.55;
+        }
+      }
+
+      // 4) S1 Burn Crit Synergy: 野火 (+14% crit rate on burning targets) with 烈焰 / 迴盪震怒 / 元素調和 / 天生火系職業
+      if (rune.id === 's1_a_wildfire') {
+        if (hasFireTrigger) {
+          up = 0.98;
+          synergyMult = 1.12;
+        } else {
+          up = 0.55;
+        }
+      }
+
+      // 5) S1 Counting Stack Synergy: 天體排列 + 雙子星 (double stack trigger halves ramp-up time)
+      if (rune.id === 's1_w_celestial' && hasCelestialGemini) {
+        up = 0.96;
+        synergyMult = 1.12;
+      }
+
+      // 6) S2 Erosion Set Synergy with Eternal Night emblem
       if ((rune.tags || []).includes('侵蝕套') && hasEternalNight) {
         up = Math.min(1.0, up + 0.08);
         synergyMult = erosionCount >= 2 ? 1.12 : 1.06;
@@ -278,6 +333,12 @@
       hasAwakenArmor,
       hasAwakenEmblem,
       hasBlindProphet,
+      hasLongAwakenEmblem,
+      hasSnowMountain,
+      hasIceTrigger,
+      hasWildfire,
+      hasFireTrigger,
+      hasCelestialGemini,
       erosionCount,
       hasEternalNight,
       critOvercap,
@@ -753,9 +814,28 @@
     const synChips = [];
     if (stats.hasAwakenArmor && stats.hasAwakenEmblem) {
       synChips.push(
-        `<span class="px-2 py-0.5 border border-hero-accent/60 bg-black/35 text-[11px] font-bold text-hero-sub">✨ 覺醒套翻倍聯動中${
-          stats.hasBlindProphet ? ' (+盲眼減CD)' : ''
+        `<span class="px-2 py-0.5 border border-hero-accent/60 bg-black/35 text-[11px] font-bold text-hero-sub">✨ 覺醒套翻倍聯動${
+          stats.hasBlindProphet
+            ? stats.hasLongAwakenEmblem
+              ? ' (龜裂+盲眼67%高覆蓋)'
+              : ' (+盲眼減CD)'
+            : ''
         }</span>`
+      );
+    }
+    if (stats.hasSnowMountain && stats.hasIceTrigger) {
+      synChips.push(
+        `<span class="px-2 py-0.5 border border-hero-accent/60 bg-black/35 text-[11px] font-bold text-hero-sub">❄️ 冰凍追擊聯動 (雪山常駐)</span>`
+      );
+    }
+    if (stats.hasWildfire && stats.hasFireTrigger) {
+      synChips.push(
+        `<span class="px-2 py-0.5 border border-hero-accent/60 bg-black/35 text-[11px] font-bold text-hero-sub">🔥 灼燒暴擊聯動 (野火常駐)</span>`
+      );
+    }
+    if (stats.hasCelestialGemini) {
+      synChips.push(
+        `<span class="px-2 py-0.5 border border-hero-accent/60 bg-black/35 text-[11px] font-bold text-hero-sub">♊ 雙子星雙倍計數聯動</span>`
       );
     }
     if (stats.hasDefect && stats.hasEternity) {
@@ -816,9 +896,19 @@
         `<div class="p-2.5 px-badge px-tone-danger block w-full font-normal"><strong>⚠️ 暴擊率溢出警告：</strong>面板＋符文暴擊率達 <strong>${stats.rawCR.toFixed(1)}%</strong>（溢出 ${stats.critOvercap.toFixed(1)}% 無效），建議將暴率武器／防具換成暴傷（如光彩+／暴君／蛋白石聖杯）或追擊（搖曳火焰）。</div>`
       );
     }
+    if (stats.hasSnowMountain && !stats.hasIceTrigger) {
+      tips.push(
+        `<div class="p-2.5 px-badge px-tone-gold block w-full font-normal"><strong>💡 雪山缺少冰凍觸發源：</strong>此職業無自帶常駐冰凍，建議武器搭配「結晶／迴盪震怒」或防具「元素調和」以穩定常駐雪山 +16% 追擊率。</div>`
+      );
+    }
+    if (stats.hasWildfire && !stats.hasFireTrigger) {
+      tips.push(
+        `<div class="p-2.5 px-badge px-tone-gold block w-full font-normal"><strong>💡 野火缺少灼燒觸發源：</strong>此職業無自帶常駐灼燒，建議武器搭配「烈焰／迴盪震怒」或防具「元素調和」以穩定常駐野火 +14% 暴擊率。</div>`
+      );
+    }
     if (stats.hasAwakenArmor && !stats.hasAwakenEmblem) {
       tips.push(
-        `<div class="p-2.5 px-badge px-tone-gold block w-full font-normal"><strong>💡 覺醒套未觸發：</strong>已裝備覺醒套防具（壓倒性力量／細膩手法），請搭配具「覺醒」標籤的徽章（如遙遠之光、山脈君主、大魔法師、解放）以啟動 20 秒數值翻倍！</div>`
+        `<div class="p-2.5 px-badge px-tone-gold block w-full font-normal"><strong>💡 覺醒套未觸發：</strong>已裝備覺醒套防具（壓倒性力量／細膩手法），請搭配具「覺醒」標籤的徽章（如遙遠之光、龜裂之地、山脈君主、大魔法師、解放）以啟動數值翻倍！</div>`
       );
     }
     if (stats.hasDefect && !stats.hasEternity) {
