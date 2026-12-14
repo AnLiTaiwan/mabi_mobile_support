@@ -1,0 +1,2027 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="《瑪奇Mobile》多分身日常待辦、150+ 台服材料公用倉庫管理與全 21 職業符文配裝計算機，支援本機離線與自備 Firebase 雲端同步。" />
+  <title>瑪奇Mobile 分身管家 &amp; 符文配裝計算機</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='32' y='44' font-family='sans-serif' font-size='34' font-weight='800' text-anchor='middle' fill='white'%3EM%3C/text%3E%3C/svg%3E" />
+  <!-- 載入 Inter 字體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'PingFang TC', 'Microsoft JhengHei', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+    }
+    /* 自訂捲軸（護眼簡約風格） */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.6);
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 selection:bg-emerald-500/30">
+
+  <!-- ===================================================================== -->
+  <!-- 頂部固定導覽列與自動重置倒數計時器                                        -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-30 backdrop-blur-md bg-white/90 dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800 shadow-sm">
+    <div class="max-w-6xl mx-auto px-3 sm:px-4 py-2.5 space-y-2">
+
+      <!-- 第一排：標題、雲端同步燈號、操作快捷鈕 -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white font-extrabold text-sm shadow-sm shrink-0">
+            M
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-base font-extrabold tracking-tight truncate">瑪奇Mobile 分身管家</h1>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate hidden sm:block">分身日常自動重置・倉庫同步・符文配裝計算</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <!-- 雲端同步與備份按鈕 -->
+          <button onclick="openSyncModal()" id="btnSyncStatus" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-semibold transition-colors" title="雲端同步與備份">
+            <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span id="syncStatusText" class="hidden sm:inline">單機離線</span>
+            <span id="syncStatusShortText" class="sm:hidden">單機</span>
+          </button>
+
+          <!-- 角色管理 -->
+          <button onclick="openCharModal()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold transition-colors" title="管理角色">
+            👥 <span class="hidden sm:inline">角色</span>
+          </button>
+
+          <!-- 任務管理 -->
+          <button onclick="openTaskModal()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold transition-colors" title="管理任務清單">
+            📝 <span class="hidden sm:inline">任務</span>
+          </button>
+
+          <!-- 重置設定 -->
+          <button onclick="openSettingsModal()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold transition-colors" title="系統重置時間設定">
+            ⚙️
+          </button>
+
+          <!-- 深淺色切換 -->
+          <button onclick="toggleTheme()" id="btnThemeToggle" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold transition-colors" title="切換深色/淺色護眼模式">
+            🌙
+          </button>
+        </div>
+      </div>
+
+      <!-- 第二排：每日與每週系統重置即時倒數 -->
+      <div class="grid grid-cols-2 gap-2">
+        <div class="flex items-center justify-between px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+            <span class="text-[11px] sm:text-xs font-medium text-emerald-700 dark:text-emerald-300 truncate">每日重置</span>
+          </div>
+          <span id="dailyCountdown" class="font-mono text-xs sm:text-sm font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">--:--:--</span>
+        </div>
+
+        <div class="flex items-center justify-between px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/25">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+            <span class="text-[11px] sm:text-xs font-medium text-amber-700 dark:text-amber-300 truncate">每週重置</span>
+          </div>
+          <span id="weeklyCountdown" class="font-mono text-xs sm:text-sm font-bold text-amber-700 dark:text-amber-300 tabular-nums">-天 --:--:--</span>
+        </div>
+      </div>
+
+      <!-- 第三排：四大主導覽分頁 -->
+      <nav class="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/90">
+        <button onclick="switchMainTab('single')" id="tabSingle" class="py-1.5 px-2 text-xs sm:text-sm font-bold rounded-lg transition-all truncate">
+          👤 單角清單
+        </button>
+        <button onclick="switchMainTab('matrix')" id="tabMatrix" class="py-1.5 px-2 text-xs sm:text-sm font-bold rounded-lg transition-all truncate">
+          📊 總覽矩陣
+        </button>
+        <button onclick="switchMainTab('inventory')" id="tabInventory" class="py-1.5 px-2 text-xs sm:text-sm font-bold rounded-lg transition-all truncate">
+          🎒 背包倉庫
+        </button>
+        <a href="./runes.html" id="tabRunes" class="py-1.5 px-2 text-center text-xs sm:text-sm font-bold rounded-lg transition-all truncate text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+          🔮 符文配裝
+        </a>
+      </nav>
+
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- 主內容區域                                                             -->
+  <!-- ===================================================================== -->
+  <main class="max-w-6xl mx-auto px-3 sm:px-4 py-4 pb-16">
+
+    <!-- ==================== 視圖一：單角專注模式 ==================== -->
+    <section id="viewSingle" class="space-y-4">
+      <!-- 角色卡片橫向列 -->
+      <div id="charCardStrip" class="flex gap-2.5 overflow-x-auto pb-1.5 snap-x"></div>
+
+      <!-- 單角控制列：篩選、隱藏已完成、一鍵全勾 -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 shadow-sm flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5">
+          <button onclick="setTaskTypeFilter('all')" data-filter="all" class="task-filter-btn px-3 py-1.5 text-xs font-bold rounded-xl transition-colors">全部</button>
+          <button onclick="setTaskTypeFilter('daily')" data-filter="daily" class="task-filter-btn px-3 py-1.5 text-xs font-bold rounded-xl transition-colors">每日</button>
+          <button onclick="setTaskTypeFilter('weekly')" data-filter="weekly" class="task-filter-btn px-3 py-1.5 text-xs font-bold rounded-xl transition-colors">每週</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer select-none px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <input type="checkbox" id="chkHideCompleted" onchange="toggleHideCompleted(this.checked)" class="rounded accent-emerald-500 w-3.5 h-3.5" />
+            <span>隱藏已完成</span>
+          </label>
+          <button onclick="checkAllForSelectedChar(true)" class="px-2.5 py-1.5 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">
+            ✓ 一鍵全勾
+          </button>
+          <button onclick="checkAllForSelectedChar(false)" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors">
+            清空本角
+          </button>
+        </div>
+      </div>
+
+      <!-- 單角任務清單 -->
+      <div id="singleTaskList" class="space-y-2.5"></div>
+    </section>
+
+    <!-- ==================== 視圖二：全角色總覽矩陣 ==================== -->
+    <section id="viewMatrix" class="hidden space-y-3">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 shadow-sm flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5">
+          <button onclick="setTaskTypeFilter('all')" data-filter="all" class="task-filter-btn px-3 py-1.5 text-xs font-bold rounded-xl transition-colors">全部</button>
+          <button onclick="setTaskTypeFilter('daily')" data-filter="daily" class="task-filter-btn px-3 py-1.5 text-xs font-bold rounded-xl transition-colors">每日</button>
+          <button onclick="setTaskTypeFilter('weekly')" data-filter="weekly" class="task-filter-btn px-3 py-1.5 text-xs font-bold rounded-xl transition-colors">每週</button>
+        </div>
+        <div class="text-xs text-slate-500 dark:text-slate-400">
+          💡 點擊格子即可直接切換該角色完成狀態
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead id="matrixHead" class="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-xs"></thead>
+            <tbody id="matrixBody" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 視圖三：角色背包與公用倉庫 ==================== -->
+    <section id="viewInventory" class="hidden space-y-3">
+      <!-- 倉庫工具列 -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 shadow-sm space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <button onclick="setInvSubView('compare')" id="btnInvCompare" class="px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-all">倉庫與單角對照</button>
+            <button onclick="setInvSubView('grid')" id="btnInvGrid" class="px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-all">📦 遊戲格狀檢視</button>
+            <button onclick="setInvSubView('overview')" id="btnInvOverview" class="px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-all">全帳號總覽</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer select-none px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800">
+              <input type="checkbox" id="chkInvNonZeroOnly" onchange="toggleInvNonZeroOnly(this.checked)" class="rounded accent-emerald-500 w-3.5 h-3.5" />
+              <span>只顯示有庫存 (&gt;0)</span>
+            </label>
+            <span id="sharedLowStockCount" class="hidden text-xs font-bold px-2.5 py-1 rounded-xl bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30"></span>
+            <button onclick="openItemModal()" class="px-3 py-1.5 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">
+              ＋ 管理物品
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input type="text" id="invSearchInput" oninput="setInvSearch(this.value)" placeholder="搜尋 150+ 項實際材料（如：合金鋼錠、隕鐵、最高級皮革、淨淨蘑菇、高麗菜、魔力石）..." class="flex-1 px-3 py-1.5 text-xs sm:text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <div id="invStatsSummary" class="flex items-center px-3 py-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/70 shrink-0"></div>
+          </div>
+          <!-- 9 大真實材料分類標籤列（動態渲染） -->
+          <div id="invCategoryBar" class="flex items-center gap-1.5 flex-wrap"></div>
+        </div>
+      </div>
+
+      <!-- 對照視圖：左公用保管箱、右單角色背包 -->
+      <div id="invCompareContainer" class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <!-- 公用保管箱 -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 shadow-sm space-y-2.5">
+          <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
+            <div>
+              <h2 class="text-sm font-extrabold flex items-center gap-1.5">🏦 公用保管箱</h2>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">全帳號共用庫存・低於警戒值會亮橘燈</p>
+            </div>
+          </div>
+          <div id="sharedStorageList" class="space-y-2 max-h-[68vh] overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- 角色背包 -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 shadow-sm space-y-2.5">
+          <div class="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+            <h2 class="text-sm font-extrabold flex items-center gap-1.5 shrink-0">🎒 角色背包</h2>
+            <select id="invCharSelect" onchange="selectCharacter(this.value)" class="px-2.5 py-1 text-xs font-bold rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+          </div>
+          <div id="charBackpackList" class="space-y-2 max-h-[68vh] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+
+      <!-- 遊戲格狀檢視（仿公用保管箱方格排版） -->
+      <div id="invGridContainer" class="hidden space-y-3"></div>
+
+      <!-- 全帳號總覽表格 -->
+      <div id="invOverviewContainer" class="hidden"></div>
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- 各種互動彈窗 (Modal)                                                    -->
+  <!-- ===================================================================== -->
+
+  <!-- 1. 角色管理彈窗 -->
+  <div id="charModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-xl max-h-[88vh] flex flex-col shadow-2xl">
+      <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="text-sm sm:text-base font-extrabold">👥 角色與職業管理（跨頁同步）</h3>
+        <button onclick="closeModal('charModal')" class="w-8 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center font-bold">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-4">
+        <!-- 新增角色表單 -->
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2">
+          <div class="text-xs font-bold text-slate-600 dark:text-slate-300">新增角色</div>
+          <div class="flex flex-wrap gap-2">
+            <input type="text" id="newCharNameInput" placeholder="角色名稱（例：分身四號）" class="flex-1 min-w-[110px] px-3 py-1.5 text-xs sm:text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+            <select id="newCharClassInput" class="px-2.5 py-1.5 text-xs font-bold rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700"></select>
+            <input type="text" id="newCharTagInput" placeholder="標籤（例：換物工具人）" class="w-28 px-2.5 py-1.5 text-xs sm:text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+            <button onclick="addCharacter()" class="px-3.5 py-1.5 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white">新增</button>
+          </div>
+        </div>
+        <!-- 角色清單 -->
+        <div id="charModalList" class="space-y-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 任務管理彈窗 -->
+  <div id="taskModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-xl max-h-[90vh] flex flex-col shadow-2xl">
+      <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="text-sm sm:text-base font-extrabold">📝 每日／每週任務管理</h3>
+        <button onclick="closeModal('taskModal')" class="w-8 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center font-bold">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-4">
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span id="taskFormModeLabel" class="text-xs font-bold text-emerald-600 dark:text-emerald-400">新增任務</span>
+            <button id="btnCancelTaskEdit" onclick="resetTaskForm()" class="hidden text-xs text-slate-500 hover:underline">取消編輯</button>
+          </div>
+          <input type="hidden" id="editTaskId" />
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input type="text" id="taskTitleInput" placeholder="任務名稱（必填）" class="sm:col-span-2 px-3 py-1.5 text-xs sm:text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+            <select id="taskTypeInput" class="px-3 py-1.5 text-xs sm:text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+              <option value="daily">每日重置</option>
+              <option value="weekly">每週重置</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input type="text" id="taskNpcInput" placeholder="NPC 與地圖位置（選填）" class="px-3 py-1.5 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+            <input type="text" id="taskContentInput" placeholder="換取物／執行內容（選填）" class="px-3 py-1.5 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+          </div>
+          <input type="text" id="taskNoteInput" placeholder="自訂備註（選填，例：本尊丟倉庫給分身領）" class="w-full px-3 py-1.5 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+          <div class="flex justify-end">
+            <button onclick="saveTaskForm()" class="px-4 py-1.5 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white">儲存任務</button>
+          </div>
+        </div>
+        <div id="taskModalList" class="space-y-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 系統重置設定彈窗 -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md shadow-2xl">
+      <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="text-sm sm:text-base font-extrabold">⚙️ 系統自動重置設定</h3>
+        <button onclick="closeModal('settingsModal')" class="w-8 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center font-bold">✕</button>
+      </div>
+      <div class="p-4 space-y-4 text-xs sm:text-sm">
+        <div class="space-y-2">
+          <div class="font-bold">每日／每週重置時間（依裝置本地時區）</div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="text-[11px] text-slate-500">每週重置日</label>
+              <select id="settingWeeklyDay" class="mt-1 w-full px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700">
+                <option value="1">週一</option>
+                <option value="2">週二</option>
+                <option value="3">週三</option>
+                <option value="4">週四</option>
+                <option value="5">週五</option>
+                <option value="6">週六</option>
+                <option value="0">週日</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[11px] text-slate-500">重置小時</label>
+              <select id="settingResetHour" class="mt-1 w-full px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700"></select>
+            </div>
+            <div>
+              <label class="text-[11px] text-slate-500">重置分鐘</label>
+              <select id="settingResetMinute" class="mt-1 w-full px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700"></select>
+            </div>
+          </div>
+          <button onclick="saveResetSettings()" class="w-full py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white">儲存重置時間</button>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+          <div class="font-bold">手動測試重置（立即清空對應勾選）</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="manualTestReset('daily')" class="py-2 px-3 text-xs font-bold rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+              🔄 測試每日重置
+            </button>
+            <button onclick="manualTestReset('weekly')" class="py-2 px-3 text-xs font-bold rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+              🔄 測試每週重置
+            </button>
+          </div>
+          <div id="lastResetInfo" class="text-[11px] text-slate-500 dark:text-slate-400"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. 快速轉移物品彈窗 -->
+  <div id="transferModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md shadow-2xl">
+      <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="text-sm sm:text-base font-extrabold">🔁 物品快速轉移</h3>
+        <button onclick="closeModal('transferModal')" class="w-8 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center font-bold">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs sm:text-sm">
+        <input type="hidden" id="transferItemId" />
+        <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+          <span id="transferItemIcon" class="text-2xl">📦</span>
+          <div>
+            <div class="font-bold flex items-center gap-1.5">
+              <span id="transferItemName"></span>
+              <span id="transferBoundBadge" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-500 border border-rose-500/30">🔒角色綁定</span>
+            </div>
+            <div id="transferItemCat" class="text-[11px] text-slate-500"></div>
+          </div>
+        </div>
+
+        <div id="transferBoundWarning" class="hidden p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-300 text-xs">
+          ⚠️ 提醒：此物品在遊戲中通常為「角色綁定」無法存入公用保管箱，僅供手動紀錄調整使用。
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] text-slate-500">來源位置</label>
+            <select id="transferSourceSelect" onchange="updateTransferAvailable()" class="mt-1 w-full px-2.5 py-1.5 text-xs rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700"></select>
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-500">目標位置</label>
+            <select id="transferTargetSelect" class="mt-1 w-full px-2.5 py-1.5 text-xs rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700"></select>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between text-[11px] text-slate-500 mb-1">
+            <span>轉移數量</span>
+            <span>來源可用：<strong id="transferAvailableCount" class="font-mono text-emerald-500">0</strong></span>
+          </div>
+          <div class="flex gap-2">
+            <input type="number" id="transferAmountInput" min="1" value="1" class="flex-1 px-3 py-1.5 text-sm font-mono font-bold rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700" />
+            <button onclick="setTransferAll()" class="px-3 py-1.5 text-xs font-bold rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600">全部</button>
+          </div>
+        </div>
+
+        <button onclick="executeTransfer()" class="w-full py-2 text-xs sm:text-sm font-bold rounded-xl bg-sky-600 hover:bg-sky-500 text-white">確認轉移</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. 物品清單管理彈窗 -->
+  <div id="itemModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg max-h-[88vh] flex flex-col shadow-2xl">
+      <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="text-sm sm:text-base font-extrabold">📦 倉庫物品管理</h3>
+        <button onclick="closeModal('itemModal')" class="w-8 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center font-bold">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-4">
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2">
+          <div class="flex items-center justify-between">
+            <span id="itemFormModeLabel" class="text-xs font-bold text-emerald-600 dark:text-emerald-400">新增自訂物品</span>
+            <button id="btnCancelItemEdit" onclick="resetItemForm()" class="hidden text-xs text-slate-500 hover:underline">取消編輯</button>
+          </div>
+          <input type="hidden" id="editItemId" />
+          <div class="flex gap-2">
+            <input type="text" id="itemIconInput" value="📦" class="w-12 text-center px-2 py-1.5 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" title="Emoji 圖示" />
+            <input type="text" id="itemNameInput" placeholder="物品名稱" class="flex-1 px-3 py-1.5 text-xs sm:text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <select id="itemCatInput" class="px-2.5 py-1.5 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+              <option value="金屬與礦石">⛏️ 金屬與礦石</option>
+              <option value="木材與原木">🪵 木材與原木</option>
+              <option value="皮革與生皮">🧥 皮革與生皮</option>
+              <option value="布料與絲綢">🧵 布料與絲綢</option>
+              <option value="藥草與蘑菇">🌿 藥草與蘑菇</option>
+              <option value="藥品加工與昆蟲">🧪 藥品加工與昆蟲</option>
+              <option value="農漁食材與調味">🥕 農漁食材與調味</option>
+              <option value="常用換物料理">🍽️ 常用換物料理</option>
+              <option value="魔力石與副本耗材">💎 魔力石與副本耗材</option>
+              <option value="其他">📦 其他</option>
+            </select>
+            <input type="number" id="itemLowStockInput" min="0" value="0" placeholder="低庫存警戒值(0不提醒)" class="px-2.5 py-1.5 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+          </div>
+          <div class="flex items-center justify-between">
+            <label class="inline-flex items-center gap-1.5 text-xs cursor-pointer">
+              <input type="checkbox" id="itemBoundInput" class="rounded accent-rose-500" />
+              <span>標記為角色綁定</span>
+            </label>
+            <button onclick="saveItemForm()" class="px-3.5 py-1.5 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white">儲存物品</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input type="text" id="itemModalSearch" oninput="renderItemModalList()" placeholder="篩選下方清單..." class="flex-1 min-w-[140px] px-3 py-1.5 text-xs rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+          <button onclick="syncOfficialItems()" class="px-3 py-1.5 text-xs font-bold rounded-xl bg-sky-600 hover:bg-sky-500 text-white shrink-0" title="補齊所有官方實際材料且保留現有數量">
+            🔄 補齊官方全材料庫
+          </button>
+        </div>
+        <div id="itemModalList" class="space-y-1.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 共用資料與雲端同步模組（支援 file:/// 離線直開與 GitHub Pages 部署）      -->
+  <!-- ===================================================================== -->
+  <script src="./js/runes-data.js"></script>
+  <script src="./js/sync.js"></script>
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // 預設資料定義（瑪奇Mobile 分身待辦與 150+ 項台服實際材料）
+    // =========================================================================
+
+    const DEFAULT_TASKS = [
+      // 每日任務
+      { id: 't_d1', type: 'daily', title: '炒蔬菜換高級木材 (×2)', npc: '杜加德走廊・艾爾文', content: '炒蔬菜 ×1 → 高級木材 ×4（每日 2 次）', note: '本尊先煮好丟公用倉，分身領完直換' },
+      { id: 't_d2', type: 'daily', title: '蘋果鮮奶油蛋糕換高級布料+ (×1)', npc: '杜巴頓・潔米', content: '蘋果鮮奶油蛋糕 ×1 → 高級布料+ ×4', note: '料理 Lv.20 解鎖後每日必換' },
+      { id: 't_d3', type: 'daily', title: '沙威瑪換卓越繃帶', npc: '萊爾特丘陵・休馬斯', content: '沙威瑪 → 卓越繃帶', note: '省高難副本補品開銷' },
+      { id: 't_d4', type: 'daily', title: '城鎮 NPC 每日限購掃貨', npc: '各城鎮食材／雜貨商店', content: '買滿糖、白蘿蔔、辣椒粉、胡椒、空瓶', note: '囤起來供應料理 20～30 級衝等' },
+      { id: 't_d5', type: 'daily', title: '清日常副本＋分解裝備零件', npc: '每日任務／基礎地下城', content: '囤裝備分解零件與煉金術碎屑', note: '供本尊做卓越自動恢復藥水與魔法榴彈' },
+      { id: 't_d6', type: 'daily', title: '塞滿分身加工台（離線掛加工）', npc: '各加工台', content: '原木／麵粉／鮮奶油／蘑菇汁液前置', note: '解放本尊產能專心衝成品經驗' },
+      // 每週任務
+      { id: 't_w1', type: 'weekly', title: '庫漢買滿淨淨蘑菇汁液 (30次)', npc: '庫漢・基利安', content: '750 金幣/瓶，限購 30 次', note: '省下 2 小時煮汁液時間，全分身必買' },
+      { id: 't_w2', type: 'weekly', title: '艾明馬夏商店汁液掃貨', npc: '艾明馬夏商店', content: '買滿柔柔蘑菇汁液等每週限購', note: '推到艾明馬夏後必清' },
+      { id: 't_w3', type: 'weekly', title: '鱸魚辣魚湯換銀合金錠 (×1)', npc: '班克爾・艾頓', content: '鱸魚辣魚湯 ×1 → 銀合金錠 ×10', note: '料理 Lv.27 後開跑，大幅補金屬缺口' },
+      { id: 't_w4', type: 'weekly', title: '堤爾克那每週佈告欄卷軸', npc: '堤爾克那任務佈告欄', content: '專業營火套組(×3)／魔法榴彈部件(×3)', note: '單角穩拿 1,710+ 手工藝經驗與改良箱' },
+      { id: 't_w5', type: 'weekly', title: '每週料理看板任務', npc: '各城鎮任務佈告欄', content: '煎蛋、蘋果汁、美乃滋炒肉卷軸', note: '一週白拿 7,000+ 料理經驗' },
+      { id: 't_w6', type: 'weekly', title: '高獎勵週常副本／深淵討伐', npc: '每週副本入口', content: '賺金幣、零件與分身自用魔力石', note: '依各分身戰力挑打得過的難度' },
+    ];
+
+    // 《瑪奇Mobile》台服實際 9 大材料總類（含艾明馬夏 S1 版本與保管箱實物）
+    const ITEM_CATEGORIES = [
+      { key: '金屬與礦石', icon: '⛏️', label: '金屬與礦石' },
+      { key: '木材與原木', icon: '🪵', label: '木材與原木' },
+      { key: '皮革與生皮', icon: '🧥', label: '皮革與生皮' },
+      { key: '布料與絲綢', icon: '🧵', label: '布料與絲綢' },
+      { key: '藥草與蘑菇', icon: '🌿', label: '藥草與蘑菇' },
+      { key: '藥品加工與昆蟲', icon: '🧪', label: '藥品加工與昆蟲' },
+      { key: '農漁食材與調味', icon: '🥕', label: '農漁食材與調味' },
+      { key: '常用換物料理', icon: '🍽️', label: '常用換物料理' },
+      { key: '魔力石與副本耗材', icon: '💎', label: '魔力石與副本耗材' },
+      { key: '其他', icon: '📦', label: '其他' },
+    ];
+
+    const DEFAULT_ITEMS = [
+      // ==================== 1. 金屬與礦石（對照截圖一、二排 + 採礦冶煉全系列） ====================
+      { id: 'i_ingot_iron', icon: '🔷', name: '鐵錠', category: '金屬與礦石', lowStockAlert: 0, bound: false },
+      { id: 'i_ingot_steel', icon: '⬜', name: '鋼錠', category: '金屬與礦石', lowStockAlert: 0, bound: false },
+      { id: 'i_ingot_alloy', icon: '🟧', name: '合金鋼錠', category: '金屬與礦石', lowStockAlert: 10, bound: false },
+      { id: 'i_ingot_special', icon: '🟨', name: '特殊鋼錠', category: '金屬與礦石', lowStockAlert: 10, bound: false },
+      { id: 'i_silver', icon: '🪙', name: '銀合金錠', category: '金屬與礦石', lowStockAlert: 10, bound: false },
+      { id: 'i_ingot_meteor', icon: '☄️', name: '隕鐵錠', category: '金屬與礦石', lowStockAlert: 5, bound: false },
+      { id: 'i_ore_raw', icon: '🪨', name: '礦石', category: '金屬與礦石', lowStockAlert: 0, bound: false },
+      { id: 'i_ore_iron', icon: '💠', name: '鐵礦石', category: '金屬與礦石', lowStockAlert: 0, bound: false },
+      { id: 'i_ore_coal', icon: '⬛', name: '煤炭', category: '金屬與礦石', lowStockAlert: 30, bound: false },
+      { id: 'i_ore_copper', icon: '🟫', name: '銅礦石', category: '金屬與礦石', lowStockAlert: 0, bound: false },
+      { id: 'i_ore_cupronickel', icon: '🌕', name: '白銅礦石', category: '金屬與礦石', lowStockAlert: 0, bound: false },
+      { id: 'i_ore_silver', icon: '⚪', name: '銀礦石', category: '金屬與礦石', lowStockAlert: 0, bound: false },
+      { id: 'i_ore_meteor', icon: '☄️', name: '隕鐵礦石', category: '金屬與礦石', lowStockAlert: 0, bound: false },
+      { id: 'i_magic_stone_ore', icon: '🔮', name: '蘊含魔力的石頭', category: '金屬與礦石', lowStockAlert: 0, bound: false },
+      { id: 'i_stone', icon: '🪨', name: '石頭', category: '金屬與礦石', lowStockAlert: 0, bound: false },
+      { id: 'i_clay', icon: '🧱', name: '黏土', category: '金屬與礦石', lowStockAlert: 0, bound: false },
+      { id: 'i_tar', icon: '🛢️', name: '焦油', category: '金屬與礦石', lowStockAlert: 0, bound: false },
+      { id: 'i_nail', icon: '🔩', name: '釘子', category: '金屬與礦石', lowStockAlert: 0, bound: false },
+
+      // ==================== 2. 木材與原木（伐木 + 木材加工全系列） ====================
+      { id: 'i_wood_base', icon: '🪵', name: '木材', category: '木材與原木', lowStockAlert: 0, bound: false },
+      { id: 'i_wood_plus', icon: '🪵', name: '木材+', category: '木材與原木', lowStockAlert: 0, bound: false },
+      { id: 'i_wood', icon: '🪵', name: '高級木材', category: '木材與原木', lowStockAlert: 20, bound: false },
+      { id: 'i_wood_high_plus', icon: '🪵', name: '高級木材+', category: '木材與原木', lowStockAlert: 0, bound: false },
+      { id: 'i_wood_soft', icon: '🪵', name: '柔軟木材', category: '木材與原木', lowStockAlert: 0, bound: false },
+      { id: 'i_wood_hard', icon: '🪵', name: '堅硬木材', category: '木材與原木', lowStockAlert: 0, bound: false },
+      { id: 'i_wood_top', icon: '🪵', name: '最高級木材', category: '木材與原木', lowStockAlert: 0, bound: false },
+      { id: 'i_wood_top_plus', icon: '🪵', name: '最高級木材+', category: '木材與原木', lowStockAlert: 0, bound: false },
+      { id: 'i_log_base', icon: '🌲', name: '原木', category: '木材與原木', lowStockAlert: 0, bound: false },
+      { id: 'i_log_high', icon: '🌲', name: '高級原木', category: '木材與原木', lowStockAlert: 0, bound: false },
+      { id: 'i_log_high_plus', icon: '🌲', name: '高級原木+', category: '木材與原木', lowStockAlert: 0, bound: false },
+      { id: 'i_log_top', icon: '🌲', name: '最高級原木', category: '木材與原木', lowStockAlert: 0, bound: false },
+      { id: 'i_log_top_plus', icon: '🌲', name: '最高級原木+', category: '木材與原木', lowStockAlert: 0, bound: false },
+      { id: 'i_log_soft', icon: '🌳', name: '柔軟原木', category: '木材與原木', lowStockAlert: 0, bound: false },
+      { id: 'i_log_hard', icon: '🌳', name: '堅硬原木', category: '木材與原木', lowStockAlert: 0, bound: false },
+      { id: 'i_sap', icon: '💧', name: '樹液', category: '木材與原木', lowStockAlert: 0, bound: false },
+      { id: 'i_branch', icon: '🌿', name: '樹枝', category: '木材與原木', lowStockAlert: 0, bound: false },
+      { id: 'i_thunder_branch', icon: '⚡', name: '遭雷擊的樹枝', category: '木材與原木', lowStockAlert: 0, bound: false },
+      { id: 'i_gold_branch', icon: '✨', name: '黃金樹枝', category: '木材與原木', lowStockAlert: 1, bound: false },
+
+      // ==================== 3. 皮革與生皮（對照截圖三、四排 + 皮革加工全系列） ====================
+      { id: 'i_leather_base', icon: '🟫', name: '皮革', category: '皮革與生皮', lowStockAlert: 0, bound: false },
+      { id: 'i_leather_plus', icon: '🟧', name: '皮革+', category: '皮革與生皮', lowStockAlert: 0, bound: false },
+      { id: 'i_leather_high', icon: '🟩', name: '高級皮革', category: '皮革與生皮', lowStockAlert: 0, bound: false },
+      { id: 'i_leather_high_plus', icon: '🟩', name: '高級皮革+', category: '皮革與生皮', lowStockAlert: 0, bound: false },
+      { id: 'i_leather_top', icon: '🧥', name: '最高級皮革', category: '皮革與生皮', lowStockAlert: 0, bound: false },
+      { id: 'i_leather_top_plus', icon: '🧥', name: '最高級皮革+', category: '皮革與生皮', lowStockAlert: 0, bound: false },
+      { id: 'i_pelt_base', icon: '🧻', name: '生皮', category: '皮革與生皮', lowStockAlert: 0, bound: false },
+      { id: 'i_pelt_high', icon: '🧻', name: '高級生皮', category: '皮革與生皮', lowStockAlert: 0, bound: false },
+      { id: 'i_pelt_high_plus', icon: '🧻', name: '高級生皮+', category: '皮革與生皮', lowStockAlert: 0, bound: false },
+      { id: 'i_pelt_top', icon: '🧻', name: '最高級生皮', category: '皮革與生皮', lowStockAlert: 0, bound: false },
+      { id: 'i_pelt_top_plus', icon: '🧻', name: '最高級生皮+', category: '皮革與生皮', lowStockAlert: 0, bound: false },
+      { id: 'i_tannin', icon: '🧂', name: '單寧粉末', category: '皮革與生皮', lowStockAlert: 0, bound: false },
+      { id: 'i_glue', icon: '🧴', name: '膠', category: '皮革與生皮', lowStockAlert: 0, bound: false },
+
+      // ==================== 4. 布料與絲綢（剪羊毛、蜘蛛網 + 布料加工全系列） ====================
+      { id: 'i_cloth_base', icon: '🧶', name: '布料', category: '布料與絲綢', lowStockAlert: 0, bound: false },
+      { id: 'i_cloth_plus', icon: '🧶', name: '布料+', category: '布料與絲綢', lowStockAlert: 0, bound: false },
+      { id: 'i_cloth_high', icon: '🧵', name: '高級布料', category: '布料與絲綢', lowStockAlert: 0, bound: false },
+      { id: 'i_cloth', icon: '🧵', name: '高級布料+', category: '布料與絲綢', lowStockAlert: 10, bound: false },
+      { id: 'i_cloth_thick', icon: '🧣', name: '厚布料', category: '布料與絲綢', lowStockAlert: 0, bound: false },
+      { id: 'i_cloth_top', icon: '🧵', name: '最高級布料', category: '布料與絲綢', lowStockAlert: 0, bound: false },
+      { id: 'i_cloth_top_plus', icon: '🧵', name: '最高級布料+', category: '布料與絲綢', lowStockAlert: 0, bound: false },
+      { id: 'i_silk_base', icon: '🎀', name: '絲綢', category: '布料與絲綢', lowStockAlert: 0, bound: false },
+      { id: 'i_silk_high', icon: '🎀', name: '高級絲綢', category: '布料與絲綢', lowStockAlert: 0, bound: false },
+      { id: 'i_silk_top', icon: '🎀', name: '最高級絲綢', category: '布料與絲綢', lowStockAlert: 0, bound: false },
+      { id: 'i_wool_base', icon: '🐑', name: '羊毛', category: '布料與絲綢', lowStockAlert: 0, bound: false },
+      { id: 'i_wool_high', icon: '🐑', name: '高級羊毛', category: '布料與絲綢', lowStockAlert: 0, bound: false },
+      { id: 'i_wool_high_plus', icon: '🐑', name: '高級羊毛+', category: '布料與絲綢', lowStockAlert: 0, bound: false },
+      { id: 'i_wool_thick', icon: '🐑', name: '厚實羊毛', category: '布料與絲綢', lowStockAlert: 0, bound: false },
+      { id: 'i_wool_top', icon: '🐑', name: '最高級羊毛', category: '布料與絲綢', lowStockAlert: 0, bound: false },
+      { id: 'i_wool_top_plus', icon: '🐑', name: '最高級羊毛+', category: '布料與絲綢', lowStockAlert: 0, bound: false },
+      { id: 'i_cobweb', icon: '🕸️', name: '蜘蛛網', category: '布料與絲綢', lowStockAlert: 0, bound: false },
+      { id: 'i_cobweb_top', icon: '🕸️', name: '最高級蜘蛛網', category: '布料與絲綢', lowStockAlert: 0, bound: false },
+      { id: 'i_long_stem', icon: '🌾', name: '長莖', category: '布料與絲綢', lowStockAlert: 0, bound: false },
+      { id: 'i_plant_fiber', icon: '🌿', name: '植物纖維', category: '布料與絲綢', lowStockAlert: 0, bound: false },
+      { id: 'i_beeswax', icon: '🐝', name: '蜂蠟', category: '布料與絲綢', lowStockAlert: 0, bound: false },
+      { id: 'i_rope', icon: '🪢', name: '繩索', category: '布料與絲綢', lowStockAlert: 0, bound: false },
+      { id: 'i_rope_strong', icon: '🪢', name: '堅固繩索', category: '布料與絲綢', lowStockAlert: 0, bound: false },
+
+      // ==================== 5. 藥草與蘑菇（採藥全系列 + 茶葉加工） ====================
+      { id: 'i_herb_base', icon: '🌿', name: '藥草', category: '藥草與蘑菇', lowStockAlert: 0, bound: false },
+      { id: 'i_redherb', icon: '🌺', name: '血紅藥草', category: '藥草與蘑菇', lowStockAlert: 100, bound: false },
+      { id: 'i_herb_arrow', icon: '🌼', name: '箭花', category: '藥草與蘑菇', lowStockAlert: 0, bound: false },
+      { id: 'i_herb_mana', icon: '💠', name: '魔力藥草', category: '藥草與蘑菇', lowStockAlert: 0, bound: false },
+      { id: 'i_herb_grit', icon: '🌱', name: '毅力草', category: '藥草與蘑菇', lowStockAlert: 0, bound: false },
+      { id: 'i_flower_hide', icon: '🌸', name: '躲躲花', category: '藥草與蘑菇', lowStockAlert: 0, bound: false },
+      { id: 'i_flower_scar', icon: '🥀', name: '傷痕花', category: '藥草與蘑菇', lowStockAlert: 0, bound: false },
+      { id: 'i_herb_calm', icon: '🌿', name: '鎮靜草', category: '藥草與蘑菇', lowStockAlert: 0, bound: false },
+      { id: 'i_clover', icon: '🍀', name: '四葉草', category: '藥草與蘑菇', lowStockAlert: 0, bound: false },
+      { id: 'i_gold_clover', icon: '✨', name: '黃金四葉草', category: '藥草與蘑菇', lowStockAlert: 1, bound: false },
+      { id: 'i_bellflower', icon: '🔔', name: '風鈴草', category: '藥草與蘑菇', lowStockAlert: 0, bound: false },
+      { id: 'i_mush_sprout', icon: '🍄', name: '新芽蘑菇', category: '藥草與蘑菇', lowStockAlert: 0, bound: false },
+      { id: 'i_mush_strong', icon: '🍄', name: '壯壯蘑菇', category: '藥草與蘑菇', lowStockAlert: 0, bound: false },
+      { id: 'i_mush_whoosh', icon: '🍄', name: '咻咻蘑菇', category: '藥草與蘑菇', lowStockAlert: 0, bound: false },
+      { id: 'i_mush_clean', icon: '🍄', name: '淨淨蘑菇', category: '藥草與蘑菇', lowStockAlert: 0, bound: false },
+      { id: 'i_mush_amp', icon: '🍄', name: '增幅蘑菇', category: '藥草與蘑菇', lowStockAlert: 0, bound: false },
+      { id: 'i_mush_soft', icon: '🍄', name: '柔柔蘑菇', category: '藥草與蘑菇', lowStockAlert: 0, bound: false },
+      { id: 'i_moss_shiny', icon: '🌿', name: '閃閃發亮的苔蘚', category: '藥草與蘑菇', lowStockAlert: 0, bound: false },
+      { id: 'i_moss_gold', icon: '✨', name: '黃金苔蘚', category: '藥草與蘑菇', lowStockAlert: 1, bound: false },
+      { id: 'i_tea', icon: '🍵', name: '茶葉', category: '藥草與蘑菇', lowStockAlert: 20, bound: false },
+      { id: 'i_tea_dry', icon: '🍃', name: '乾燥茶葉', category: '藥草與蘑菇', lowStockAlert: 0, bound: false },
+      { id: 'i_tea_ferment', icon: '🍂', name: '發酵茶葉', category: '藥草與蘑菇', lowStockAlert: 0, bound: false },
+
+      // ==================== 6. 藥品加工與昆蟲（孢子、汁液、粉末、元素結晶、捕蟲） ====================
+      { id: 'i_spore_sprout', icon: '🫧', name: '新芽蘑菇孢子', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_spore_strong', icon: '🫧', name: '壯壯蘑菇孢子', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_spore_whoosh', icon: '🫧', name: '咻咻蘑菇孢子', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_spore_clean', icon: '🫧', name: '淨淨蘑菇孢子', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_spore_amp', icon: '🫧', name: '增幅蘑菇孢子', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_spore_soft', icon: '🫧', name: '柔柔蘑菇孢子', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_juice_sprout', icon: '🧪', name: '新芽蘑菇汁液', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_juice_strong', icon: '🧪', name: '壯壯蘑菇汁液', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_juice_whoosh', icon: '🧪', name: '咻咻蘑菇汁液', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_juice', icon: '🧪', name: '淨淨蘑菇汁液', category: '藥品加工與昆蟲', lowStockAlert: 20, bound: false },
+      { id: 'i_juice_amp', icon: '🧪', name: '增幅蘑菇汁液', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_softjuice', icon: '🟣', name: '柔柔蘑菇汁液', category: '藥品加工與昆蟲', lowStockAlert: 10, bound: false },
+      { id: 'i_pwd_strong', icon: '🧂', name: '壯壯蘑菇粉末', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_pwd_hide', icon: '🧂', name: '躲躲花粉末', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_pwd_scar', icon: '🧂', name: '傷痕花粉末', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_pwd_calm', icon: '🧂', name: '鎮靜草粉末', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_pwd_phantom', icon: '✨', name: '幻影粉末', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_crys_light', icon: '🌟', name: '光輝結晶', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_crys_fire', icon: '🔥', name: '火苗結晶', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_crys_ice', icon: '❄️', name: '冰霜結晶', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_crys_elec', icon: '⚡', name: '電氣結晶', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_crys_seal', icon: '🔮', name: '封印結晶', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_detonator', icon: '💣', name: '魔力起爆劑', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_bug_butterfly', icon: '🦋', name: '白花蝶', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_bug_ladybug', icon: '🐞', name: '錢幣瓢蟲', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_bug_firefly', icon: '🪲', name: '滴答螢火蟲', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_bug_beetle', icon: '🪲', name: '獨角仙', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_bug_larva', icon: '🐛', name: '幼蟲', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_bug_ghost', icon: '🪲', name: '幽靈螢火蟲', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_bug_sunset', icon: '🦋', name: '夕陽蝴蝶', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_bug_frost', icon: '🪲', name: '白霜金龜子', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_bug_moth', icon: '🦋', name: '落葉蛾', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_bug_dusk', icon: '🪰', name: '黃昏蜻蜓', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+      { id: 'i_bug_dragonfly', icon: '🪰', name: '蝴蝶蜻蜓', category: '藥品加工與昆蟲', lowStockAlert: 0, bound: false },
+
+      // ==================== 7. 農漁食材與調味（收割、鋤地、畜牧、釣魚、食材加工、商店限購） ====================
+      { id: 'i_crop_potato', icon: '🥔', name: '馬鈴薯', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_crop_onion', icon: '🧅', name: '洋蔥', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_crop_cabbage', icon: '🥬', name: '高麗菜', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_crop_parsnip', icon: '🥕', name: '防風草', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_crop_pumpkin', icon: '🎃', name: '南瓜', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_crop_wheat', icon: '🌾', name: '小麥', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_crop_corn', icon: '🌽', name: '玉米', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_crop_soy', icon: '🫘', name: '黃豆', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_crop_rice', icon: '🌾', name: '稻米', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_crop_apple', icon: '🍎', name: '蘋果', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_ing_egg', icon: '🥚', name: '雞蛋', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_ing_milk', icon: '🥛', name: '牛奶', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_ing_meat', icon: '🥩', name: '肉', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_ing_leanmeat', icon: '🍗', name: '清淡的肉', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_ing_water', icon: '💧', name: '裝水的瓶子', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_ing_ice', icon: '🧊', name: '冰', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_fish_shell', icon: '🦪', name: '貝類', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_fish_bass', icon: '🐟', name: '鱸魚', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_fish_crucian', icon: '🐟', name: '銀鯽魚', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_fish_trout', icon: '🐟', name: '彩虹鱒魚', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_fish_salmon', icon: '🐟', name: '鮭魚', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_fish_mackerel', icon: '🐟', name: '鯖魚', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_fish_catfish', icon: '🐟', name: '鯰魚', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_fish_goldscale', icon: '🐠', name: '金鱗魚', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_proc_mayo', icon: '🥫', name: '美乃滋', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_proc_flour', icon: '🌾', name: '麵粉', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_proc_cheese', icon: '🧀', name: '起司', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_proc_noodle', icon: '🍜', name: '麵', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_proc_cream', icon: '🍦', name: '鮮奶油', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_proc_tofu', icon: '🧈', name: '豆腐', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_proc_soymilk', icon: '🥛', name: '豆乳', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_proc_rice', icon: '🍚', name: '白飯', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_sugar', icon: '🧂', name: '糖', category: '農漁食材與調味', lowStockAlert: 30, bound: false },
+      { id: 'i_spice_salt', icon: '🧂', name: '鹽', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_spice_pepper', icon: '🌶️', name: '胡椒', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_spice_oil', icon: '🫗', name: '食用油', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_spice_garlic', icon: '🧄', name: '大蒜', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_spice_radish', icon: '🥬', name: '白蘿蔔', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_spice_chili', icon: '🌶️', name: '辣椒粉', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_spice_lemon', icon: '🍋', name: '檸檬', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_spice_tomato', icon: '🍅', name: '番茄', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_spice_strawberry', icon: '🍓', name: '草莓', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+      { id: 'i_spice_curry', icon: '🍛', name: '咖哩粉', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+
+      // ==================== 8. 常用換物料理與補品成品 ====================
+      { id: 'i_veggie', icon: '🥗', name: '炒蔬菜', category: '常用換物料理', lowStockAlert: 16, bound: false },
+      { id: 'i_cake', icon: '🍰', name: '蘋果鮮奶油蛋糕', category: '常用換物料理', lowStockAlert: 8, bound: false },
+      { id: 'i_shawarma', icon: '🌯', name: '沙威瑪', category: '常用換物料理', lowStockAlert: 4, bound: false },
+      { id: 'i_soup', icon: '🍲', name: '鱸魚辣魚湯', category: '常用換物料理', lowStockAlert: 4, bound: false },
+      { id: 'i_curry', icon: '🍛', name: '咖哩飯', category: '常用換物料理', lowStockAlert: 4, bound: false },
+      { id: 'i_mayo_meat', icon: '🍖', name: '美乃滋炒肉', category: '常用換物料理', lowStockAlert: 0, bound: false },
+      { id: 'i_tea_corn', icon: '🍵', name: '玉米茶 (+1%生活經)', category: '常用換物料理', lowStockAlert: 0, bound: false },
+      { id: 'i_tea_green', icon: '🍵', name: '綠茶 (+2%生活經)', category: '常用換物料理', lowStockAlert: 0, bound: false },
+      { id: 'i_tea_black', icon: '🫖', name: '紅茶 (+3%生活經)', category: '常用換物料理', lowStockAlert: 0, bound: false },
+      { id: 'i_pot_ex', icon: '🍷', name: '卓越恢復藥水', category: '常用換物料理', lowStockAlert: 0, bound: false },
+      { id: 'i_pot_ex_auto', icon: '🧪', name: '卓越自動恢復藥水', category: '常用換物料理', lowStockAlert: 0, bound: false },
+      { id: 'i_bandage_ex', icon: '🩹', name: '卓越繃帶', category: '常用換物料理', lowStockAlert: 0, bound: false },
+
+      // ==================== 9. 魔力石與副本手工藝耗材 ====================
+      { id: 'i_parts', icon: '⚙️', name: '分解的裝備零件', category: '魔力石與副本耗材', lowStockAlert: 200, bound: false },
+      { id: 'i_alch', icon: '✨', name: '鍊金術碎屑', category: '魔力石與副本耗材', lowStockAlert: 100, bound: false },
+      { id: 'i_paper', icon: '📄', name: '紙', category: '魔力石與副本耗材', lowStockAlert: 0, bound: false },
+      { id: 'i_antimagic_pwd', icon: '🌫️', name: '抗魔石粉末', category: '魔力石與副本耗材', lowStockAlert: 0, bound: false },
+      { id: 'i_antimagic_pwd_hp', icon: '🌫️', name: '高級抗魔石粉末+', category: '魔力石與副本耗材', lowStockAlert: 0, bound: false },
+      { id: 'i_emulsifier', icon: '🧴', name: '強化秘藥乳化劑', category: '魔力石與副本耗材', lowStockAlert: 0, bound: false },
+      { id: 'i_deco_parts', icon: '🪑', name: '裝飾製作零件', category: '魔力石與副本耗材', lowStockAlert: 0, bound: false },
+      { id: 'i_lifestone', icon: '💎', name: '生命的魔力石', category: '魔力石與副本耗材', lowStockAlert: 0, bound: true },
+      { id: 'i_stone_ruin', icon: '💎', name: '廢墟的魔力石', category: '魔力石與副本耗材', lowStockAlert: 0, bound: true },
+      { id: 'i_stone_canyon', icon: '💎', name: '峽谷的魔力石', category: '魔力石與副本耗材', lowStockAlert: 0, bound: true },
+      { id: 'i_stone_mine', icon: '💎', name: '礦山的魔力石', category: '魔力石與副本耗材', lowStockAlert: 0, bound: true },
+      { id: 'i_stone_morph', icon: '💎', name: '變形的魔力石', category: '魔力石與副本耗材', lowStockAlert: 0, bound: true },
+      { id: 'i_frag_rage', icon: '🔥', name: '憤怒的碎片', category: '魔力石與副本耗材', lowStockAlert: 0, bound: false },
+      { id: 'i_frag_oblivion', icon: '🌀', name: '遺忘的碎片', category: '魔力石與副本耗材', lowStockAlert: 0, bound: false },
+      { id: 'i_frag_wild', icon: '🐾', name: '野性的碎片', category: '魔力石與副本耗材', lowStockAlert: 0, bound: false },
+    ];
+
+    // =========================================================================
+    // 應用程式狀態與 UI 暫存變數（資料儲存與雲端同步由 js/sync.js 統一管理）
+    // =========================================================================
+    let state = null;
+    let activeMainTab = 'single'; // single | matrix | inventory
+    let taskTypeFilter = 'all';   // all | daily | weekly
+    let invSubView = 'compare';   // compare | grid | overview
+    let invCategory = 'all';
+    let invSearch = '';
+    let invNonZeroOnly = false;
+    let invGridTarget = 'shared'; // 'shared' | charId
+
+    const DEFAULT_STARTER_SHARED_INV = {
+      i_ingot_alloy: 81,
+      i_ingot_special: 100,
+      i_silver: 26,
+      i_ingot_steel: 100,
+      i_ingot_iron: 13,
+      i_ingot_meteor: 5,
+      i_magic_stone_ore: 79,
+      i_ore_coal: 83,
+      i_ore_cupronickel: 116,
+      i_ore_raw: 12,
+      i_ore_silver: 113,
+      i_ore_copper: 103,
+      i_ore_iron: 4,
+      i_ore_meteor: 123,
+      i_leather_top: 39,
+      i_leather_base: 27,
+      i_leather_plus: 100,
+      i_leather_high: 100,
+      i_leather_high_plus: 100,
+      i_pelt_top: 103,
+      i_pelt_top_plus: 143,
+      i_veggie: 20,
+      i_juice: 30,
+      i_redherb: 150,
+      i_parts: 360,
+    };
+
+    // 工具函式委派至 MabiSync
+    const escapeHtml = (s) => window.MabiSync.escapeHtml(s);
+    const showToast = (msg, tone) => window.MabiSync.showToast(msg, tone);
+    const openModal = (id) => window.MabiSync.openModal(id);
+    const closeModal = (id) => window.MabiSync.closeModal(id);
+    const openConfirmModal = (title, msg, cb) => window.MabiSync.openConfirmModal(title, msg, cb);
+
+    function ensureDashboardState(merged) {
+      const now = new Date();
+      if (!Array.isArray(merged.tasks)) {
+        merged.tasks = window.MabiSync.deepClone(DEFAULT_TASKS);
+      }
+      if (!Array.isArray(merged.items) || merged.items.length === 0) {
+        merged.items = window.MabiSync.deepClone(DEFAULT_ITEMS);
+      }
+
+      // 新建立的空白存檔（尚未初始化過倉庫）自動載入預設示範庫存
+      if (
+        !merged._dashboardSeeded &&
+        Object.keys(merged.inventory?.shared || {}).length === 0 &&
+        Object.keys(merged.inventory?.chars || {}).length === 0
+      ) {
+        merged.inventory = {
+          shared: { ...DEFAULT_STARTER_SHARED_INV },
+          chars: { [merged.characters[0]?.id || 'c_main']: { i_lifestone: 28 } },
+        };
+        merged._dashboardSeeded = true;
+      } else {
+        merged._dashboardSeeded = true;
+      }
+
+      if (!merged.lastReset?.dailyKey) {
+        merged.lastReset.dailyKey = getCurrentResetPeriodKey('daily', merged.settings, now);
+      }
+      if (!merged.lastReset?.weeklyKey) {
+        merged.lastReset.weeklyKey = getCurrentResetPeriodKey('weekly', merged.settings, now);
+      }
+
+      return merged;
+    }
+
+    // 計算「最近一次已發生的重置時間點」字串作為週期 Key
+    function getCurrentResetPeriodKey(type, settings, now = new Date()) {
+      const h = Number(settings.resetHour ?? 6);
+      const m = Number(settings.resetMinute ?? 0);
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0, 0);
+      if (type === 'daily') {
+        if (now < d) d.setDate(d.getDate() - 1);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}_${h}:${m}`;
+      } else {
+        const targetDay = Number(settings.weeklyDay ?? 1);
+        let diff = (d.getDay() - targetDay + 7) % 7;
+        d.setDate(d.getDate() - diff);
+        if (now < d) d.setDate(d.getDate() - 7);
+        return `W_${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}_${h}:${m}`;
+      }
+    }
+
+    function getNextResetDate(type, settings, now = new Date()) {
+      const h = Number(settings.resetHour ?? 6);
+      const m = Number(settings.resetMinute ?? 0);
+      const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0, 0);
+      if (type === 'daily') {
+        if (target <= now) target.setDate(target.getDate() + 1);
+        return target;
+      } else {
+        const targetDay = Number(settings.weeklyDay ?? 1);
+        let diff = (targetDay - target.getDay() + 7) % 7;
+        target.setDate(target.getDate() + diff);
+        if (target <= now) target.setDate(target.getDate() + 7);
+        return target;
+      }
+    }
+
+    function checkAutoReset(now = new Date()) {
+      if (!state) return;
+      const curDailyKey = getCurrentResetPeriodKey('daily', state.settings, now);
+      const curWeeklyKey = getCurrentResetPeriodKey('weekly', state.settings, now);
+      let didResetDaily = false;
+      let didResetWeekly = false;
+
+      if (state.lastReset.dailyKey !== curDailyKey) {
+        clearChecksByType('daily');
+        state.lastReset.dailyKey = curDailyKey;
+        state.lastReset.dailyAt = now.toISOString();
+        didResetDaily = true;
+      }
+      if (state.lastReset.weeklyKey !== curWeeklyKey) {
+        clearChecksByType('weekly');
+        state.lastReset.weeklyKey = curWeeklyKey;
+        state.lastReset.weeklyAt = now.toISOString();
+        didResetWeekly = true;
+      }
+
+      if (didResetDaily || didResetWeekly) {
+        saveState();
+        renderAll();
+        const label = didResetDaily && didResetWeekly ? '每日與每週清單' : didResetDaily ? '每日清單' : '每週清單';
+        showToast(`⏰ 系統時間已到，已自動刷新${label}！`, 'amber');
+      }
+    }
+
+    function clearChecksByType(type) {
+      const targetIds = new Set(state.tasks.filter((t) => t.type === type).map((t) => t.id));
+      Object.keys(state.checks || {}).forEach((cid) => {
+        if (!state.checks[cid]) return;
+        targetIds.forEach((tid) => {
+          delete state.checks[cid][tid];
+        });
+      });
+    }
+
+    function updateCountdowns() {
+      if (!state) return;
+      const now = new Date();
+      checkAutoReset(now);
+
+      const nextDaily = getNextResetDate('daily', state.settings, now);
+      const nextWeekly = getNextResetDate('weekly', state.settings, now);
+
+      const fmtHMS = (ms) => {
+        const sec = Math.max(0, Math.floor(ms / 1000));
+        const hh = Math.floor(sec / 3600);
+        const mm = Math.floor((sec % 3600) / 60);
+        const ss = sec % 60;
+        return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+      };
+
+      const dDiff = nextDaily - now;
+      const wDiff = nextWeekly - now;
+      const wDays = Math.floor(wDiff / 86400000);
+      const wRem = wDiff % 86400000;
+
+      document.getElementById('dailyCountdown').textContent = fmtHMS(dDiff);
+      document.getElementById('weeklyCountdown').textContent = `${wDays}天 ${fmtHMS(wRem)}`;
+    }
+
+    // =========================================================================
+    // 狀態儲存（委派至 js/sync.js）與主分頁切換控制
+    // =========================================================================
+    function saveState(immediateCloud = false) {
+      window.MabiSync.saveState({ immediateCloud });
+    }
+
+    function switchMainTab(tab, updateHash = true) {
+      if (tab === 'runes') {
+        window.location.href = './runes.html';
+        return;
+      }
+      activeMainTab = tab;
+      const tabs = [
+        { key: 'single', btn: 'tabSingle', view: 'viewSingle' },
+        { key: 'matrix', btn: 'tabMatrix', view: 'viewMatrix' },
+        { key: 'inventory', btn: 'tabInventory', view: 'viewInventory' },
+      ];
+      tabs.forEach((t) => {
+        const isAct = t.key === tab;
+        const btnEl = document.getElementById(t.btn);
+        const viewEl = document.getElementById(t.view);
+        if (btnEl) {
+          btnEl.className = `py-1.5 px-2 text-xs sm:text-sm font-bold rounded-lg transition-all truncate ${
+            isAct
+              ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-300 shadow-sm'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+          }`;
+        }
+        if (viewEl) viewEl.classList.toggle('hidden', !isAct);
+      });
+      if (updateHash && window.history?.replaceState) {
+        window.history.replaceState(null, '', `#${tab}`);
+      }
+      renderAll();
+    }
+
+    function selectCharacter(charId) {
+      if (!state.characters.some((c) => c.id === charId)) return;
+      state.selectedCharId = charId;
+      saveState();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 視圖一 & 視圖二：單角清單與全角色總覽矩陣
+    // =========================================================================
+    function isTaskChecked(charId, taskId) {
+      return Boolean(state.checks?.[charId]?.[taskId]);
+    }
+
+    function toggleCheck(charId, taskId) {
+      if (!state.checks[charId]) state.checks[charId] = {};
+      if (state.checks[charId][taskId]) delete state.checks[charId][taskId];
+      else state.checks[charId][taskId] = true;
+      saveState();
+      renderAll();
+    }
+
+    function setTaskTypeFilter(filter) {
+      taskTypeFilter = filter;
+      renderAll();
+    }
+
+    function toggleHideCompleted(flag) {
+      state.settings.hideCompleted = Boolean(flag);
+      saveState();
+      renderSingleView();
+    }
+
+    function checkAllForSelectedChar(checked) {
+      const cid = state.selectedCharId;
+      if (!state.checks[cid]) state.checks[cid] = {};
+      const visibleTasks = state.tasks.filter((t) => taskTypeFilter === 'all' || t.type === taskTypeFilter);
+      visibleTasks.forEach((t) => {
+        if (checked) state.checks[cid][t.id] = true;
+        else delete state.checks[cid][t.id];
+      });
+      saveState();
+      renderAll();
+      showToast(checked ? '已一鍵勾選目前篩選任務！' : '已清空目前角色對應勾選', checked ? 'emerald' : 'slate');
+    }
+
+    function calcCharProgress(charId) {
+      const dailyTasks = state.tasks.filter((t) => t.type === 'daily');
+      const weeklyTasks = state.tasks.filter((t) => t.type === 'weekly');
+      const dailyDone = dailyTasks.filter((t) => isTaskChecked(charId, t.id)).length;
+      const weeklyDone = weeklyTasks.filter((t) => isTaskChecked(charId, t.id)).length;
+      return {
+        dailyDone,
+        dailyTotal: dailyTasks.length,
+        weeklyDone,
+        weeklyTotal: weeklyTasks.length,
+      };
+    }
+
+    function updateTaskFilterButtons() {
+      document.querySelectorAll('.task-filter-btn').forEach((btn) => {
+        const isAct = btn.getAttribute('data-filter') === taskTypeFilter;
+        btn.className = `task-filter-btn px-3 py-1.5 text-xs font-bold rounded-xl transition-colors ${
+          isAct
+            ? 'bg-emerald-600 text-white shadow-sm'
+            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+        }`;
+      });
+    }
+
+    function renderSingleView() {
+      updateTaskFilterButtons();
+      const chkHide = document.getElementById('chkHideCompleted');
+      if (chkHide) chkHide.checked = Boolean(state.settings.hideCompleted);
+
+      // 渲染上方角色進度條卡片列
+      const stripEl = document.getElementById('charCardStrip');
+      stripEl.innerHTML = state.characters
+        .map((c) => {
+          const isSelected = c.id === state.selectedCharId;
+          const cls = window.MabiRunesData?.findClassById(c.classId || 'fighter');
+          const p = calcCharProgress(c.id);
+          const dPct = p.dailyTotal ? Math.round((p.dailyDone / p.dailyTotal) * 100) : 100;
+          const wPct = p.weeklyTotal ? Math.round((p.weeklyDone / p.weeklyTotal) * 100) : 100;
+          return `
+            <button onclick="selectCharacter('${c.id}')" class="snap-start shrink-0 w-44 sm:w-52 text-left p-3 rounded-2xl border transition-all ${
+              isSelected
+                ? 'bg-white dark:bg-slate-900 border-emerald-500 ring-2 ring-emerald-500/25 shadow-md'
+                : 'bg-white/75 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+            }">
+              <div class="flex items-center justify-between gap-1.5">
+                <span class="text-sm font-extrabold truncate">${escapeHtml(c.name)}</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">${escapeHtml(c.tag)}</span>
+              </div>
+              ${cls ? `<div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 truncate">${cls.icon} ${escapeHtml(cls.name)}</div>` : ''}
+              <div class="mt-2 space-y-1.5">
+                <div>
+                  <div class="flex justify-between text-[10px] font-semibold mb-0.5">
+                    <span class="text-emerald-600 dark:text-emerald-400">每日</span>
+                    <span class="font-mono">${p.dailyDone}/${p.dailyTotal}</span>
+                  </div>
+                  <div class="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                    <div class="h-full bg-emerald-500 rounded-full transition-all" style="width:${dPct}%"></div>
+                  </div>
+                </div>
+                <div>
+                  <div class="flex justify-between text-[10px] font-semibold mb-0.5">
+                    <span class="text-amber-600 dark:text-amber-400">每週</span>
+                    <span class="font-mono">${p.weeklyDone}/${p.weeklyTotal}</span>
+                  </div>
+                  <div class="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                    <div class="h-full bg-amber-500 rounded-full transition-all" style="width:${wPct}%"></div>
+                  </div>
+                </div>
+              </div>
+            </button>
+          `;
+        })
+        .join('');
+
+      // 渲染單角任務清單
+      const cid = state.selectedCharId;
+      const filtered = state.tasks.filter((t) => {
+        if (taskTypeFilter !== 'all' && t.type !== taskTypeFilter) return false;
+        if (state.settings.hideCompleted && isTaskChecked(cid, t.id)) return false;
+        return true;
+      });
+
+      const listEl = document.getElementById('singleTaskList');
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center text-xs sm:text-sm text-slate-400">
+            🎉 此分類任務已全數完成（或尚無任務）！
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filtered
+        .map((t) => {
+          const done = isTaskChecked(cid, t.id);
+          const isDaily = t.type === 'daily';
+          const badgeCls = isDaily
+            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+            : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30';
+          return `
+            <div onclick="toggleCheck('${cid}', '${t.id}')" class="cursor-pointer select-none p-3 sm:p-3.5 rounded-2xl border transition-all flex items-start gap-3 ${
+              done
+                ? 'bg-slate-50/70 dark:bg-slate-900/40 border-slate-200/70 dark:border-slate-800/70 opacity-65'
+                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-emerald-500/60 shadow-sm'
+            }">
+              <div class="mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition-colors ${
+                done
+                  ? 'bg-emerald-500 border-emerald-500 text-white'
+                  : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800'
+              }">
+                ${done ? '<span class="text-xs font-extrabold">✓</span>' : ''}
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md border shrink-0 ${badgeCls}">${isDaily ? '每日' : '每週'}</span>
+                  <span class="text-sm font-extrabold ${done ? 'line-through text-slate-400' : ''}">${escapeHtml(t.title)}</span>
+                </div>
+                ${t.npc ? `<div class="text-xs text-slate-500 dark:text-slate-400 mt-1">📍 ${escapeHtml(t.npc)}</div>` : ''}
+                ${t.content ? `<div class="text-xs text-slate-700 dark:text-slate-300 mt-0.5">${escapeHtml(t.content)}</div>` : ''}
+                ${t.note ? `<div class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">💡 ${escapeHtml(t.note)}</div>` : ''}
+              </div>
+              <button onclick="event.stopPropagation(); openTaskModalAndEdit('${t.id}')" class="px-2 py-1 text-xs rounded-lg text-slate-400 hover:text-emerald-500 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0" title="編輯任務">
+                ✎
+              </button>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function renderMatrixView() {
+      updateTaskFilterButtons();
+      const headEl = document.getElementById('matrixHead');
+      const bodyEl = document.getElementById('matrixBody');
+
+      headEl.innerHTML = `
+        <tr>
+          <th class="sticky left-0 z-10 bg-slate-100 dark:bg-slate-800 px-3 py-2.5 font-extrabold min-w-[180px] border-r border-slate-200 dark:border-slate-700">任務項目</th>
+          ${state.characters
+            .map((c) => {
+              const p = calcCharProgress(c.id);
+              return `
+                <th class="px-2.5 py-2 text-center min-w-[92px]">
+                  <div class="font-extrabold text-slate-800 dark:text-slate-100 truncate">${escapeHtml(c.name)}</div>
+                  <div class="text-[10px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">日${p.dailyDone}/${p.dailyTotal}・週${p.weeklyDone}/${p.weeklyTotal}</div>
+                </th>
+              `;
+            })
+            .join('')}
+        </tr>
+      `;
+
+      const filtered = state.tasks.filter((t) => taskTypeFilter === 'all' || t.type === taskTypeFilter);
+      if (filtered.length === 0) {
+        bodyEl.innerHTML = `<tr><td colspan="${state.characters.length + 1}" class="py-8 text-center text-xs text-slate-400">尚無對應分類任務</td></tr>`;
+        return;
+      }
+
+      bodyEl.innerHTML = filtered
+        .map((t) => {
+          const isDaily = t.type === 'daily';
+          const badgeCls = isDaily
+            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+            : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30';
+          return `
+            <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+              <td class="sticky left-0 z-10 bg-white dark:bg-slate-900 px-3 py-2.5 border-r border-slate-200 dark:border-slate-800">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[10px] font-bold px-1.5 rounded border shrink-0 ${badgeCls}">${isDaily ? '日' : '週'}</span>
+                  <span class="text-xs font-bold leading-snug">${escapeHtml(t.title)}</span>
+                </div>
+                ${t.npc ? `<div class="text-[10px] text-slate-400 truncate mt-0.5">${escapeHtml(t.npc)}</div>` : ''}
+              </td>
+              ${state.characters
+                .map((c) => {
+                  const done = isTaskChecked(c.id, t.id);
+                  return `
+                    <td class="px-2 py-2 text-center">
+                      <button onclick="toggleCheck('${c.id}', '${t.id}')" class="w-9 h-9 rounded-xl border text-sm font-extrabold transition-all ${
+                        done
+                          ? 'bg-emerald-500 border-emerald-500 text-white shadow-sm'
+                          : 'bg-slate-100/80 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-400 hover:border-emerald-500'
+                      }">
+                        ${done ? '✓' : ''}
+                      </button>
+                    </td>
+                  `;
+                })
+                .join('')}
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    // =========================================================================
+    // 視圖三：角色背包與公用保管箱管理（對照、遊戲格狀、全帳號總覽）
+    // =========================================================================
+    function getItemCount(locKey, itemId) {
+      if (locKey === 'shared') return Number(state.inventory.shared?.[itemId] || 0);
+      return Number(state.inventory.chars?.[locKey]?.[itemId] || 0);
+    }
+
+    function setItemCount(locKey, itemId, val) {
+      const safeVal = Math.max(0, Math.floor(Number(val) || 0));
+      if (locKey === 'shared') {
+        if (!state.inventory.shared) state.inventory.shared = {};
+        if (safeVal === 0) delete state.inventory.shared[itemId];
+        else state.inventory.shared[itemId] = safeVal;
+      } else {
+        if (!state.inventory.chars) state.inventory.chars = {};
+        if (!state.inventory.chars[locKey]) state.inventory.chars[locKey] = {};
+        if (safeVal === 0) delete state.inventory.chars[locKey][itemId];
+        else state.inventory.chars[locKey][itemId] = safeVal;
+      }
+      saveState();
+      renderInventoryView();
+    }
+
+    function adjustItemCount(locKey, itemId, delta) {
+      const cur = getItemCount(locKey, itemId);
+      setItemCount(locKey, itemId, Math.max(0, cur + delta));
+    }
+
+    function setInvSubView(view) {
+      invSubView = view;
+      renderInventoryView();
+    }
+
+    function setInvCategory(cat) {
+      invCategory = cat;
+      renderInventoryView();
+    }
+
+    function setInvSearch(val) {
+      invSearch = val || '';
+      renderInventoryView();
+    }
+
+    function toggleInvNonZeroOnly(flag) {
+      invNonZeroOnly = Boolean(flag);
+      renderInventoryView();
+    }
+
+    function setInvGridTarget(target) {
+      invGridTarget = target;
+      renderInventoryView();
+    }
+
+    function getFilteredItemsForInventory(locFilterKey = null) {
+      const kw = invSearch.trim().toLowerCase();
+      return state.items.filter((item) => {
+        if (invCategory !== 'all' && item.category !== invCategory) return false;
+        if (kw && !item.name.toLowerCase().includes(kw) && !(item.category || '').toLowerCase().includes(kw)) return false;
+        if (invNonZeroOnly) {
+          if (locFilterKey) {
+            if (getItemCount(locFilterKey, item.id) <= 0) return false;
+          } else {
+            const total =
+              getItemCount('shared', item.id) +
+              state.characters.reduce((acc, c) => acc + getItemCount(c.id, item.id), 0);
+            if (total <= 0) return false;
+          }
+        }
+        return true;
+      });
+    }
+
+    function renderInventoryItemRow(item, locKey) {
+      const count = getItemCount(locKey, item.id);
+      const isLow = locKey === 'shared' && item.lowStockAlert > 0 && count < item.lowStockAlert;
+      return `
+        <div class="p-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 transition-colors ${
+          isLow
+            ? 'bg-orange-500/10 border-orange-500/40'
+            : 'bg-slate-50/80 dark:bg-slate-800/50 border-slate-200/80 dark:border-slate-700/70'
+        }">
+          <div class="flex items-center gap-2 min-w-0 flex-1">
+            <span class="text-lg shrink-0">${escapeHtml(item.icon || '📦')}</span>
+            <div class="min-w-0">
+              <div class="text-xs font-extrabold truncate flex items-center gap-1">
+                <span>${escapeHtml(item.name)}</span>
+                ${item.bound ? '<span class="text-[10px] px-1 rounded bg-rose-500/15 text-rose-500">🔒</span>' : ''}
+                ${isLow ? `<span class="text-[10px] px-1 rounded bg-orange-500/20 text-orange-600 dark:text-orange-300">低於 ${item.lowStockAlert}</span>` : ''}
+              </div>
+              <div class="text-[10px] text-slate-400 truncate">${escapeHtml(item.category || '其他')}</div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="adjustItemCount('${locKey}', '${item.id}', -10)" class="px-1.5 py-1 text-[11px] font-bold rounded-lg bg-slate-200/80 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600">-10</button>
+            <button onclick="adjustItemCount('${locKey}', '${item.id}', -1)" class="w-6 py-1 text-xs font-bold rounded-lg bg-slate-200/80 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600">-</button>
+            <input type="number" min="0" value="${count}" onchange="setItemCount('${locKey}', '${item.id}', this.value)" class="w-14 text-center py-1 text-xs font-mono font-extrabold rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+            <button onclick="adjustItemCount('${locKey}', '${item.id}', 1)" class="w-6 py-1 text-xs font-bold rounded-lg bg-slate-200/80 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600">+</button>
+            <button onclick="adjustItemCount('${locKey}', '${item.id}', 10)" class="px-1.5 py-1 text-[11px] font-bold rounded-lg bg-slate-200/80 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600">+10</button>
+            <button onclick="openTransferModal('${item.id}', '${locKey}')" class="px-2 py-1 text-xs font-bold rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 dark:text-sky-300" title="快速轉移">🔁</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderInventoryView() {
+      const activeBtn = 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm';
+      const inactiveBtn = 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+      document.getElementById('btnInvCompare').className = `px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${invSubView === 'compare' ? activeBtn : inactiveBtn}`;
+      document.getElementById('btnInvGrid').className = `px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${invSubView === 'grid' ? activeBtn : inactiveBtn}`;
+      document.getElementById('btnInvOverview').className = `px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${invSubView === 'overview' ? activeBtn : inactiveBtn}`;
+
+      document.getElementById('chkInvNonZeroOnly').checked = invNonZeroOnly;
+
+      // 低庫存警示統計
+      const lowCount = state.items.filter(
+        (item) => item.lowStockAlert > 0 && getItemCount('shared', item.id) < item.lowStockAlert
+      ).length;
+      const lowBadge = document.getElementById('sharedLowStockCount');
+      if (lowCount > 0) {
+        lowBadge.textContent = `⚠️ ${lowCount} 項低庫存`;
+        lowBadge.classList.remove('hidden');
+      } else {
+        lowBadge.classList.add('hidden');
+      }
+
+      // 分類按鈕列
+      const catBar = document.getElementById('invCategoryBar');
+      const allCats = [{ key: 'all', icon: '🗂️', label: '全部分類' }, ...ITEM_CATEGORIES];
+      catBar.innerHTML = allCats
+        .map((c) => {
+          const isAct = invCategory === c.key;
+          return `
+            <button onclick="setInvCategory('${c.key}')" class="px-2.5 py-1 text-[11px] font-bold rounded-xl border transition-all ${
+              isAct
+                ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-500/60'
+            }">
+              ${c.icon} ${c.label}
+            </button>
+          `;
+        })
+        .join('');
+
+      const sharedItems = getFilteredItemsForInventory(invNonZeroOnly ? 'shared' : null);
+      const allMatched = getFilteredItemsForInventory(null);
+      document.getElementById('invStatsSummary').textContent = `符合 ${allMatched.length} / 總計 ${state.items.length} 項`;
+
+      document.getElementById('invCompareContainer').classList.toggle('hidden', invSubView !== 'compare');
+      document.getElementById('invGridContainer').classList.toggle('hidden', invSubView !== 'grid');
+      document.getElementById('invOverviewContainer').classList.toggle('hidden', invSubView !== 'overview');
+
+      if (invSubView === 'compare') {
+        const charSel = document.getElementById('invCharSelect');
+        charSel.innerHTML = state.characters
+          .map((c) => `<option value="${c.id}" ${c.id === state.selectedCharId ? 'selected' : ''}>${escapeHtml(c.name)} (${escapeHtml(c.tag)})</option>`)
+          .join('');
+
+        const sharedListEl = document.getElementById('sharedStorageList');
+        sharedListEl.innerHTML =
+          sharedItems.length === 0
+            ? `<div class="text-center py-8 text-xs text-slate-400">找不到符合條件的公用保管箱物品</div>`
+            : sharedItems.map((item) => renderInventoryItemRow(item, 'shared')).join('');
+
+        const charItems = getFilteredItemsForInventory(invNonZeroOnly ? state.selectedCharId : null);
+        const charListEl = document.getElementById('charBackpackList');
+        charListEl.innerHTML =
+          charItems.length === 0
+            ? `<div class="text-center py-8 text-xs text-slate-400">找不到符合條件的角色背包物品</div>`
+            : charItems.map((item) => renderInventoryItemRow(item, state.selectedCharId)).join('');
+      } else if (invSubView === 'grid') {
+        if (invGridTarget !== 'shared' && !state.characters.some((c) => c.id === invGridTarget)) {
+          invGridTarget = 'shared';
+        }
+        const gridItems = getFilteredItemsForInventory(invNonZeroOnly ? invGridTarget : null);
+        const locs = [
+          { key: 'shared', label: '🏦 公用保管箱' },
+          ...state.characters.map((c) => ({ key: c.id, label: `🎒 ${c.name}` })),
+        ];
+        const totalStackCount = gridItems.filter((item) => getItemCount(invGridTarget, item.id) > 0).length;
+
+        document.getElementById('invGridContainer').innerHTML = `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${locs
+                  .map(
+                    (loc) => `
+                  <button onclick="setInvGridTarget('${loc.key}')" class="px-3 py-1.5 text-xs font-bold rounded-xl transition-all ${
+                    invGridTarget === loc.key
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  }">${escapeHtml(loc.label)}</button>
+                `
+                  )
+                  .join('')}
+              </div>
+              <div class="text-xs font-mono text-slate-500 dark:text-slate-400">
+                有庫存種類：<strong class="text-emerald-600 dark:text-emerald-400">${totalStackCount}</strong> / ${gridItems.length}
+              </div>
+            </div>
+
+            ${
+              gridItems.length === 0
+                ? `<div class="text-center py-10 text-xs text-slate-400">此倉庫尚無符合條件的物品</div>`
+                : `
+              <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2">
+                ${gridItems
+                  .map((item) => {
+                    const cnt = getItemCount(invGridTarget, item.id);
+                    const isLow = invGridTarget === 'shared' && item.lowStockAlert > 0 && cnt < item.lowStockAlert;
+                    return `
+                      <div class="p-2.5 rounded-2xl border flex flex-col justify-between gap-2 transition-all ${
+                        isLow
+                          ? 'bg-orange-500/10 border-orange-500/45'
+                          : cnt > 0
+                          ? 'bg-slate-50 dark:bg-slate-800/80 border-emerald-500/35'
+                          : 'bg-slate-50/40 dark:bg-slate-900/50 border-slate-200/80 dark:border-slate-800 opacity-75'
+                      }">
+                        <div class="flex items-start justify-between gap-1">
+                          <span class="text-2xl leading-none">${escapeHtml(item.icon || '📦')}</span>
+                          <span class="text-[9px] font-bold px-1.5 py-0.5 rounded-md ${
+                            item.bound
+                              ? 'bg-rose-500/15 text-rose-500'
+                              : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                          }">${item.bound ? '🔒綁' : '倉'}</span>
+                        </div>
+                        <div class="text-[11px] font-bold leading-tight line-clamp-2 min-h-[28px]">${escapeHtml(item.name)}</div>
+                        <div class="flex items-center gap-1">
+                          <button onclick="adjustItemCount('${invGridTarget}', '${item.id}', -1)" class="w-6 h-6 rounded-lg bg-slate-200/80 dark:bg-slate-700 text-xs font-bold shrink-0">-</button>
+                          <input type="number" min="0" value="${cnt}" onchange="setItemCount('${invGridTarget}', '${item.id}', this.value)" class="w-full min-w-0 text-center py-0.5 text-xs font-mono font-extrabold rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+                          <button onclick="adjustItemCount('${invGridTarget}', '${item.id}', 1)" class="w-6 h-6 rounded-lg bg-slate-200/80 dark:bg-slate-700 text-xs font-bold shrink-0">+</button>
+                        </div>
+                        <button onclick="openTransferModal('${item.id}', '${invGridTarget}')" class="w-full py-1 text-[10px] font-bold rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 dark:text-sky-300">
+                          🔁 轉移
+                        </button>
+                      </div>
+                    `;
+                  })
+                  .join('')}
+              </div>
+            `
+            }
+          </div>
+        `;
+      } else {
+        // 全帳號庫存總覽表
+        const rows = allMatched;
+        document.getElementById('invOverviewContainer').innerHTML = `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto max-h-[70vh]">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead class="sticky top-0 z-20 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
+                  <tr>
+                    <th class="sticky left-0 z-30 bg-slate-100 dark:bg-slate-800 px-3 py-2.5 font-extrabold min-w-[160px] border-r border-slate-200 dark:border-slate-700">材料名稱</th>
+                    <th class="px-2.5 py-2.5 text-center font-extrabold text-emerald-600 dark:text-emerald-400 min-w-[80px]">全帳號合計</th>
+                    <th class="px-2.5 py-2.5 text-center font-extrabold min-w-[80px]">🏦 公用倉</th>
+                    ${state.characters.map((c) => `<th class="px-2.5 py-2.5 text-center font-bold min-w-[78px]">${escapeHtml(c.name)}</th>`).join('')}
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                  ${
+                    rows.length === 0
+                      ? `<tr><td colspan="${state.characters.length + 3}" class="py-8 text-center text-slate-400">找不到符合條件的物品</td></tr>`
+                      : rows
+                          .map((item) => {
+                            const sharedCnt = getItemCount('shared', item.id);
+                            const charCnts = state.characters.map((c) => getItemCount(c.id, item.id));
+                            const total = sharedCnt + charCnts.reduce((a, b) => a + b, 0);
+                            return `
+                              <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                                <td class="sticky left-0 z-10 bg-white dark:bg-slate-900 px-3 py-2 border-r border-slate-200 dark:border-slate-800 font-bold">
+                                  <span class="mr-1">${escapeHtml(item.icon || '📦')}</span>${escapeHtml(item.name)}
+                                  ${item.bound ? '<span class="text-[10px] text-rose-500 ml-0.5">🔒</span>' : ''}
+                                </td>
+                                <td class="px-2.5 py-2 text-center font-mono font-extrabold text-emerald-600 dark:text-emerald-400">${total}</td>
+                                <td class="px-2.5 py-2 text-center font-mono ${sharedCnt > 0 ? 'font-bold' : 'text-slate-400'}">${sharedCnt}</td>
+                                ${charCnts
+                                  .map((cnt) => `<td class="px-2.5 py-2 text-center font-mono ${cnt > 0 ? 'font-bold' : 'text-slate-400'}">${cnt}</td>`)
+                                  .join('')}
+                              </tr>
+                            `;
+                          })
+                          .join('')
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // =========================================================================
+    // 管理彈窗邏輯：角色（含 21 職業對應）、任務、重置設定、轉移、物品
+    // =========================================================================
+    function getClassList() {
+      return window.MabiRunesData?.CLASSES || [{ id: 'fighter', name: '格鬥家', icon: '🥊' }];
+    }
+
+    function openCharModal() {
+      const classSel = document.getElementById('newCharClassInput');
+      if (classSel && !classSel.options.length && window.MabiRunesData) {
+        classSel.innerHTML = window.MabiRunesData.ARCHETYPES.map((arch) => {
+          const opts = window.MabiRunesData.CLASSES.filter((c) => c.archetype === arch.id)
+            .map((c) => `<option value="${c.id}">${c.icon} ${escapeHtml(c.name)}</option>`)
+            .join('');
+          return `<optgroup label="${escapeHtml(arch.name)}">${opts}</optgroup>`;
+        }).join('');
+      }
+      renderCharModalList();
+      openModal('charModal');
+    }
+
+    function addCharacter() {
+      const name = document.getElementById('newCharNameInput').value.trim();
+      const tag = document.getElementById('newCharTagInput').value.trim() || '分身';
+      const classId = document.getElementById('newCharClassInput')?.value || 'fighter';
+      if (!name) return showToast('請輸入角色名稱', 'rose');
+      const newId = 'c_' + Date.now();
+      state.characters.push({ id: newId, name, tag, classId });
+      if (window.MabiRunesData) {
+        const preset =
+          window.MabiRunesData.RUNE_PRESETS.find((p) => p.classId === classId && p.season === 'S1') ||
+          window.MabiRunesData.RUNE_PRESETS.find((p) => p.classId === classId);
+        if (preset) {
+          if (!state.charRunes) state.charRunes = {};
+          state.charRunes[newId] = { ...preset.slots };
+        }
+      }
+      document.getElementById('newCharNameInput').value = '';
+      document.getElementById('newCharTagInput').value = '';
+      saveState();
+      renderCharModalList();
+      renderAll();
+      showToast(`已新增角色「${name}」`, 'emerald');
+    }
+
+    function updateCharacter(charId, field, value) {
+      const c = state.characters.find((x) => x.id === charId);
+      if (!c) return;
+      if (field === 'classId') {
+        c.classId = value;
+      } else {
+        const trimmed = value.trim();
+        if (field === 'name' && !trimmed) return;
+        c[field] = trimmed || '分身';
+      }
+      saveState();
+      renderAll();
+    }
+
+    function moveCharacter(idx, dir) {
+      const target = idx + dir;
+      if (target < 0 || target >= state.characters.length) return;
+      const tmp = state.characters[idx];
+      state.characters[idx] = state.characters[target];
+      state.characters[target] = tmp;
+      saveState();
+      renderCharModalList();
+      renderAll();
+    }
+
+    function confirmDeleteCharacter(charId) {
+      if (state.characters.length <= 1) return showToast('至少需保留 1 隻角色', 'rose');
+      const c = state.characters.find((x) => x.id === charId);
+      if (!c) return;
+      openConfirmModal('刪除角色', `確定要刪除角色「${c.name}」及其待辦、背包與符文紀錄嗎？`, () => {
+        state.characters = state.characters.filter((x) => x.id !== charId);
+        delete state.checks[charId];
+        if (state.inventory.chars) delete state.inventory.chars[charId];
+        if (state.charRunes) delete state.charRunes[charId];
+        if (state.charClassRunes) delete state.charClassRunes[charId];
+        if (state.charRuneParams) delete state.charRuneParams[charId];
+        if (state.selectedCharId === charId) state.selectedCharId = state.characters[0].id;
+        saveState();
+        renderCharModalList();
+        renderAll();
+        showToast(`已刪除角色「${c.name}」`, 'slate');
+      });
+    }
+
+    function renderCharModalList() {
+      const classes = getClassList();
+      document.getElementById('charModalList').innerHTML = state.characters
+        .map((c, idx) => {
+          const classOpts = classes
+            .map(
+              (cls) =>
+                `<option value="${cls.id}" ${cls.id === (c.classId || 'fighter') ? 'selected' : ''}>${cls.icon} ${escapeHtml(cls.name)}</option>`
+            )
+            .join('');
+          return `
+          <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 flex flex-wrap items-center gap-2">
+            <input type="text" value="${escapeHtml(c.name)}" onchange="updateCharacter('${c.id}', 'name', this.value)" class="flex-1 min-w-[96px] px-2.5 py-1.5 text-xs sm:text-sm font-bold rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+            <select onchange="updateCharacter('${c.id}', 'classId', this.value)" class="px-2 py-1.5 text-xs font-bold rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">${classOpts}</select>
+            <input type="text" value="${escapeHtml(c.tag)}" onchange="updateCharacter('${c.id}', 'tag', this.value)" class="w-24 px-2 py-1.5 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+            <div class="flex items-center gap-1 shrink-0">
+              <button onclick="moveCharacter(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="px-2 py-1 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 disabled:opacity-30">↑</button>
+              <button onclick="moveCharacter(${idx}, 1)" ${idx === state.characters.length - 1 ? 'disabled' : ''} class="px-2 py-1 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 disabled:opacity-30">↓</button>
+              <button onclick="confirmDeleteCharacter('${c.id}')" class="px-2 py-1 text-xs rounded-lg text-rose-500 hover:bg-rose-500/10">刪除</button>
+            </div>
+          </div>
+        `;
+        })
+        .join('');
+    }
+
+    function openTaskModal() {
+      resetTaskForm();
+      renderTaskModalList();
+      openModal('taskModal');
+    }
+
+    function openTaskModalAndEdit(taskId) {
+      openTaskModal();
+      loadTaskIntoForm(taskId);
+    }
+
+    function resetTaskForm() {
+      document.getElementById('editTaskId').value = '';
+      document.getElementById('taskTitleInput').value = '';
+      document.getElementById('taskTypeInput').value = 'daily';
+      document.getElementById('taskNpcInput').value = '';
+      document.getElementById('taskContentInput').value = '';
+      document.getElementById('taskNoteInput').value = '';
+      document.getElementById('taskFormModeLabel').textContent = '新增任務';
+      document.getElementById('btnCancelTaskEdit').classList.add('hidden');
+    }
+
+    function loadTaskIntoForm(taskId) {
+      const t = state.tasks.find((x) => x.id === taskId);
+      if (!t) return;
+      document.getElementById('editTaskId').value = t.id;
+      document.getElementById('taskTitleInput').value = t.title;
+      document.getElementById('taskTypeInput').value = t.type;
+      document.getElementById('taskNpcInput').value = t.npc || '';
+      document.getElementById('taskContentInput').value = t.content || '';
+      document.getElementById('taskNoteInput').value = t.note || '';
+      document.getElementById('taskFormModeLabel').textContent = `編輯任務：${t.title}`;
+      document.getElementById('btnCancelTaskEdit').classList.remove('hidden');
+    }
+
+    function saveTaskForm() {
+      const id = document.getElementById('editTaskId').value;
+      const title = document.getElementById('taskTitleInput').value.trim();
+      const type = document.getElementById('taskTypeInput').value;
+      const npc = document.getElementById('taskNpcInput').value.trim();
+      const content = document.getElementById('taskContentInput').value.trim();
+      const note = document.getElementById('taskNoteInput').value.trim();
+      if (!title) return showToast('請輸入任務名稱', 'rose');
+
+      if (id) {
+        const idx = state.tasks.findIndex((x) => x.id === id);
+        if (idx !== -1) state.tasks[idx] = { id, type, title, npc, content, note };
+        showToast('已更新任務內容', 'emerald');
+      } else {
+        state.tasks.push({ id: 't_' + Date.now(), type, title, npc, content, note });
+        showToast(`已新增任務「${title}」`, 'emerald');
+      }
+      saveState();
+      resetTaskForm();
+      renderTaskModalList();
+      renderAll();
+    }
+
+    function moveTask(idx, dir) {
+      const target = idx + dir;
+      if (target < 0 || target >= state.tasks.length) return;
+      const tmp = state.tasks[idx];
+      state.tasks[idx] = state.tasks[target];
+      state.tasks[target] = tmp;
+      saveState();
+      renderTaskModalList();
+      renderAll();
+    }
+
+    function confirmDeleteTask(taskId) {
+      const t = state.tasks.find((x) => x.id === taskId);
+      if (!t) return;
+      openConfirmModal('刪除任務', `確定要刪除任務「${t.title}」嗎？`, () => {
+        state.tasks = state.tasks.filter((x) => x.id !== taskId);
+        Object.keys(state.checks || {}).forEach((cid) => {
+          if (state.checks[cid]) delete state.checks[cid][taskId];
+        });
+        saveState();
+        renderTaskModalList();
+        renderAll();
+        showToast(`已刪除任務「${t.title}」`, 'slate');
+      });
+    }
+
+    function renderTaskModalList() {
+      document.getElementById('taskModalList').innerHTML = state.tasks
+        .map((t, idx) => {
+          const isDaily = t.type === 'daily';
+          const badgeCls = isDaily
+            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+            : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30';
+          return `
+            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 flex items-center justify-between gap-2 text-xs">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[10px] font-bold px-1.5 rounded border shrink-0 ${badgeCls}">${isDaily ? '每日' : '每週'}</span>
+                  <span class="font-bold truncate">${escapeHtml(t.title)}</span>
+                </div>
+                ${t.npc ? `<div class="text-[11px] text-slate-500 truncate mt-0.5">${escapeHtml(t.npc)}</div>` : ''}
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="moveTask(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 disabled:opacity-30">↑</button>
+                <button onclick="moveTask(${idx}, 1)" ${idx === state.tasks.length - 1 ? 'disabled' : ''} class="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 disabled:opacity-30">↓</button>
+                <button onclick="loadTaskIntoForm('${t.id}')" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-500">編輯</button>
+                <button onclick="confirmDeleteTask('${t.id}')" class="px-2 py-1 rounded-lg text-rose-500 hover:bg-rose-500/10">刪除</button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function openSettingsModal() {
+      document.getElementById('settingWeeklyDay').value = String(state.settings.weeklyDay ?? 1);
+      document.getElementById('settingResetHour').value = String(state.settings.resetHour ?? 6);
+      document.getElementById('settingResetMinute').value = String(state.settings.resetMinute ?? 0);
+      const dAt = state.lastReset.dailyAt ? new Date(state.lastReset.dailyAt).toLocaleString('zh-TW') : '尚未紀錄';
+      const wAt = state.lastReset.weeklyAt ? new Date(state.lastReset.weeklyAt).toLocaleString('zh-TW') : '尚未紀錄';
+      document.getElementById('lastResetInfo').innerHTML = `上次每日重置：${dAt}<br />上次每週重置：${wAt}`;
+      openModal('settingsModal');
+    }
+
+    function saveResetSettings() {
+      state.settings.weeklyDay = Number(document.getElementById('settingWeeklyDay').value);
+      state.settings.resetHour = Number(document.getElementById('settingResetHour').value);
+      state.settings.resetMinute = Number(document.getElementById('settingResetMinute').value);
+      const now = new Date();
+      state.lastReset.dailyKey = getCurrentResetPeriodKey('daily', state.settings, now);
+      state.lastReset.weeklyKey = getCurrentResetPeriodKey('weekly', state.settings, now);
+      saveState();
+      updateCountdowns();
+      closeModal('settingsModal');
+      showToast('已更新系統重置時間！', 'emerald');
+    }
+
+    function manualTestReset(type) {
+      const label = type === 'daily' ? '每日' : '每週';
+      openConfirmModal(`手動測試${label}重置`, `確定要立即清空全角色的「${label}」勾選狀態嗎？`, () => {
+        clearChecksByType(type);
+        const now = new Date();
+        if (type === 'daily') state.lastReset.dailyAt = now.toISOString();
+        else state.lastReset.weeklyAt = now.toISOString();
+        saveState();
+        renderAll();
+        closeModal('settingsModal');
+        showToast(`已執行手動${label}重置！`, 'amber');
+      });
+    }
+
+    // 快速轉移與物品管理
+    function openTransferModal(itemId, defaultSourceKey = 'shared') {
+      const item = state.items.find((x) => x.id === itemId);
+      if (!item) return;
+      document.getElementById('transferItemId').value = item.id;
+      document.getElementById('transferItemIcon').textContent = item.icon || '📦';
+      document.getElementById('transferItemName').textContent = item.name;
+      document.getElementById('transferItemCat').textContent = item.category || '其他';
+      document.getElementById('transferBoundBadge').classList.toggle('hidden', !item.bound);
+      document.getElementById('transferBoundWarning').classList.toggle('hidden', !item.bound);
+
+      const locations = [
+        { key: 'shared', label: '🏦 公用保管箱' },
+        ...state.characters.map((c) => ({ key: c.id, label: `🎒 ${c.name} (${c.tag})` })),
+      ];
+      const srcSel = document.getElementById('transferSourceSelect');
+      const tgtSel = document.getElementById('transferTargetSelect');
+      srcSel.innerHTML = locations.map((loc) => `<option value="${loc.key}">${escapeHtml(loc.label)}</option>`).join('');
+      tgtSel.innerHTML = locations.map((loc) => `<option value="${loc.key}">${escapeHtml(loc.label)}</option>`).join('');
+
+      srcSel.value = defaultSourceKey;
+      const defaultTarget = defaultSourceKey === 'shared' ? state.selectedCharId : 'shared';
+      tgtSel.value = defaultTarget === defaultSourceKey ? locations.find((l) => l.key !== defaultSourceKey)?.key || defaultSourceKey : defaultTarget;
+      document.getElementById('transferAmountInput').value = 1;
+      updateTransferAvailable();
+      openModal('transferModal');
+    }
+
+    function updateTransferAvailable() {
+      const itemId = document.getElementById('transferItemId').value;
+      const srcKey = document.getElementById('transferSourceSelect').value;
+      document.getElementById('transferAvailableCount').textContent = getItemCount(srcKey, itemId);
+    }
+
+    function setTransferAll() {
+      const itemId = document.getElementById('transferItemId').value;
+      const srcKey = document.getElementById('transferSourceSelect').value;
+      document.getElementById('transferAmountInput').value = Math.max(1, getItemCount(srcKey, itemId));
+    }
+
+    function executeTransfer() {
+      const itemId = document.getElementById('transferItemId').value;
+      const srcKey = document.getElementById('transferSourceSelect').value;
+      const tgtKey = document.getElementById('transferTargetSelect').value;
+      const amount = Math.floor(Number(document.getElementById('transferAmountInput').value) || 0);
+
+      if (srcKey === tgtKey) return showToast('來源與目標位置不能相同', 'rose');
+      if (amount <= 0) return showToast('請輸入大於 0 的轉移數量', 'rose');
+      const avail = getItemCount(srcKey, itemId);
+      if (amount > avail) return showToast(`來源可用數量不足（僅剩 ${avail}）`, 'rose');
+
+      const item = state.items.find((x) => x.id === itemId);
+      setItemCount(srcKey, itemId, avail - amount);
+      setItemCount(tgtKey, itemId, getItemCount(tgtKey, itemId) + amount);
+      closeModal('transferModal');
+      showToast(`已轉移 ${item ? item.name : '物品'} ×${amount}`, 'emerald');
+    }
+
+    function openItemModal() {
+      resetItemForm();
+      const s = document.getElementById('itemModalSearch');
+      if (s) s.value = '';
+      renderItemModalList();
+      openModal('itemModal');
+    }
+
+    function resetItemForm() {
+      document.getElementById('editItemId').value = '';
+      document.getElementById('itemIconInput').value = '📦';
+      document.getElementById('itemNameInput').value = '';
+      document.getElementById('itemCatInput').value = '金屬與礦石';
+      document.getElementById('itemLowStockInput').value = '0';
+      document.getElementById('itemBoundInput').checked = false;
+      document.getElementById('itemFormModeLabel').textContent = '新增自訂物品';
+      document.getElementById('btnCancelItemEdit').classList.add('hidden');
+    }
+
+    function syncOfficialItems() {
+      const existingIds = new Set(state.items.map((x) => x.id));
+      const existingNames = new Set(state.items.map((x) => x.name));
+      let added = 0;
+      DEFAULT_ITEMS.forEach((def) => {
+        if (!existingIds.has(def.id) && !existingNames.has(def.name)) {
+          state.items.push(structuredClone(def));
+          added++;
+        }
+      });
+      saveState();
+      renderItemModalList();
+      renderInventoryView();
+      showToast(added > 0 ? `已補齊 ${added} 項官方實際材料！` : '清單已包含所有官方材料！', added > 0 ? 'emerald' : 'slate');
+    }
+
+    function loadItemIntoForm(itemId) {
+      const item = state.items.find((x) => x.id === itemId);
+      if (!item) return;
+      document.getElementById('editItemId').value = item.id;
+      document.getElementById('itemIconInput').value = item.icon || '📦';
+      document.getElementById('itemNameInput').value = item.name;
+      document.getElementById('itemCatInput').value = item.category || '其他';
+      document.getElementById('itemLowStockInput').value = item.lowStockAlert || 0;
+      document.getElementById('itemBoundInput').checked = Boolean(item.bound);
+      document.getElementById('itemFormModeLabel').textContent = `編輯物品：${item.name}`;
+      document.getElementById('btnCancelItemEdit').classList.remove('hidden');
+    }
+
+    function saveItemForm() {
+      const id = document.getElementById('editItemId').value;
+      const icon = document.getElementById('itemIconInput').value.trim() || '📦';
+      const name = document.getElementById('itemNameInput').value.trim();
+      const category = document.getElementById('itemCatInput').value;
+      const lowStockAlert = Math.max(0, Math.floor(Number(document.getElementById('itemLowStockInput').value) || 0));
+      const bound = document.getElementById('itemBoundInput').checked;
+      if (!name) return showToast('請輸入物品名稱', 'rose');
+
+      if (id) {
+        const idx = state.items.findIndex((x) => x.id === id);
+        if (idx !== -1) state.items[idx] = { id, icon, name, category, lowStockAlert, bound };
+        showToast('已更新物品設定', 'emerald');
+      } else {
+        state.items.push({ id: 'item_' + Date.now(), icon, name, category, lowStockAlert, bound });
+        showToast(`已新增物品「${name}」`, 'emerald');
+      }
+      saveState();
+      resetItemForm();
+      renderItemModalList();
+      renderInventoryView();
+    }
+
+    function confirmDeleteItem(itemId) {
+      const item = state.items.find((x) => x.id === itemId);
+      if (!item) return;
+      openConfirmModal('刪除物品', `確定要刪除「${item.name}」及全部庫存紀錄嗎？`, () => {
+        state.items = state.items.filter((x) => x.id !== itemId);
+        if (state.inventory.shared) delete state.inventory.shared[itemId];
+        Object.keys(state.inventory.chars || {}).forEach((cid) => {
+          if (state.inventory.chars[cid]) delete state.inventory.chars[cid][itemId];
+        });
+        saveState();
+        renderItemModalList();
+        renderInventoryView();
+        showToast(`已刪除物品「${item.name}」`, 'slate');
+      });
+    }
+
+    function renderItemModalList() {
+      const kw = (document.getElementById('itemModalSearch')?.value || '').trim().toLowerCase();
+      const list = state.items.filter(
+        (item) => !kw || item.name.toLowerCase().includes(kw) || (item.category || '').toLowerCase().includes(kw)
+      );
+      document.getElementById('itemModalList').innerHTML =
+        list.length === 0
+          ? `<div class="text-center py-6 text-xs text-slate-400">找不到符合的物品</div>`
+          : list
+              .map(
+                (item) => `
+          <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-base">${escapeHtml(item.icon || '📦')}</span>
+              <div class="min-w-0">
+                <div class="font-bold truncate">${escapeHtml(item.name)} ${item.bound ? '<span class="text-[10px] text-rose-500">🔒</span>' : ''}</div>
+                <div class="text-[10px] text-slate-500">${escapeHtml(item.category)}・警戒值 ${item.lowStockAlert || 0}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button onclick="loadItemIntoForm('${item.id}')" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-500">編輯</button>
+              <button onclick="confirmDeleteItem('${item.id}')" class="px-2 py-1 rounded-lg text-rose-500 hover:bg-rose-500/10">刪除</button>
+            </div>
+          </div>
+        `
+              )
+              .join('');
+    }
+
+    // =========================================================================
+    // 總渲染與啟動掛載（透過 js/sync.js 共用 mabi_mobile_hub_v1 與雲端同步）
+    // =========================================================================
+    function renderAll() {
+      if (!state) return;
+      if (activeMainTab === 'single') renderSingleView();
+      else if (activeMainTab === 'matrix') renderMatrixView();
+      else if (activeMainTab === 'inventory') renderInventoryView();
+    }
+
+    function applyHashTab() {
+      const h = (window.location.hash || '').replace(/^#/, '');
+      if (h === 'single' || h === 'matrix' || h === 'inventory') {
+        switchMainTab(h, false);
+        return true;
+      }
+      return false;
+    }
+
+    Object.assign(window, {
+      switchMainTab,
+      selectCharacter,
+      setTaskTypeFilter,
+      toggleHideCompleted,
+      checkAllForSelectedChar,
+      toggleCheck,
+      openCharModal,
+      addCharacter,
+      updateCharacter,
+      moveCharacter,
+      confirmDeleteCharacter,
+      openTaskModal,
+      openTaskModalAndEdit,
+      resetTaskForm,
+      loadTaskIntoForm,
+      saveTaskForm,
+      moveTask,
+      confirmDeleteTask,
+      openSettingsModal,
+      saveResetSettings,
+      manualTestReset,
+      setInvSubView,
+      setInvCategory,
+      setInvSearch,
+      toggleInvNonZeroOnly,
+      setInvGridTarget,
+      setItemCount,
+      adjustItemCount,
+      openTransferModal,
+      updateTransferAvailable,
+      setTransferAll,
+      executeTransfer,
+      openItemModal,
+      resetItemForm,
+      syncOfficialItems,
+      loadItemIntoForm,
+      saveItemForm,
+      confirmDeleteItem,
+      renderItemModalList,
+    });
+
+    function bootApp() {
+      const hourSel = document.getElementById('settingResetHour');
+      const minSel = document.getElementById('settingResetMinute');
+      const pad = (n) => String(n).padStart(2, '0');
+      hourSel.innerHTML = Array.from({ length: 24 }, (_, i) => `<option value="${i}">${pad(i)} 時</option>`).join('');
+      minSel.innerHTML = Array.from({ length: 60 }, (_, i) => `<option value="${i}">${pad(i)} 分</option>`).join('');
+
+      state = window.MabiSync.init({
+        normalizeState: ensureDashboardState,
+        onStateChange: (nextState) => {
+          state = nextState;
+          renderAll();
+        },
+      });
+
+      if (!applyHashTab()) {
+        switchMainTab('single', false);
+      }
+      window.addEventListener('hashchange', applyHashTab);
+
+      updateCountdowns();
+      setInterval(updateCountdowns, 1000);
+    }
+
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', bootApp);
+    } else {
+      bootApp();
+    }
+  })();
+  </script>
+</body>
+</html>
