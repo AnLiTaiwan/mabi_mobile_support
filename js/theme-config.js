@@ -13,17 +13,17 @@
       extend: {
         fontFamily: {
           sans: [
-            'DotGothic16',
+            'Chakra Petch',
             'Noto Sans TC',
             'Noto Sans KR',
             'PingFang TC',
             'Microsoft JhengHei',
             'sans-serif',
           ],
-          display: ['Silkscreen', 'DotGothic16', 'Noto Sans TC', 'monospace'],
+          display: ['Cubic 11', 'Chakra Petch', 'Noto Sans TC', 'sans-serif'],
           mono: [
-            'Silkscreen',
-            'DotGothic16',
+            'JetBrains Mono',
+            'Chakra Petch',
             'ui-monospace',
             'SFMono-Regular',
             'Menlo',

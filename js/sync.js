@@ -1297,10 +1297,10 @@
     if (!modal) return;
     const Data = window.MabiRunesData;
     const archetypes = Data?.ARCHETYPES || [
-      { id: 'warrior_group', name: '戰士系', krName: '전사 계열', icon: '⚔️' },
+      { id: 'warrior_group', name: '戰士系', icon: '⚔️' },
     ];
     const classes = Data?.CLASSES || [
-      { id: 'warrior', archetype: 'warrior_group', name: '戰士', krName: '전사', icon: '🛡️' },
+      { id: 'warrior', archetype: 'warrior_group', name: '戰士', icon: '🛡️' },
     ];
     const selectedCls = classes.find((c) => c.id === onboardingSelectedClassId) || null;
     const currentNameVal =
@@ -1313,11 +1313,7 @@
         return `
           <div class="space-y-1.5">
             <div class="flex items-center justify-between border-b-2 border-line pb-1">
-              <span class="text-xs font-extrabold text-ink">${arch.icon} ${escapeHtml(
-          arch.name
-        )} <span class="text-[11px] font-normal text-ink-muted">${escapeHtml(
-          arch.krName || ''
-        )}</span></span>
+              <span class="text-xs font-bold text-ink">${arch.icon} ${escapeHtml(arch.name)}</span>
               ${
                 arch.armorType
                   ? `<span class="text-[10px] font-bold text-ink-muted">${escapeHtml(arch.armorType)}</span>`
@@ -1344,13 +1340,12 @@
                           }
                           ${
                             isSel
-                              ? '<span class="text-[9px] font-extrabold px-1.5 py-0.5 bg-mana-btn text-white border border-line-strong">▶ 已選</span>'
+                              ? '<span class="text-[9px] font-bold px-1.5 py-0.5 bg-mana-btn text-white border border-line-strong">▶ 已選</span>'
                               : ''
                           }
                         </div>
                       </div>
-                      <div class="mt-1.5 text-xs sm:text-sm font-extrabold truncate">${escapeHtml(cls.name)}</div>
-                      <div class="text-[10px] text-ink-muted truncate">${escapeHtml(cls.krName || '')}</div>
+                      <div class="mt-1.5 text-xs sm:text-sm font-bold truncate">${escapeHtml(cls.name)}</div>
                     </button>
                   `;
                 })
