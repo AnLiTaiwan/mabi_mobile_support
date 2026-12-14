@@ -183,9 +183,24 @@
     });
 
     const uniqueIds = new Set(equippedRunes.map((x) => x.rune.id));
-    const hasRaidConflict = uniqueIds.has('s1_a_paleflash') && uniqueIds.has('s1_a_flickerflame');
+    const raidGroupCounts = {};
+    const raidConflictNames = [];
+    equippedRunes.forEach(({ rune }) => {
+      if (rune.raidExclusiveGroup) {
+        raidGroupCounts[rune.raidExclusiveGroup] = (raidGroupCounts[rune.raidExclusiveGroup] || 0) + 1;
+      }
+    });
+    const hasRaidConflict = Object.values(raidGroupCounts).some((cnt) => cnt > 1);
+    if (hasRaidConflict) {
+      equippedRunes.forEach(({ rune }) => {
+        if (rune.raidExclusiveGroup && raidGroupCounts[rune.raidExclusiveGroup] > 1) {
+          raidConflictNames.push(rune.name);
+        }
+      });
+    }
     const hasDefect = equippedRunes.some((x) => (x.rune.tags || []).includes('缺陷'));
     const hasEternity = uniqueIds.has('s1_a_eternity');
+    const hasFormless = uniqueIds.has('s2_a_formless');
     const hasAwakenArmor = equippedRunes.some((x) => (x.rune.tags || []).includes('覺醒套'));
     const equippedEmblemEntry = equippedRunes.find((x) => x.rune.slot === 'emblem');
     const equippedEmblem = equippedEmblemEntry?.rune || null;
@@ -193,7 +208,7 @@
       equippedEmblem && ((equippedEmblem.tags || []).includes('覺醒') || equippedEmblem.awakenDur)
     );
     const hasBlindProphet = uniqueIds.has('s1_a_blindprophet');
-    const hasLongAwakenEmblem = uniqueIds.has('s1_e_crackedearth');
+    const hasLongAwakenEmblem = uniqueIds.has('s1_e_crackedearth') || uniqueIds.has('s1_e_scatteringblade');
 
     // Exact Emblem Awakening Uptime Model:
     // In Mabinogi Mobile, Emblem Awakening (90s CD) starts ticking immediately on activation (+ ~2s average trigger delay).
@@ -203,23 +218,45 @@
     const awakenDurSec = hasAwakenEmblem ? Number(equippedEmblem.awakenDur || 20) : 0;
     const awakenUptime = awakenDurSec > 0 ? Math.min(0.85, awakenDurSec / awakenCycleSec) : 0;
 
-    const hasSnowMountain = uniqueIds.has('s1_a_snowmountain');
+    const hasSnowMountain = uniqueIds.has('s1_a_snowmountain') || uniqueIds.has('s0_a_icebreaker');
     const hasIceTrigger =
       uniqueIds.has('s1_w_crystal') ||
       uniqueIds.has('s1_w_echoingwrath') ||
       uniqueIds.has('s1_a_elemental') ||
+      uniqueIds.has('s0_w_harshwinter') ||
+      uniqueIds.has('s0_w_harmony') ||
+      uniqueIds.has('s0_a_permafrost') ||
       classId === 'icemage' ||
       classId === 'mage';
-    const hasWildfire = uniqueIds.has('s1_a_wildfire');
+    const hasWildfire = uniqueIds.has('s1_a_wildfire') || uniqueIds.has('s0_a_torch') || uniqueIds.has('s2_a_heatwave');
     const hasFireTrigger =
       uniqueIds.has('s1_w_flame') ||
       uniqueIds.has('s1_w_echoingwrath') ||
       uniqueIds.has('s1_a_elemental') ||
+      uniqueIds.has('s0_w_burningember') ||
+      uniqueIds.has('s0_w_harmony') ||
       classId === 'firemage' ||
       classId === 'mage' ||
-      classId === 'crossbow';
+      classId === 'crossbow' ||
+      classId === 'warrior';
+    const hasIncision = uniqueIds.has('s1_a_incision') || uniqueIds.has('s0_a_vampiric');
+    const hasBleedTrigger =
+      uniqueIds.has('s1_w_beast') ||
+      uniqueIds.has('s0_w_rupture') ||
+      uniqueIds.has('s0_w_agony') ||
+      uniqueIds.has('s0_a_bladebastion') ||
+      uniqueIds.has('s0_a_wanderingknight') ||
+      equippedRunes.some((x) =>
+        ['sever', 'bloodwind', 'internalinjury', 'laceration'].some((k) => x.rune.id.endsWith(`_${k}`))
+      );
+    const hasPhantom = uniqueIds.has('s1_a_phantom');
+    const hasMentalTrigger =
+      uniqueIds.has('s1_w_night') ||
+      uniqueIds.has('s0_w_agony') ||
+      uniqueIds.has('s0_a_wanderingknight') ||
+      ['healer', 'priest', 'monk', 'darkmage', 'bard', 'musician', 'dancer'].includes(classId);
     const hasCelestialGemini =
-      uniqueIds.has('s1_w_celestial') && uniqueIds.has('s1_a_gemini');
+      (uniqueIds.has('s1_w_celestial') || uniqueIds.has('s1_a_skyfurnace')) && uniqueIds.has('s1_a_gemini');
     const erosionCount = equippedRunes.filter((x) => (x.rune.tags || []).includes('侵蝕套')).length;
     const hasEternalNight = uniqueIds.has('s2_e_eternalnight');
 
@@ -240,28 +277,40 @@
 
       let up = Math.min(1, Math.max(0.1, Number(rune.uptime ?? 1)));
       let mult = 1.0;
+      const isDefectCleared =
+        (hasEternity && (rune.tags || []).includes('缺陷')) ||
+        (hasFormless && (rune.tags || []).includes('詛咒高傷'));
+      const cleanStat = (v) => {
+        const n = Number(v) || 0;
+        return isDefectCleared && n < 0 ? 0 : n;
+      };
 
       // 1) Awakening Armor Set (壓倒性力量 / 細膩手法): exact 2x doubling during Emblem Awakening window
       if (rune.awakenDouble && hasAwakenEmblem) {
         mult = 1 + awakenUptime;
       }
 
-      // 2) S1 Ice Pursuit Synergy: 雪山 (+16% pursuit on frozen targets)
-      if (rune.id === 's1_a_snowmountain') {
+      // 2) Ice Pursuit Synergy: 雪山 / 碎冰 (+pursuit on frozen targets)
+      if (rune.id === 's1_a_snowmountain' || rune.id === 's0_a_icebreaker') {
         up = hasIceTrigger ? 0.98 : 0.45;
       }
 
-      // 3) S1 Burn Crit Synergy: 野火 (+14% crit rate on burning targets)
-      if (rune.id === 's1_a_wildfire') {
+      // 3) Burn Crit Synergy: 野火 / 火炬 / 暴炎+ (+crit rate on burning targets)
+      if (rune.id === 's1_a_wildfire' || rune.id === 's0_a_torch' || rune.id === 's2_a_heatwave') {
         up = hasFireTrigger ? 0.98 : 0.45;
       }
 
-      // 4) S1 Counting Stack Synergy: 天體排列 + 雙子星 (double stack trigger halves ramp-up time)
-      if (rune.id === 's1_w_celestial' && hasCelestialGemini) {
-        up = 0.98;
+      // 4) Bleed ATK Synergy: 切割+ / 吸血+ (+ATK% on bleeding/wounded targets, e.g. 野獸+)
+      if (rune.id === 's1_a_incision' || rune.id === 's0_a_vampiric') {
+        up = hasBleedTrigger ? 0.98 : 0.4;
       }
 
-      // 5) S2 Erosion Set Synergy with Eternal Night emblem
+      // 5) Counting Stack Synergy: 天體排列 / 天穹熔爐 + 雙子星 (double stack trigger halves ramp-up time)
+      if ((rune.id === 's1_w_celestial' || rune.id === 's1_a_skyfurnace') && hasCelestialGemini) {
+        up = 0.96;
+      }
+
+      // 6) S2 Erosion Set Synergy with Eternal Night emblem
       if ((rune.tags || []).includes('侵蝕套')) {
         if (hasEternalNight) {
           up = Math.min(1.0, up + 0.08);
@@ -273,34 +322,34 @@
 
       const factor = up * mult;
 
-      atkSum += (Number(rune.atk) || 0) * factor;
-      dmgSum += (Number(rune.dmg) || 0) * factor;
-      skillDmgSum += (Number(rune.skillDmg) || 0) * factor;
-      finalDmgSum += (Number(rune.finalDmg) || 0) * factor;
-      heavyDmgSum += (Number(rune.heavyDmg) || 0) * factor;
-      multiDmgSum += (Number(rune.multiDmg) || 0) * factor;
-      crSum += (Number(rune.critRate) || 0) * factor;
-      cdSum += (Number(rune.critDmg) || 0) * factor;
-      pursuitExtraMultSum += (Number(rune.pursuitExtraMult) || 0) * factor;
+      atkSum += cleanStat(rune.atk) * factor;
+      dmgSum += cleanStat(rune.dmg) * factor;
+      skillDmgSum += cleanStat(rune.skillDmg) * factor;
+      finalDmgSum += cleanStat(rune.finalDmg) * factor;
+      heavyDmgSum += cleanStat(rune.heavyDmg) * factor;
+      multiDmgSum += cleanStat(rune.multiDmg) * factor;
+      crSum += cleanStat(rune.critRate) * factor;
+      cdSum += cleanStat(rune.critDmg) * factor;
+      pursuitExtraMultSum += cleanStat(rune.pursuitExtraMult) * factor;
 
       // Route pursuit vs direct proc damage cleanly (including generic class accessories with addDmg)
       if (rune.pursuitRate !== undefined || rune.basicPursuitRate !== undefined || rune.procDmg !== undefined) {
-        pursuitSum += (Number(rune.pursuitRate) || 0) * factor;
-        basicPursuitSum += (Number(rune.basicPursuitRate) || 0) * factor;
-        procDmgSum += (Number(rune.procDmg) || 0) * factor;
+        pursuitSum += cleanStat(rune.pursuitRate) * factor;
+        basicPursuitSum += cleanStat(rune.basicPursuitRate) * factor;
+        procDmgSum += cleanStat(rune.procDmg) * factor;
       } else if (rune.addDmg) {
         // Class skill-modifying accessories with additional hit / compression effects: 75% pursuit-like + 25% proc
-        pursuitSum += Number(rune.addDmg) * 0.75 * factor;
-        procDmgSum += Number(rune.addDmg) * 0.25 * factor;
+        pursuitSum += cleanStat(rune.addDmg) * 0.75 * factor;
+        procDmgSum += cleanStat(rune.addDmg) * 0.25 * factor;
       }
 
       // Route CDR vs Cast/Action speed cleanly (including generic class accessories with speed)
       if (rune.cdr !== undefined || rune.castSpd !== undefined) {
-        cdrSum += (Number(rune.cdr) || 0) * factor;
-        castSpdSum += (Number(rune.castSpd) || 0) * factor;
+        cdrSum += cleanStat(rune.cdr) * factor;
+        castSpdSum += cleanStat(rune.castSpd) * factor;
       } else if (rune.speed) {
-        cdrSum += Number(rune.speed) * 0.55 * factor;
-        castSpdSum += Number(rune.speed) * 0.45 * factor;
+        cdrSum += cleanStat(rune.speed) * 0.55 * factor;
+        castSpdSum += cleanStat(rune.speed) * 0.45 * factor;
       }
 
       // Non-stacking C_passive debuffs
@@ -308,7 +357,8 @@
         vulnSources.push({ name: rune.shortName || rune.name, val: Number(rune.vulnDmg) * up });
       }
       if (rune.armorBreakDmg) {
-        armorBreakSources.push({ name: rune.shortName || rune.name, val: Number(rune.armorBreakDmg) * up });
+        const abUp = rune.id === 's1_a_phantom' ? (hasMentalTrigger ? up : 0.25) : up;
+        armorBreakSources.push({ name: rune.shortName || rune.name, val: Number(rune.armorBreakDmg) * abUp });
       }
 
       // Add Emblem Awakening window bonuses weighted by exact awakenUptime
@@ -509,8 +559,10 @@
       offClassAccessories: [...new Set(offClassAccessories)],
       offClassSlotKeys,
       hasRaidConflict,
+      raidConflictNames: [...new Set(raidConflictNames)],
       hasDefect,
       hasEternity,
+      hasFormless,
       hasAwakenArmor,
       hasAwakenEmblem,
       hasBlindProphet,
@@ -520,6 +572,10 @@
       hasIceTrigger,
       hasWildfire,
       hasFireTrigger,
+      hasIncision,
+      hasBleedTrigger,
+      hasPhantom,
+      hasMentalTrigger,
       hasCelestialGemini,
       erosionCount,
       hasEternalNight,
@@ -1003,8 +1059,11 @@
       );
     }
     if (stats.hasRaidConflict) {
+      const names = stats.raidConflictNames.length
+        ? `（${stats.raidConflictNames.join('、')}）`
+        : '';
       alerts.push(
-        'S1 塔巴勒塔斯團本符文「蒼白閃光」與「搖曳火焰」遊戲內互斥不可同時裝備，請替換其中一顆。'
+        `S1 塔巴勒塔斯團本符文${names}共享「巨神碎片」唯一效果互斥，遊戲內不可同時裝備，請僅保留其中一顆。`
       );
     }
     if (stats.offClassAccessories.length > 0) {
@@ -1068,12 +1127,22 @@
     }
     if (stats.hasSnowMountain && stats.hasIceTrigger) {
       synChips.push(
-        `<span class="px-2 py-0.5 border border-hero-accent/60 bg-black/35 text-[11px] font-bold text-hero-sub">❄️ 冰凍追擊聯動 (雪山常駐)</span>`
+        `<span class="px-2 py-0.5 border border-hero-accent/60 bg-black/35 text-[11px] font-bold text-hero-sub">❄️ 冰凍追擊聯動 (雪山/碎冰常駐)</span>`
       );
     }
     if (stats.hasWildfire && stats.hasFireTrigger) {
       synChips.push(
-        `<span class="px-2 py-0.5 border border-hero-accent/60 bg-black/35 text-[11px] font-bold text-hero-sub">🔥 灼燒暴擊聯動 (野火常駐)</span>`
+        `<span class="px-2 py-0.5 border border-hero-accent/60 bg-black/35 text-[11px] font-bold text-hero-sub">🔥 灼燒暴擊聯動 (野火/暴炎常駐)</span>`
+      );
+    }
+    if (stats.hasIncision && stats.hasBleedTrigger) {
+      synChips.push(
+        `<span class="px-2 py-0.5 border border-hero-accent/60 bg-black/35 text-[11px] font-bold text-hero-sub">🩸 創傷切割聯動 (切割+常駐)</span>`
+      );
+    }
+    if (stats.hasPhantom && stats.hasMentalTrigger) {
+      synChips.push(
+        `<span class="px-2 py-0.5 border border-hero-accent/60 bg-black/35 text-[11px] font-bold text-hero-sub">🔮 精神破甲聯動 (幻影+破防常駐)</span>`
       );
     }
     if (stats.hasCelestialGemini) {
@@ -1353,6 +1422,11 @@
         .filter(([k]) => k !== currentPickSlotKey)
         .map(([, v]) => v)
     );
+    const otherEquippedRaidGroups = new Set(
+      Array.from(otherEquippedIds)
+        .map((id) => Data.findRuneById(id)?.raidExclusiveGroup)
+        .filter(Boolean)
+    );
 
     const candidates = Data.OFFICIAL_RUNES.filter((r) => r.slot === def.type)
       .filter((r) => (def.type === 'accessory' ? r.classId === cls.id : true))
@@ -1370,9 +1444,11 @@
         const testMap = { ...currentSlots, [currentPickSlotKey]: r.id };
         const newTotal = calcBuildStats(testMap, { char, classId: cls.id, params }).totalMultiplier;
         const deltaPct = (newTotal / currentTotal - 1) * 100;
-        const isRaidConflict =
-          (r.id === 's1_a_paleflash' && otherEquippedIds.has('s1_a_flickerflame')) ||
-          (r.id === 's1_a_flickerflame' && otherEquippedIds.has('s1_a_paleflash'));
+        const isRaidConflict = Boolean(
+          r.raidExclusiveGroup &&
+            !otherEquippedIds.has(r.id) &&
+            otherEquippedRaidGroups.has(r.raidExclusiveGroup)
+        );
         return {
           rune: r,
           newTotal,
@@ -1638,9 +1714,17 @@
     const armorsTop = [...byType.armor].sort((a, b) => scoreSingle(b) - scoreSingle(a)).slice(0, 11);
     const accsTop = [...byType.accessory].sort((a, b) => scoreSingle(b) - scoreSingle(a)).slice(0, 6);
 
-    const armorCombos = pickK(armorsTop, 5).filter(
-      (list) => !(list.includes('s1_a_paleflash') && list.includes('s1_a_flickerflame'))
-    );
+    const armorCombos = pickK(armorsTop, 5).filter((list) => {
+      const seenRaidGroups = new Set();
+      for (const id of list) {
+        const grp = Data.findRuneById(id)?.raidExclusiveGroup;
+        if (grp) {
+          if (seenRaidGroups.has(grp)) return false;
+          seenRaidGroups.add(grp);
+        }
+      }
+      return true;
+    });
     const accCombos = pickK(accsTop, 3);
 
     const topResults = [];
