@@ -77,37 +77,63 @@
   function showToast(message, tone = 'emerald') {
     const container = ensureToastContainer();
     const toneMap = {
-      emerald: 'bg-emerald-600 text-white',
-      teal: 'bg-teal-600 text-white',
-      amber: 'bg-amber-600 text-white',
-      rose: 'bg-rose-600 text-white',
-      sky: 'bg-sky-600 text-white',
-      slate: 'bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900',
+      emerald: 'bg-mana-btn text-white',
+      teal: 'bg-jade text-ink-inverse',
+      amber: 'bg-gold-btn text-gold-on',
+      rose: 'bg-ruby-btn text-white',
+      sky: 'bg-crystal-btn text-white',
+      slate: 'bg-elevated text-ink',
     };
     const el = document.createElement('div');
-    el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-bold text-center transition-all duration-300 ${
+    el.className = `pointer-events-auto px-4 py-2.5 px-toast text-xs sm:text-sm font-bold text-center transition-all duration-150 ${
       toneMap[tone] || toneMap.emerald
     }`;
     el.textContent = message;
     container.appendChild(el);
     setTimeout(() => {
       el.style.opacity = '0';
-      el.style.transform = 'translateY(8px)';
-      setTimeout(() => el.remove(), 280);
+      el.style.transform = 'translateY(6px)';
+      setTimeout(() => el.remove(), 220);
     }, 2500);
   }
+
+  let lastModalTriggerEl = null;
 
   function openModal(id) {
     if (id === 'syncModal') ensureSyncModalMounted();
     if (id === 'confirmModal') ensureConfirmModalMounted();
     if (id === 'onboardingModal') ensureOnboardingModalMounted();
     const el = document.getElementById(id);
-    if (el) el.classList.remove('hidden');
+    if (!el) return;
+    if (document.activeElement && document.activeElement !== document.body) {
+      lastModalTriggerEl = document.activeElement;
+    }
+    el.classList.remove('hidden');
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        const firstFocusable =
+          el.querySelector(
+            'input:not([type="hidden"]):not([readonly]):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled)'
+          ) || el.querySelector('button:not(:disabled)');
+        if (firstFocusable && typeof firstFocusable.focus === 'function') {
+          firstFocusable.focus();
+        }
+      });
+    }
   }
 
   function closeModal(id) {
     const el = document.getElementById(id);
     if (el) el.classList.add('hidden');
+    if (
+      lastModalTriggerEl &&
+      typeof lastModalTriggerEl.focus === 'function' &&
+      document.contains(lastModalTriggerEl)
+    ) {
+      const target = lastModalTriggerEl;
+      lastModalTriggerEl = null;
+      target.focus();
+    }
   }
 
   function ensureConfirmModalMounted() {
@@ -115,15 +141,17 @@
     if (!modal) {
       modal = document.createElement('div');
       modal.id = 'confirmModal';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
       modal.className =
-        'hidden fixed inset-0 z-[75] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3';
+        'hidden fixed inset-0 z-[75] px-modal-backdrop flex items-center justify-center p-3';
       modal.innerHTML = `
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-sm p-4 shadow-2xl space-y-3">
-          <h3 id="confirmModalTitle" class="text-sm font-extrabold">確認操作</h3>
-          <p id="confirmModalMessage" class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+        <div class="px-modal-shell w-full max-w-sm p-4 space-y-3">
+          <h3 id="confirmModalTitle" class="text-sm font-extrabold font-display tracking-wide">▶ 確認操作</h3>
+          <p id="confirmModalMessage" class="text-xs text-ink-sub leading-relaxed"></p>
           <div class="flex justify-end gap-2 pt-1">
-            <button type="button" onclick="closeModal('confirmModal')" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700">取消</button>
-            <button type="button" id="confirmModalOkBtn" class="px-3.5 py-1.5 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-500 text-white">確定</button>
+            <button type="button" onclick="closeModal('confirmModal')" class="px-btn px-btn-neutral px-3 py-1.5 text-xs">取消</button>
+            <button type="button" id="confirmModalOkBtn" class="px-btn px-btn-danger px-3.5 py-1.5 text-xs">確定</button>
           </div>
         </div>
       `;
@@ -479,32 +507,28 @@
 
     const map = {
       synced: {
-        dot: 'w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.7)]',
+        dot: 'px-led bg-mana',
         label: '已同步',
         short: '已同步',
-        bannerCls:
-          'p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-medium',
+        bannerCls: 'p-2.5 px-badge px-tone-primary w-full text-xs font-medium',
       },
       syncing: {
-        dot: 'w-2 h-2 rounded-full bg-amber-500 animate-pulse',
+        dot: 'px-led bg-gold animate-pulse',
         label: '同步中',
         short: '同步中',
-        bannerCls:
-          'p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-medium',
+        bannerCls: 'p-2.5 px-badge px-tone-gold w-full text-xs font-medium',
       },
       error: {
-        dot: 'w-2 h-2 rounded-full bg-rose-500',
+        dot: 'px-led bg-ruby',
         label: '離線/異常',
         short: '離線',
-        bannerCls:
-          'p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-medium',
+        bannerCls: 'p-2.5 px-badge px-tone-danger w-full text-xs font-medium',
       },
       offline: {
-        dot: 'w-2 h-2 rounded-full bg-slate-400 dark:bg-slate-500',
+        dot: 'px-led bg-ink-muted',
         label: '單機離線',
         short: '單機',
-        bannerCls:
-          'p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-medium',
+        bannerCls: 'p-2.5 px-slot text-ink-sub text-xs font-medium',
       },
     };
 
@@ -849,59 +873,59 @@
   // ===========================================================================
   function getSyncModalInnerHtml() {
     return `
-      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-2xl">
-        <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+      <div class="px-modal-shell w-full max-w-lg max-h-[90vh] flex flex-col">
+        <div class="px-4 py-3 px-modal-header flex items-center justify-between shrink-0">
           <div>
             <h3 class="text-sm sm:text-base font-extrabold">☁️ 雲端同步與備份管理</h3>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">跨分頁共用 <code class="font-mono">mabi_mobile_hub_v1</code>・支援自備免費 Firebase</p>
+            <p class="text-[11px] text-ink-muted">跨分頁共用 <code class="font-mono text-mana-ink">mabi_mobile_hub_v1</code>・支援自備免費 Firebase</p>
           </div>
-          <button type="button" onclick="closeModal('syncModal')" class="w-8 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center font-bold">✕</button>
+          <button type="button" onclick="closeModal('syncModal')" aria-label="關閉同步視窗" class="px-btn px-btn-neutral w-8 h-8 font-bold">✕</button>
         </div>
 
         <div class="p-4 overflow-y-auto space-y-4 text-xs sm:text-sm">
           <!-- Status Banner -->
           <div class="space-y-1">
-            <div id="syncModalStatusBanner" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-medium"></div>
-            <div id="syncLastTimestamp" class="text-[11px] text-slate-500 dark:text-slate-400 px-1"></div>
+            <div id="syncModalStatusBanner" class="p-2.5 px-slot text-xs font-medium"></div>
+            <div id="syncLastTimestamp" class="text-[11px] text-ink-muted px-1"></div>
           </div>
 
           <!-- 1. Sync ID & Manual Push/Pull -->
-          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-3">
+          <div class="p-3 px-slot space-y-3">
             <div class="space-y-1.5">
               <div class="flex items-center justify-between">
-                <label class="text-xs font-extrabold">1. 同步代碼（Sync ID）</label>
-                <button type="button" onclick="MabiSync.regenerateSyncId()" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">🎲 產生新代碼</button>
+                <label for="currentSyncIdDisplay" class="text-xs font-extrabold">1. 同步代碼（Sync ID）</label>
+                <button type="button" onclick="MabiSync.regenerateSyncId()" class="text-[11px] font-bold text-mana-ink hover:underline">🎲 產生新代碼</button>
               </div>
               <div class="flex gap-2">
-                <input type="text" id="currentSyncIdDisplay" readonly class="flex-1 px-3 py-1.5 font-mono text-xs font-extrabold rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
-                <button type="button" onclick="copySyncId()" class="px-3 py-1.5 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shrink-0">複製代碼</button>
+                <input type="text" id="currentSyncIdDisplay" readonly class="flex-1 px-3 py-1.5 font-mono text-xs font-extrabold px-input" />
+                <button type="button" onclick="copySyncId()" class="px-btn px-btn-primary px-3 py-1.5 text-xs shrink-0">複製代碼</button>
               </div>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400">在手機／副螢幕電腦綁定同一組 Firebase 與 Sync ID，即可同步角色、日常、倉庫與 21 職符文配裝。</p>
+              <p class="text-[11px] text-ink-muted">在手機／副螢幕電腦綁定同一組 Firebase 與 Sync ID，即可同步角色、日常、倉庫與 21 職符文配裝。</p>
             </div>
 
             <!-- Bind Other Device Sync ID -->
-            <div class="pt-2 border-t border-slate-200/80 dark:border-slate-700/70 space-y-1.5">
-              <label class="text-xs font-bold text-slate-600 dark:text-slate-300">切換／綁定其他裝置的同步代碼</label>
+            <div class="pt-2 border-t-2 border-line space-y-1.5">
+              <label for="joinSyncIdInput" class="text-xs font-bold text-ink-sub">切換／綁定其他裝置的同步代碼</label>
               <div class="flex gap-2">
-                <input type="text" id="joinSyncIdInput" placeholder="輸入他機代碼（例：MABI-8F3K9A）..." class="flex-1 px-3 py-1.5 font-mono text-xs uppercase rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
-                <button type="button" onclick="joinSyncRoom()" class="px-3 py-1.5 text-xs font-bold rounded-xl bg-sky-600 hover:bg-sky-500 text-white shrink-0">綁定載入</button>
+                <input type="text" id="joinSyncIdInput" placeholder="輸入他機代碼（例：MABI-8F3K9A）..." class="flex-1 px-3 py-1.5 font-mono text-xs uppercase px-input" />
+                <button type="button" onclick="joinSyncRoom()" class="px-btn px-btn-info px-3 py-1.5 text-xs shrink-0">綁定載入</button>
               </div>
             </div>
 
             <!-- Manual Push / Pull + AutoSync Toggle -->
-            <div class="pt-2 border-t border-slate-200/80 dark:border-slate-700/70 space-y-2">
+            <div class="pt-2 border-t-2 border-line space-y-2">
               <div class="flex items-center justify-between">
-                <span class="text-xs font-bold text-slate-600 dark:text-slate-300">手動雲端操作</span>
+                <span class="text-xs font-bold text-ink-sub">手動雲端操作</span>
                 <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer select-none">
-                  <input type="checkbox" id="chkAutoCloudSync" onchange="MabiSync.toggleAutoSync(this.checked)" class="rounded accent-emerald-500" />
+                  <input type="checkbox" id="chkAutoCloudSync" onchange="MabiSync.toggleAutoSync(this.checked)" class="px-check" />
                   <span>變更時自動即時同步</span>
                 </label>
               </div>
               <div class="grid grid-cols-2 gap-2">
-                <button type="button" onclick="MabiSync.pushToCloudManual()" class="py-2 px-3 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">
+                <button type="button" onclick="MabiSync.pushToCloudManual()" class="px-btn px-btn-primary py-2 px-3 text-xs">
                   ⬆ 推送至雲端 (Push)
                 </button>
-                <button type="button" onclick="MabiSync.pullFromCloudManual()" class="py-2 px-3 text-xs font-bold rounded-xl bg-sky-600 hover:bg-sky-500 text-white transition-colors">
+                <button type="button" onclick="MabiSync.pullFromCloudManual()" class="px-btn px-btn-info py-2 px-3 text-xs">
                   ⬇ 從雲端拉取 (Pull)
                 </button>
               </div>
@@ -909,53 +933,53 @@
           </div>
 
           <!-- 2. BYO Firebase Config -->
-          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2.5">
+          <div class="p-3 px-slot space-y-2.5">
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-extrabold">2. 自備 Firebase 雲端設定（BYO Config・僅存本機）</span>
-              <select id="fbProviderSelect" class="px-2 py-1 text-[11px] font-bold rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+              <select id="fbProviderSelect" aria-label="Firebase 資料庫類型" class="px-2 py-1 text-[11px] font-bold px-input">
                 <option value="firestore">Cloud Firestore (推薦)</option>
                 <option value="rtdb">Realtime Database</option>
               </select>
             </div>
 
             <details id="fbQuickPasteDetails" class="group">
-              <summary class="text-[11px] font-semibold text-sky-600 dark:text-sky-400 cursor-pointer select-none hover:underline">
+              <summary class="text-[11px] font-bold text-crystal-ink cursor-pointer select-none hover:underline">
                 📋 快速貼上 Firebase 網頁版設定碼（自動解析 firebaseConfig）
               </summary>
               <div class="mt-1.5 space-y-1.5">
-                <textarea id="fbRawPasteInput" rows="3" placeholder="直接貼上 const firebaseConfig = { apiKey: '...', projectId: '...' }; 或 JSON..." class="w-full px-2.5 py-1.5 font-mono text-[11px] rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700"></textarea>
-                <button type="button" onclick="MabiSync.parseAndFillFirebaseFields()" class="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600">解析填入下方欄位</button>
+                <textarea id="fbRawPasteInput" rows="3" placeholder="直接貼上 const firebaseConfig = { apiKey: '...', projectId: '...' }; 或 JSON..." class="w-full px-2.5 py-1.5 font-mono text-[11px] px-input"></textarea>
+                <button type="button" onclick="MabiSync.parseAndFillFirebaseFields()" class="px-btn px-btn-neutral px-2.5 py-1 text-[11px]">解析填入下方欄位</button>
               </div>
             </details>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
               <div>
-                <label class="text-[10px] font-semibold text-slate-500">apiKey *</label>
-                <input type="password" id="fbApiKeyInput" autocomplete="off" placeholder="AIzaSy..." class="mt-0.5 w-full px-2.5 py-1.5 font-mono text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+                <label for="fbApiKeyInput" class="text-[10px] font-bold text-ink-muted">apiKey *</label>
+                <input type="password" id="fbApiKeyInput" autocomplete="off" placeholder="AIzaSy..." class="mt-0.5 w-full px-2.5 py-1.5 font-mono text-xs px-input" />
               </div>
               <div>
-                <label class="text-[10px] font-semibold text-slate-500">projectId *</label>
-                <input type="text" id="fbProjectIdInput" placeholder="my-mabi-hub" class="mt-0.5 w-full px-2.5 py-1.5 font-mono text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+                <label for="fbProjectIdInput" class="text-[10px] font-bold text-ink-muted">projectId *</label>
+                <input type="text" id="fbProjectIdInput" placeholder="my-mabi-hub" class="mt-0.5 w-full px-2.5 py-1.5 font-mono text-xs px-input" />
               </div>
               <div>
-                <label class="text-[10px] font-semibold text-slate-500">authDomain（選填）</label>
-                <input type="text" id="fbAuthDomainInput" placeholder="my-mabi-hub.firebaseapp.com" class="mt-0.5 w-full px-2.5 py-1.5 font-mono text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+                <label for="fbAuthDomainInput" class="text-[10px] font-bold text-ink-muted">authDomain（選填）</label>
+                <input type="text" id="fbAuthDomainInput" placeholder="my-mabi-hub.firebaseapp.com" class="mt-0.5 w-full px-2.5 py-1.5 font-mono text-xs px-input" />
               </div>
               <div>
-                <label class="text-[10px] font-semibold text-slate-500">appId（選填）</label>
-                <input type="text" id="fbAppIdInput" placeholder="1:123456:web:abcdef" class="mt-0.5 w-full px-2.5 py-1.5 font-mono text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+                <label for="fbAppIdInput" class="text-[10px] font-bold text-ink-muted">appId（選填）</label>
+                <input type="text" id="fbAppIdInput" placeholder="1:123456:web:abcdef" class="mt-0.5 w-full px-2.5 py-1.5 font-mono text-xs px-input" />
               </div>
               <div class="sm:col-span-2">
-                <label class="text-[10px] font-semibold text-slate-500">databaseURL（使用 Realtime Database 時必填）</label>
-                <input type="text" id="fbDbUrlInput" placeholder="https://my-mabi-hub-default-rtdb.asia-southeast1.firebasedatabase.app" class="mt-0.5 w-full px-2.5 py-1.5 font-mono text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+                <label for="fbDbUrlInput" class="text-[10px] font-bold text-ink-muted">databaseURL（使用 Realtime Database 時必填）</label>
+                <input type="text" id="fbDbUrlInput" placeholder="https://my-mabi-hub-default-rtdb.asia-southeast1.firebasedatabase.app" class="mt-0.5 w-full px-2.5 py-1.5 font-mono text-xs px-input" />
               </div>
             </div>
 
             <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <button type="button" onclick="MabiSync.clearFirebaseConfig()" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-200 hover:bg-rose-500/15 hover:text-rose-600 dark:bg-slate-800 dark:hover:bg-rose-500/20 dark:hover:text-rose-300 transition-colors">
+              <button type="button" onclick="MabiSync.clearFirebaseConfig()" class="px-btn px-btn-danger-soft px-3 py-1.5 text-xs">
                 清除設定（切回純單機）
               </button>
-              <button type="button" onclick="MabiSync.saveFirebaseConfigFromModal()" class="px-4 py-1.5 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">
+              <button type="button" onclick="MabiSync.saveFirebaseConfigFromModal()" class="px-btn px-btn-primary px-4 py-1.5 text-xs">
                 💾 儲存並連線雲端
               </button>
             </div>
@@ -965,17 +989,17 @@
           <div class="space-y-2 pt-1">
             <div class="text-xs font-extrabold">3. 本機 JSON 備份檔與資料重置</div>
             <div class="grid grid-cols-2 gap-2">
-              <button type="button" onclick="exportJsonBackup()" class="py-2 px-3 text-xs font-bold rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors">
+              <button type="button" onclick="exportJsonBackup()" class="px-btn px-btn-neutral py-2 px-3 text-xs">
                 ⬇ 匯出 JSON 備份
               </button>
-              <label class="py-2 px-3 text-xs font-bold rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-center cursor-pointer transition-colors">
+              <label tabindex="0" role="button" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.querySelector('input').click();}" class="px-btn px-btn-neutral py-2 px-3 text-xs text-center">
                 ⬆ 匯入 JSON 還原
                 <input type="file" accept=".json,application/json" onchange="importJsonBackup(event)" class="hidden" />
               </label>
             </div>
-            <div class="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-              <span class="text-[11px] text-slate-500 dark:text-slate-400">想清空資料重新設定本尊職業？</span>
-              <button type="button" onclick="MabiSync.resetToCleanStart()" class="px-2.5 py-1.5 text-[11px] font-bold rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-300 transition-colors shrink-0">
+            <div class="pt-2 border-t-2 border-line flex items-center justify-between gap-2">
+              <span class="text-[11px] text-ink-muted">想清空資料重新設定本尊職業？</span>
+              <button type="button" onclick="MabiSync.resetToCleanStart()" class="px-btn px-btn-danger-soft px-2.5 py-1.5 text-[11px] shrink-0">
                 🧹 重置為全新空白開局
               </button>
             </div>
@@ -990,8 +1014,10 @@
     if (!modal) {
       modal = document.createElement('div');
       modal.id = 'syncModal';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
       modal.className =
-        'hidden fixed inset-0 z-[65] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3';
+        'hidden fixed inset-0 z-[65] px-modal-backdrop flex items-center justify-center p-3';
       document.body.appendChild(modal);
     }
     if (!modal.dataset.upgradedByMabiSync) {
@@ -1254,8 +1280,10 @@
     if (!modal) {
       modal = document.createElement('div');
       modal.id = 'onboardingModal';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
       modal.className =
-        'hidden fixed inset-0 z-[60] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3';
+        'hidden fixed inset-0 z-[60] px-modal-backdrop flex items-center justify-center p-3';
       document.body.appendChild(modal);
     }
     renderOnboardingModal();
@@ -1281,15 +1309,15 @@
         const archClasses = classes.filter((c) => c.archetype === arch.id);
         return `
           <div class="space-y-1.5">
-            <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-1">
-              <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">${arch.icon} ${escapeHtml(
+            <div class="flex items-center justify-between border-b-2 border-line pb-1">
+              <span class="text-xs font-extrabold text-ink">${arch.icon} ${escapeHtml(
           arch.name
-        )} <span class="text-[11px] font-normal text-slate-400">${escapeHtml(
+        )} <span class="text-[11px] font-normal text-ink-muted">${escapeHtml(
           arch.krName || ''
         )}</span></span>
               ${
                 arch.armorType
-                  ? `<span class="text-[10px] font-semibold text-slate-400">${escapeHtml(arch.armorType)}</span>`
+                  ? `<span class="text-[10px] font-bold text-ink-muted">${escapeHtml(arch.armorType)}</span>`
                   : ''
               }
             </div>
@@ -1298,34 +1326,28 @@
                 .map((cls) => {
                   const isSel = cls.id === onboardingSelectedClassId;
                   const seasonBadgeCls =
-                    cls.introSeason === 'S2'
-                      ? 'bg-sky-500/15 text-sky-600 dark:text-sky-300 border-sky-500/35'
-                      : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35';
+                    cls.introSeason === 'S2' ? 'px-badge px-tone-info' : 'px-badge px-tone-primary';
                   return `
-                    <button type="button" data-onboard-class="${cls.id}" onclick="MabiSync.selectOnboardingClass('${
+                    <button type="button" data-onboard-class="${cls.id}" aria-pressed="${isSel}" onclick="MabiSync.selectOnboardingClass('${
                     cls.id
-                  }')" class="text-left p-2.5 rounded-xl border transition-all ${
-                    isSel
-                      ? 'border-emerald-500 bg-emerald-500/15 ring-2 ring-emerald-500/30 shadow-sm'
-                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 hover:border-emerald-500/60'
-                  }">
+                  }')" class="text-left p-2.5 px-card ${isSel ? 'px-card-active' : ''}">
                       <div class="flex items-center justify-between gap-1">
                         <span class="text-base leading-none">${cls.icon}</span>
                         <div class="flex items-center gap-1">
                           ${
                             cls.seasonBadge
-                              ? `<span class="text-[9px] font-extrabold px-1 py-0.5 rounded border ${seasonBadgeCls}">${cls.introSeason}</span>`
+                              ? `<span class="text-[9px] font-mono px-1 py-0.5 ${seasonBadgeCls}">${cls.introSeason}</span>`
                               : ''
                           }
                           ${
                             isSel
-                              ? '<span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-600 text-white">✓ 已選</span>'
+                              ? '<span class="text-[9px] font-extrabold px-1.5 py-0.5 bg-mana-btn text-white border border-line-strong">▶ 已選</span>'
                               : ''
                           }
                         </div>
                       </div>
                       <div class="mt-1.5 text-xs sm:text-sm font-extrabold truncate">${escapeHtml(cls.name)}</div>
-                      <div class="text-[10px] text-slate-400 truncate">${escapeHtml(cls.krName || '')}</div>
+                      <div class="text-[10px] text-ink-muted truncate">${escapeHtml(cls.krName || '')}</div>
                     </button>
                   `;
                 })
@@ -1337,33 +1359,33 @@
       .join('');
 
     modal.innerHTML = `
-      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl max-h-[92vh] flex flex-col shadow-2xl">
-        <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3 shrink-0">
-          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white font-extrabold text-sm shadow-sm shrink-0">
+      <div class="px-modal-shell w-full max-w-2xl max-h-[92vh] flex flex-col">
+        <div class="px-4 sm:px-5 py-3.5 px-modal-header flex items-center gap-3 shrink-0">
+          <div class="w-9 h-9 px-crest flex items-center justify-center font-extrabold text-sm shrink-0">
             M
           </div>
           <div class="min-w-0">
             <h2 class="text-sm sm:text-base font-extrabold">✨ 歡迎使用《瑪奇Mobile》分身管家 &amp; 符文計算機</h2>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">已為您準備好乾淨空白開局！請先選擇您的本尊職業以開啟專屬符文配裝。</p>
+            <p class="text-[11px] text-ink-muted">已為您準備好乾淨空白開局！請先選擇您的本尊職業以開啟專屬符文配裝。</p>
           </div>
         </div>
 
         <div class="p-4 sm:p-5 overflow-y-auto space-y-4">
           <!-- Step 1: Character Name -->
-          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-            <label for="onboardCharNameInput" class="text-xs font-extrabold text-slate-700 dark:text-slate-200 shrink-0">
+          <div class="p-3 px-slot flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+            <label for="onboardCharNameInput" class="text-xs font-extrabold text-ink shrink-0">
               1. 本尊角色名稱
             </label>
             <input type="text" id="onboardCharNameInput" value="${escapeHtml(
               currentNameVal
-            )}" placeholder="輸入角色暱稱（預設：本尊）" class="flex-1 px-3 py-1.5 text-xs sm:text-sm font-bold rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            )}" placeholder="輸入角色暱稱（預設：本尊）" class="flex-1 px-3 py-1.5 text-xs sm:text-sm font-bold px-input" />
           </div>
 
           <!-- Step 2: 21 Classes Grid -->
           <div class="space-y-3">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">2. 選擇本尊主修職業（6 大系全 21 職）</span>
-              <span class="text-[11px] text-slate-400">之後隨時可新增分身或切換職業</span>
+              <span class="text-xs font-extrabold text-ink">2. 選擇本尊主修職業（6 大系全 21 職）</span>
+              <span class="text-[11px] text-ink-muted">之後隨時可新增分身或切換職業</span>
             </div>
             <div class="space-y-3.5">
               ${gridHtml}
@@ -1371,17 +1393,13 @@
           </div>
         </div>
 
-        <div class="px-4 sm:px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 rounded-b-2xl flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0">
-          <button type="button" onclick="MabiSync.openSyncModal()" class="text-left text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:underline">
+        <div class="px-4 sm:px-5 py-3 border-t-2 border-line-strong bg-elevated flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0">
+          <button type="button" onclick="MabiSync.openSyncModal()" class="text-left text-[11px] font-bold text-crystal-ink hover:underline">
             ☁️ 已有他機同步代碼或 JSON 備份？點此直接匯入還原
           </button>
           <button type="button" id="btnCompleteOnboarding" onclick="MabiSync.completeOnboarding()" ${
             selectedCls ? '' : 'disabled'
-          } class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all shrink-0 ${
-      selectedCls
-        ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-md cursor-pointer'
-        : 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
-    }">
+          } class="px-btn ${selectedCls ? 'px-btn-primary' : 'px-btn-neutral'} px-4 py-2.5 text-xs sm:text-sm font-extrabold shrink-0">
             ${
               selectedCls
                 ? `🚀 以「${escapeHtml(selectedCls.name)}」開始 → 前往符文配裝`
@@ -1497,9 +1515,32 @@
       openOnboardingModal();
     }
 
-    // Cross-tab live synchronization when index.html and runes.html are open together
+    // Cross-tab live synchronization & Escape modal dismissal
     if (!window.__mabiSyncStorageBound) {
       window.__mabiSyncStorageBound = true;
+      window.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const dismissOrder = [
+          'confirmModal',
+          'syncModal',
+          'transferModal',
+          'itemModal',
+          'taskModal',
+          'settingsModal',
+          'runePickerModal',
+          'classPickerModal',
+          'charModal',
+        ];
+        for (const id of dismissOrder) {
+          const el = document.getElementById(id);
+          if (el && !el.classList.contains('hidden')) {
+            closeModal(id);
+            e.preventDefault();
+            break;
+          }
+        }
+      });
+
       window.addEventListener('storage', (e) => {
         if (e.key === STORAGE_KEY && e.newValue) {
           try {

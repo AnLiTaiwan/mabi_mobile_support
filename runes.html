@@ -5,102 +5,65 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="《瑪奇Mobile》全 21 職業符文配裝計算機與官方雙語資料庫，支援 S0/S1/S2 賽季、五大獨立乘區稀釋診斷、單槽替換 Δ% 比較、流派範本與 Top 3 最佳組合推薦。" />
   <title>瑪奇Mobile 21職符文配裝計算機｜分身管家</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='32' y='44' font-family='sans-serif' font-size='34' font-weight='800' text-anchor='middle' fill='white'%3EM%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' shape-rendering='crispEdges'%3E%3Crect width='64' height='64' fill='%23161A24'/%3E%3Crect x='4' y='4' width='56' height='56' fill='%230D7A4A'/%3E%3Crect x='4' y='4' width='56' height='4' fill='%2366F0AC'/%3E%3Crect x='4' y='4' width='4' height='56' fill='%2366F0AC'/%3E%3Ctext x='32' y='45' font-family='monospace' font-size='34' font-weight='900' text-anchor='middle' fill='%23FFFFFF'%3EM%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Noto+Sans+KR:wght@500;700&family=Noto+Sans+TC:wght@500;700;900&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'PingFang TC', 'Microsoft JhengHei', 'sans-serif'],
-          },
-        },
-      },
-    };
-  </script>
-  <style>
-    body {
-      font-family: 'Inter', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
-    }
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: rgba(148, 163, 184, 0.35);
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: rgba(148, 163, 184, 0.6);
-    }
-    input[type="number"]::-webkit-inner-spin-button,
-    input[type="number"]::-webkit-outer-spin-button {
-      -webkit-appearance: none;
-      margin: 0;
-    }
-    input[type="number"] {
-      -moz-appearance: textfield;
-    }
-  </style>
+  <script src="./js/theme-config.js"></script>
+  <link rel="stylesheet" href="./css/theme.css" />
 </head>
-<body class="min-h-screen bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 selection:bg-emerald-500/30">
+<body class="min-h-screen bg-canvas text-ink">
 
   <!-- ===================================================================== -->
   <!-- 頂部固定導覽列（與 index.html 共用視覺與雲端同步燈號）                    -->
   <!-- ===================================================================== -->
-  <header class="sticky top-0 z-30 backdrop-blur-md bg-white/90 dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800 shadow-sm">
+  <header class="sticky top-0 z-30 px-hud-header">
     <div class="max-w-6xl mx-auto px-3 sm:px-4 py-2.5 space-y-2">
 
       <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2 min-w-0">
-          <a href="./index.html" class="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white font-extrabold text-sm shadow-sm shrink-0" title="返回分身管家首頁">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <a href="./index.html" class="w-8 h-8 px-crest flex items-center justify-center font-extrabold text-sm shrink-0" title="返回分身管家首頁">
             M
           </a>
           <div class="min-w-0">
-            <h1 class="text-sm sm:text-base font-extrabold tracking-tight truncate">瑪奇Mobile 21職符文配裝計算機</h1>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate hidden sm:block">6 大系 21 職業・S0/S1/S2 台韓官方資料庫・五大乘區稀釋診斷</p>
+            <h1 class="text-sm sm:text-base font-extrabold tracking-wide truncate">瑪奇Mobile 21職符文配裝計算機</h1>
+            <p class="text-[11px] text-ink-muted truncate hidden sm:block">6 大系 21 職業・S0/S1/S2 台韓官方資料庫・五大乘區稀釋診斷</p>
           </div>
         </div>
 
         <div class="flex items-center gap-1.5 shrink-0">
           <!-- 雲端同步與備份狀態燈號 -->
-          <button type="button" onclick="openSyncModal()" id="btnSyncStatus" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-semibold transition-colors" title="雲端同步與備份管理">
-            <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <button type="button" onclick="openSyncModal()" id="btnSyncStatus" class="px-btn px-btn-neutral px-2.5 py-1.5 text-xs" title="雲端同步與備份管理">
+            <span id="syncStatusDot" class="px-led bg-ink-muted"></span>
             <span id="syncStatusText" class="hidden sm:inline">單機離線</span>
             <span id="syncStatusShortText" class="sm:hidden">單機</span>
           </button>
 
           <!-- 角色管理 -->
-          <button type="button" onclick="openCharModal()" id="btnOpenCharModal" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold transition-colors" title="管理分身與預設職業">
+          <button type="button" onclick="openCharModal()" id="btnOpenCharModal" class="px-btn px-btn-neutral px-2.5 py-1.5 text-xs" title="管理分身與預設職業" aria-label="管理角色">
             👥 <span class="hidden sm:inline">角色</span>
           </button>
 
           <!-- 深淺色切換 -->
-          <button type="button" onclick="toggleTheme()" id="btnThemeToggle" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold transition-colors" title="切換深色/淺色護眼模式">
+          <button type="button" onclick="toggleTheme()" id="btnThemeToggle" class="px-btn px-btn-neutral px-2.5 py-1.5 text-xs" title="切換深色/淺色護眼模式" aria-label="切換深色或淺色模式">
             🌙
           </button>
         </div>
       </div>
 
       <!-- 四大主導覽分頁（跨頁面無縫切換） -->
-      <nav class="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/90" aria-label="主導覽">
-        <a href="./index.html#single" class="py-1.5 px-2 text-center text-xs sm:text-sm font-bold rounded-lg transition-all truncate text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+      <nav class="grid grid-cols-4 gap-1 p-1 px-nav-tray" aria-label="主導覽">
+        <a href="./index.html#single" class="py-1.5 px-2 text-center text-xs sm:text-sm font-bold px-nav-tab truncate">
           👤 單角清單
         </a>
-        <a href="./index.html#matrix" class="py-1.5 px-2 text-center text-xs sm:text-sm font-bold rounded-lg transition-all truncate text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+        <a href="./index.html#matrix" class="py-1.5 px-2 text-center text-xs sm:text-sm font-bold px-nav-tab truncate">
           📊 總覽矩陣
         </a>
-        <a href="./index.html#inventory" class="py-1.5 px-2 text-center text-xs sm:text-sm font-bold rounded-lg transition-all truncate text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+        <a href="./index.html#inventory" class="py-1.5 px-2 text-center text-xs sm:text-sm font-bold px-nav-tab truncate">
           🎒 背包倉庫
         </a>
-        <a href="./runes.html" aria-current="page" class="py-1.5 px-2 text-center text-xs sm:text-sm font-bold rounded-lg transition-all truncate bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-300 shadow-sm">
+        <a href="./runes.html" aria-current="page" class="py-1.5 px-2 text-center text-xs sm:text-sm font-bold px-nav-tab px-nav-tab-active truncate">
           🔮 符文配裝
         </a>
       </nav>
@@ -115,31 +78,31 @@
 
     <!-- 角色橫向快速切換列（與 index.html 同步） -->
     <section aria-label="角色切換列">
-      <div id="runeCharStrip" class="flex gap-2 overflow-x-auto pb-1 snap-x"></div>
+      <div id="runeCharStrip" class="flex gap-2 overflow-x-auto pb-1.5 snap-x"></div>
     </section>
 
     <!-- 職業資訊卡 + 賽季篩選 + 功能子分頁控制列 -->
-    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 shadow-sm space-y-3">
+    <section class="px-window p-3.5 space-y-3">
       <!-- 目前角色職業與 21 職切換鈕 -->
       <div id="activeClassSummary"></div>
 
       <!-- 新職業賽季自動提示橫幅 -->
-      <div id="classSeasonNotice" class="hidden p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-700 dark:text-sky-300 text-xs flex items-center justify-between gap-2"></div>
+      <div id="classSeasonNotice" class="hidden p-2.5 px-badge px-tone-info w-full text-xs flex items-center justify-between gap-2"></div>
 
       <!-- 賽季篩選 & 三大子功能切換 -->
-      <div class="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t border-slate-200/80 dark:border-slate-800">
+      <div class="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t-2 border-line">
         <div class="flex flex-wrap items-center gap-1.5">
-          <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 mr-0.5">賽季版本：</span>
-          <button type="button" onclick="RunesApp.setSeasonFilter('ALL')" data-season="ALL" class="rune-season-btn px-2.5 py-1 text-xs font-bold rounded-xl transition-all">全部賽季</button>
-          <button type="button" onclick="RunesApp.setSeasonFilter('S0')" data-season="S0" class="rune-season-btn px-2.5 py-1 text-xs font-bold rounded-xl transition-all">S0 (★6)</button>
-          <button type="button" onclick="RunesApp.setSeasonFilter('S1')" data-season="S1" class="rune-season-btn px-2.5 py-1 text-xs font-bold rounded-xl transition-all">S1 (★8 台服現行)</button>
-          <button type="button" onclick="RunesApp.setSeasonFilter('S2')" data-season="S2" class="rune-season-btn px-2.5 py-1 text-xs font-bold rounded-xl transition-all">S2 (★10 韓服最新)</button>
+          <span class="text-[11px] font-bold text-ink-muted mr-0.5">賽季版本：</span>
+          <button type="button" onclick="RunesApp.setSeasonFilter('ALL')" data-season="ALL" class="rune-season-btn px-2.5 py-1 text-xs font-bold">全部賽季</button>
+          <button type="button" onclick="RunesApp.setSeasonFilter('S0')" data-season="S0" class="rune-season-btn px-2.5 py-1 text-xs font-bold">S0 (★6)</button>
+          <button type="button" onclick="RunesApp.setSeasonFilter('S1')" data-season="S1" class="rune-season-btn px-2.5 py-1 text-xs font-bold">S1 (★8 台服現行)</button>
+          <button type="button" onclick="RunesApp.setSeasonFilter('S2')" data-season="S2" class="rune-season-btn px-2.5 py-1 text-xs font-bold">S2 (★10 韓服最新)</button>
         </div>
 
-        <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
-          <button type="button" onclick="RunesApp.setSubTab('builder')" id="btnSub_builder" class="px-3 py-1.5 text-xs font-extrabold rounded-lg transition-all">⚔️ 配裝計算</button>
-          <button type="button" onclick="RunesApp.setSubTab('recommend')" id="btnSub_recommend" class="px-3 py-1.5 text-xs font-extrabold rounded-lg transition-all">✨ 範本與最佳 Top3</button>
-          <button type="button" onclick="RunesApp.setSubTab('codex')" id="btnSub_codex" class="px-3 py-1.5 text-xs font-extrabold rounded-lg transition-all">📖 官方符文庫</button>
+        <div class="inline-flex p-1 gap-1 px-nav-tray">
+          <button type="button" onclick="RunesApp.setSubTab('builder')" id="btnSub_builder" class="px-3 py-1.5 text-xs font-extrabold px-nav-tab">⚔️ 配裝計算</button>
+          <button type="button" onclick="RunesApp.setSubTab('recommend')" id="btnSub_recommend" class="px-3 py-1.5 text-xs font-extrabold px-nav-tab">✨ 範本與最佳 Top3</button>
+          <button type="button" onclick="RunesApp.setSubTab('codex')" id="btnSub_codex" class="px-3 py-1.5 text-xs font-extrabold px-nav-tab">📖 官方符文庫</button>
         </div>
       </div>
     </section>
@@ -149,35 +112,35 @@
     <!-- =================================================================== -->
     <section id="panel_builder" class="grid grid-cols-1 lg:grid-cols-12 gap-3">
       <!-- 左側 7 欄：10 格裝備槽 -->
-      <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 shadow-sm space-y-3">
+      <div class="lg:col-span-7 px-window p-3.5 space-y-3">
         <div class="flex items-center justify-between gap-2">
           <div>
             <h2 class="text-sm font-extrabold">10 格符文配置面板</h2>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">點擊任意裝備格即可開啟「單槽替換 Δ 期望傷害 % 排序比較」</p>
+            <p class="text-[11px] text-ink-muted">點擊任意裝備格即可開啟「單槽替換 Δ 期望傷害 % 排序比較」</p>
           </div>
-          <button type="button" onclick="RunesApp.clearCurrentCharRunes()" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-rose-500/15 hover:text-rose-500 dark:bg-slate-800 transition-colors shrink-0">
+          <button type="button" onclick="RunesApp.clearCurrentCharRunes()" class="px-btn px-btn-danger-soft px-2.5 py-1.5 text-xs shrink-0">
             清空配置
           </button>
         </div>
 
         <!-- 重複裝備 / 團本互斥 / 跨職飾品警告 -->
-        <div id="runeConflictAlert" class="hidden p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-xs text-rose-700 dark:text-rose-300 font-semibold space-y-1"></div>
+        <div id="runeConflictAlert" class="hidden p-2.5 px-badge px-tone-danger w-full block text-xs font-semibold space-y-1"></div>
 
         <!-- 主武器 (1) & 紋章 (1) -->
         <div>
-          <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">主武器 (1) &amp; 紋章／徽章 (1)</div>
+          <div class="text-[11px] font-bold text-ink-sub mb-1.5">主武器 (1) &amp; 紋章／徽章 (1)</div>
           <div id="runeSlotsPrimary" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
         </div>
 
         <!-- 防具 (5) -->
         <div>
-          <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">防具符文 (5 格・同名不重複生效)</div>
+          <div class="text-[11px] font-bold text-ink-sub mb-1.5">防具符文 (5 格・同名不重複生效)</div>
           <div id="runeSlotsArmor" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
         </div>
 
         <!-- 飾品 (3) -->
         <div>
-          <div id="accSectionHeader" class="text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">飾品／職業專屬技能符文 (3 格)</div>
+          <div id="accSectionHeader" class="text-[11px] font-bold text-ink-sub mb-1.5">飾品／職業專屬技能符文 (3 格)</div>
           <div id="runeSlotsAccessory" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
         </div>
       </div>
@@ -185,44 +148,44 @@
       <!-- 右側 5 欄：綜合倍率、五大獨立乘區、稀釋與聯動診斷 -->
       <div class="lg:col-span-5 space-y-3">
         <!-- 綜合倍率主卡 -->
-        <div class="bg-gradient-to-br from-emerald-700 to-teal-800 text-white rounded-2xl p-4 shadow-md space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-emerald-100">綜合期望輸出倍率（含覆蓋率與套裝聯動）</span>
-            <span id="runeEquippedCountBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/15">0 / 10 格</span>
+        <div class="px-hero-plate p-4 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-hero-sub">綜合期望輸出倍率（含覆蓋率與套裝聯動）</span>
+            <span id="runeEquippedCountBadge" class="text-[11px] font-mono font-bold px-2 py-0.5 border-2 border-hero-accent/60 bg-black/30 text-hero-ink shrink-0">0 / 10 格</span>
           </div>
           <div class="flex items-baseline gap-2.5">
-            <span id="runeTotalMultiplier" class="text-3xl sm:text-4xl font-extrabold font-mono tabular-nums">1.00x</span>
-            <span id="runeTotalGainPct" class="text-sm font-bold text-amber-300">+0.0%</span>
+            <span id="runeTotalMultiplier" class="text-3xl sm:text-4xl font-extrabold font-mono tabular-nums text-hero-ink">1.00x</span>
+            <span id="runeTotalGainPct" class="text-sm font-mono font-bold text-hero-gain">+0.0%</span>
           </div>
           <div id="activeSynergyBar" class="hidden flex flex-wrap gap-1.5 pt-0.5"></div>
-          <p class="text-[11px] text-emerald-100/85">公式：攻擊力% × 給予傷害% × 暴擊期望 × 追加傷害% × 攻速/冷卻%</p>
+          <p class="text-[11px] text-hero-sub">公式：攻擊力% × 給予傷害% × 暴擊期望 × 追加傷害% × 攻速/冷卻%</p>
         </div>
 
         <!-- 五大獨立乘區明細 -->
-        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 shadow-sm space-y-2.5">
-          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">五大獨立乘區明細</h3>
-          <div id="runeMultiplierBars" class="space-y-2"></div>
+        <div class="px-window p-3.5 space-y-2.5">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-ink-sub">五大獨立乘區明細</h3>
+          <div id="runeMultiplierBars" class="space-y-2.5"></div>
         </div>
 
         <!-- 乘區稀釋與套裝聯動診斷 -->
-        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 shadow-sm space-y-2">
-          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">🩺 乘區稀釋與機制聯動診斷</h3>
+        <div class="px-window p-3.5 space-y-2">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-ink-sub">🩺 乘區稀釋與機制聯動診斷</h3>
           <div id="runeDilutionReport" class="space-y-2 text-xs leading-relaxed"></div>
         </div>
 
         <!-- 角色基礎面板參數 -->
-        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 shadow-sm space-y-2">
+        <div class="px-window p-3.5 space-y-2">
           <div class="flex items-center justify-between">
-            <h3 class="text-xs font-extrabold text-slate-500 dark:text-slate-400">⚙️ 角色基礎暴擊面板（計算暴擊邊際與溢出）</h3>
+            <h3 class="text-xs font-extrabold text-ink-sub">⚙️ 角色基礎暴擊面板（計算暴擊邊際與溢出）</h3>
           </div>
           <div class="grid grid-cols-2 gap-2 text-xs">
             <label class="space-y-1">
-              <span class="text-[11px] text-slate-500 dark:text-slate-400">基礎暴擊率 (%)</span>
-              <input type="number" id="baseCritRateInput" min="0" max="100" step="1" onchange="RunesApp.updateBaseParam('baseCritRate', this.value)" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono font-bold" />
+              <span class="text-[11px] font-bold text-ink-muted">基礎暴擊率 (%)</span>
+              <input type="number" id="baseCritRateInput" min="0" max="100" step="1" onchange="RunesApp.updateBaseParam('baseCritRate', this.value)" class="w-full px-2.5 py-1.5 px-input font-mono font-bold" />
             </label>
             <label class="space-y-1">
-              <span class="text-[11px] text-slate-500 dark:text-slate-400">基礎暴擊傷害 (%)</span>
-              <input type="number" id="baseCritDmgInput" min="100" max="400" step="5" onchange="RunesApp.updateBaseParam('baseCritDmg', this.value)" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono font-bold" />
+              <span class="text-[11px] font-bold text-ink-muted">基礎暴擊傷害 (%)</span>
+              <input type="number" id="baseCritDmgInput" min="100" max="400" step="5" onchange="RunesApp.updateBaseParam('baseCritDmg', this.value)" class="w-full px-2.5 py-1.5 px-input font-mono font-bold" />
             </label>
           </div>
         </div>
@@ -234,14 +197,14 @@
     <!-- =================================================================== -->
     <section id="panel_recommend" class="hidden space-y-4">
       <!-- 1. 職業專屬一鍵流派範本 -->
-      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 shadow-sm space-y-3">
+      <div class="px-window p-3.5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 id="presetClassHeader" class="text-sm font-extrabold">🔥 熱門流派推薦範本</h2>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">參考台韓服實戰採用率與特化配置，點選「一鍵套用」即可載入至目前角色</p>
+            <p class="text-[11px] text-ink-muted">參考台韓服實戰採用率與特化配置，點選「一鍵套用」即可載入至目前角色</p>
           </div>
-          <label class="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer select-none px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800">
-            <input type="checkbox" id="chkPresetAllSeasons" onchange="RunesApp.togglePresetShowAllSeasons(this.checked)" class="rounded accent-emerald-500" />
+          <label class="inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer select-none px-2.5 py-1.5 px-slot">
+            <input type="checkbox" id="chkPresetAllSeasons" onchange="RunesApp.togglePresetShowAllSeasons(this.checked)" class="px-check" />
             <span>顯示該職業跨賽季範本 (S0~S2)</span>
           </label>
         </div>
@@ -249,41 +212,41 @@
       </div>
 
       <!-- 2. 持有符文 Top 3 最佳組合計算機 -->
-      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 shadow-sm space-y-3">
+      <div class="px-window p-3.5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-sm font-extrabold">🧠 持有符文 Top 3 最佳組合計算機</h2>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">自動鎖定本職專屬飾品、避開同名重複與團本互斥，並納入覺醒／侵蝕聯動算出最高期望倍率</p>
+            <p class="text-[11px] text-ink-muted">自動鎖定本職專屬飾品、避開同名重複與團本互斥，並納入覺醒／侵蝕聯動算出最高期望倍率</p>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
-            <button type="button" onclick="RunesApp.selectAllVisibleOwnedRunes(true)" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700">本季全選</button>
-            <button type="button" onclick="RunesApp.selectAllVisibleOwnedRunes(false)" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700">本季清空</button>
-            <button type="button" onclick="RunesApp.runBestCombinationSearch()" class="px-3.5 py-1.5 text-xs font-extrabold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition-colors">
+            <button type="button" onclick="RunesApp.selectAllVisibleOwnedRunes(true)" class="px-btn px-btn-neutral px-2.5 py-1.5 text-xs">本季全選</button>
+            <button type="button" onclick="RunesApp.selectAllVisibleOwnedRunes(false)" class="px-btn px-btn-neutral px-2.5 py-1.5 text-xs">本季清空</button>
+            <button type="button" onclick="RunesApp.runBestCombinationSearch()" class="px-btn px-btn-gold px-3.5 py-1.5 text-xs font-extrabold">
               ⚡ 計算最佳 Top 3
             </button>
           </div>
         </div>
 
         <!-- 職業輸出傾向權重微調 -->
-        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2 text-xs">
+        <div class="p-3 px-slot space-y-2 text-xs">
           <div class="flex items-center justify-between">
-            <span class="font-bold text-slate-600 dark:text-slate-300">輸出傾向權重（切換職業時自動載入職業推薦值）</span>
-            <button type="button" onclick="RunesApp.resetWeightsToClassDefault()" class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline">重置為本職推薦權重</button>
+            <span class="font-bold text-ink-sub">輸出傾向權重（切換職業時自動載入職業推薦值）</span>
+            <button type="button" onclick="RunesApp.resetWeightsToClassDefault()" class="text-[11px] font-bold text-mana-ink hover:underline">重置為本職推薦權重</button>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <div class="flex justify-between font-semibold mb-1">
-                <span>連打多段／追加打擊權重</span>
-                <span id="weightMultiLabel" class="font-mono font-bold text-sky-600 dark:text-sky-400">1.00x</span>
+              <div class="flex justify-between font-bold mb-1">
+                <label for="weightMultiSlider">連打多段／追加打擊權重</label>
+                <span id="weightMultiLabel" class="font-mono font-bold text-crystal-ink">1.00x</span>
               </div>
-              <input type="range" id="weightMultiSlider" min="0.6" max="1.5" step="0.05" value="1.0" oninput="RunesApp.updateWeightSlider('multi', this.value)" class="w-full accent-sky-500" />
+              <input type="range" id="weightMultiSlider" min="0.6" max="1.5" step="0.05" value="1.0" oninput="RunesApp.updateWeightSlider('multi', this.value)" class="w-full px-range" />
             </div>
             <div>
-              <div class="flex justify-between font-semibold mb-1">
-                <span>強打爆發／暴擊傷害權重</span>
-                <span id="weightBurstLabel" class="font-mono font-bold text-amber-600 dark:text-amber-400">1.00x</span>
+              <div class="flex justify-between font-bold mb-1">
+                <label for="weightBurstSlider">強打爆發／暴擊傷害權重</label>
+                <span id="weightBurstLabel" class="font-mono font-bold text-gold-ink">1.00x</span>
               </div>
-              <input type="range" id="weightBurstSlider" min="0.6" max="1.5" step="0.05" value="1.0" oninput="RunesApp.updateWeightSlider('burst', this.value)" class="w-full accent-amber-500" />
+              <input type="range" id="weightBurstSlider" min="0.6" max="1.5" step="0.05" value="1.0" oninput="RunesApp.updateWeightSlider('burst', this.value)" class="w-full px-range" />
             </div>
           </div>
         </div>
@@ -292,8 +255,8 @@
         <div id="ownedRuneChecklist" class="space-y-3"></div>
 
         <!-- Top 3 計算結果區 -->
-        <div id="top3ResultsArea" class="space-y-2.5 pt-3 border-t border-slate-200 dark:border-slate-800">
-          <div class="text-center py-6 text-xs text-slate-400">確認上方勾選的持有符文後，點擊「⚡ 計算最佳 Top 3」立即產生無稀釋最佳配裝</div>
+        <div id="top3ResultsArea" class="space-y-2.5 pt-3 border-t-2 border-line">
+          <div class="text-center py-6 text-xs text-ink-muted">確認上方勾選的持有符文後，點擊「⚡ 計算最佳 Top 3」立即產生無稀釋最佳配裝</div>
         </div>
       </div>
     </section>
@@ -302,12 +265,12 @@
     <!-- 子分頁 C：唯讀官方雙語符文圖鑑（無自訂功能）                             -->
     <!-- =================================================================== -->
     <section id="panel_codex" class="hidden space-y-3">
-      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 shadow-sm space-y-2.5">
+      <div class="px-window p-3 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-1.5 flex-1">
-            <input type="text" id="runeCodexSearch" oninput="RunesApp.renderCodexTab()" placeholder="搜尋中/韓文名稱、技能或標籤（如：바위 칼날、遙遠之光、覺醒、缺陷、侵蝕）..." class="w-full sm:w-72 px-3 py-1.5 text-xs rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <input type="text" id="runeCodexSearch" aria-label="搜尋官方符文庫" oninput="RunesApp.renderCodexTab()" placeholder="搜尋中/韓文名稱、技能或標籤（如：바위 칼날、遙遠之光、覺醒、缺陷、侵蝕）..." class="w-full sm:w-72 px-3 py-1.5 text-xs px-input" />
 
-            <select id="runeCodexSlotFilter" onchange="RunesApp.renderCodexTab()" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+            <select id="runeCodexSlotFilter" aria-label="部位篩選" onchange="RunesApp.renderCodexTab()" class="px-2.5 py-1.5 text-xs font-bold px-input">
               <option value="all">全部部位</option>
               <option value="weapon">主武器</option>
               <option value="emblem">紋章／徽章</option>
@@ -315,14 +278,14 @@
               <option value="accessory">職業飾品</option>
             </select>
 
-            <select id="runeCodexRarityFilter" onchange="RunesApp.renderCodexTab()" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+            <select id="runeCodexRarityFilter" aria-label="品質篩選" onchange="RunesApp.renderCodexTab()" class="px-2.5 py-1.5 text-xs font-bold px-input">
               <option value="all">全部品質</option>
               <option value="mythic">神話</option>
               <option value="legendary">傳說</option>
               <option value="unique">獨特</option>
             </select>
 
-            <select id="runeCodexTagFilter" onchange="RunesApp.renderCodexTab()" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+            <select id="runeCodexTagFilter" aria-label="機制標籤篩選" onchange="RunesApp.renderCodexTab()" class="px-2.5 py-1.5 text-xs font-bold px-input">
               <option value="all">全部機制標籤</option>
               <option value="覺醒系">✨ 覺醒／覺醒套</option>
               <option value="缺陷永恆">🛡️ 缺陷／永恆</option>
@@ -330,10 +293,10 @@
               <option value="侵蝕夜祝">🌙 侵蝕／夜之祝福 (S2)</option>
             </select>
 
-            <select id="runeCodexClassFilter" onchange="RunesApp.setCodexClassFilter(this.value)" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select>
+            <select id="runeCodexClassFilter" aria-label="飾品職業篩選" onchange="RunesApp.setCodexClassFilter(this.value)" class="px-2.5 py-1.5 text-xs font-bold px-input"></select>
           </div>
 
-          <span id="runeCodexCountBadge" class="text-xs font-bold px-2.5 py-1 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 shrink-0"></span>
+          <span id="runeCodexCountBadge" class="text-xs font-bold px-2.5 py-1 px-badge px-tone-primary shrink-0"></span>
         </div>
       </div>
 
@@ -347,40 +310,40 @@
   <!-- ===================================================================== -->
 
   <!-- 1. 6 大系 21 職業切換彈窗 -->
-  <div id="classPickerModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl">
-      <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+  <div id="classPickerModal" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-50 px-modal-backdrop flex items-center justify-center p-3">
+    <div class="px-modal-shell w-full max-w-2xl max-h-[90vh] flex flex-col">
+      <div class="px-4 py-3 px-modal-header flex items-center justify-between shrink-0">
         <div>
           <h3 class="text-sm sm:text-base font-extrabold">🔄 選擇角色職業（6 大系全 21 職業）</h3>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">切換職業會自動保留原職業配裝快照，並自動篩選新職業專屬飾品</p>
+          <p class="text-[11px] text-ink-muted">切換職業會自動保留原職業配裝快照，並自動篩選新職業專屬飾品</p>
         </div>
-        <button type="button" onclick="closeModal('classPickerModal')" class="w-8 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center font-bold">✕</button>
+        <button type="button" onclick="closeModal('classPickerModal')" aria-label="關閉職業切換視窗" class="px-btn px-btn-neutral w-8 h-8 font-bold">✕</button>
       </div>
       <div id="classPickerBody" class="p-4 overflow-y-auto space-y-4"></div>
     </div>
   </div>
 
   <!-- 2. 符文單槽替換 Δ% 比較彈窗 -->
-  <div id="runePickerModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-xl max-h-[88vh] flex flex-col shadow-2xl">
-      <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+  <div id="runePickerModal" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-50 px-modal-backdrop flex items-center justify-center p-3">
+    <div class="px-modal-shell w-full max-w-xl max-h-[88vh] flex flex-col">
+      <div class="px-4 py-3 px-modal-header flex items-center justify-between shrink-0">
         <div>
           <h3 id="runePickerTitle" class="text-sm sm:text-base font-extrabold">替換符文比較</h3>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">已依「替換後 Δ 期望總傷 %」由高至低自動排序</p>
+          <p class="text-[11px] text-ink-muted">已依「替換後 Δ 期望總傷 %」由高至低自動排序</p>
         </div>
-        <button type="button" onclick="closeModal('runePickerModal')" class="w-8 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center font-bold">✕</button>
+        <button type="button" onclick="closeModal('runePickerModal')" aria-label="關閉符文替換視窗" class="px-btn px-btn-neutral w-8 h-8 font-bold">✕</button>
       </div>
-      <div class="p-3 border-b border-slate-200 dark:border-slate-800 space-y-2 shrink-0">
+      <div class="p-3 border-b-2 border-line space-y-2 shrink-0">
         <div class="flex gap-2">
-          <input type="text" id="runePickerSearch" oninput="RunesApp.renderRunePickerList()" placeholder="搜尋中/韓文符文名稱、詞條或標籤..." class="flex-1 px-3 py-1.5 text-xs rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-          <button type="button" onclick="RunesApp.unequipPickedSlot()" class="px-3 py-1.5 text-xs font-bold rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 shrink-0">
+          <input type="text" id="runePickerSearch" aria-label="搜尋替換符文" oninput="RunesApp.renderRunePickerList()" placeholder="搜尋中/韓文符文名稱、詞條或標籤..." class="flex-1 px-3 py-1.5 text-xs px-input" />
+          <button type="button" onclick="RunesApp.unequipPickedSlot()" class="px-btn px-btn-danger-soft px-3 py-1.5 text-xs shrink-0">
             卸下此格
           </button>
         </div>
-        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
           <span id="runePickerSeasonHint"></span>
-          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none font-semibold text-slate-600 dark:text-slate-300">
-            <input type="checkbox" id="chkPickerCrossSeason" onchange="RunesApp.togglePickerCrossSeason(this.checked)" class="rounded accent-emerald-500" />
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none font-bold text-ink-sub">
+            <input type="checkbox" id="chkPickerCrossSeason" onchange="RunesApp.togglePickerCrossSeason(this.checked)" class="px-check" />
             <span>顯示跨賽季符文（如沿用 S0 絢爛／驚異+／面甲）</span>
           </label>
         </div>
@@ -390,20 +353,20 @@
   </div>
 
   <!-- 3. 角色管理彈窗（與 index.html 同步讀寫 mabi_mobile_hub_v1） -->
-  <div id="charModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-xl max-h-[88vh] flex flex-col shadow-2xl">
-      <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+  <div id="charModal" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-50 px-modal-backdrop flex items-center justify-center p-3">
+    <div class="px-modal-shell w-full max-w-xl max-h-[88vh] flex flex-col">
+      <div class="px-4 py-3 px-modal-header flex items-center justify-between shrink-0">
         <h3 class="text-sm sm:text-base font-extrabold">👥 角色與職業管理（跨頁同步）</h3>
-        <button type="button" onclick="closeModal('charModal')" class="w-8 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center font-bold">✕</button>
+        <button type="button" onclick="closeModal('charModal')" aria-label="關閉角色視窗" class="px-btn px-btn-neutral w-8 h-8 font-bold">✕</button>
       </div>
       <div class="p-4 overflow-y-auto space-y-4">
-        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2">
-          <div class="text-xs font-bold text-slate-600 dark:text-slate-300">新增角色</div>
+        <div class="p-3 px-slot space-y-2">
+          <div class="text-xs font-bold text-ink-sub">新增角色</div>
           <div class="flex flex-wrap gap-2">
-            <input type="text" id="newCharNameInput" placeholder="角色名稱（例：分身四號）" class="flex-1 min-w-[110px] px-3 py-1.5 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
-            <select id="newCharClassInput" class="px-2.5 py-1.5 text-xs font-bold rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700"></select>
-            <input type="text" id="newCharTagInput" placeholder="標籤（例：打王分身）" class="w-28 px-2.5 py-1.5 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
-            <button type="button" onclick="RunesApp.addCharacter()" class="px-3.5 py-1.5 text-xs font-extrabold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white">新增</button>
+            <input type="text" id="newCharNameInput" placeholder="角色名稱（例：分身四號）" class="flex-1 min-w-[110px] px-3 py-1.5 text-xs px-input" />
+            <select id="newCharClassInput" aria-label="新角色職業" class="px-2.5 py-1.5 text-xs font-bold px-input"></select>
+            <input type="text" id="newCharTagInput" placeholder="標籤（例：打王分身）" class="w-28 px-2.5 py-1.5 text-xs px-input" />
+            <button type="button" onclick="RunesApp.addCharacter()" class="px-btn px-btn-primary px-3.5 py-1.5 text-xs font-extrabold">新增</button>
           </div>
         </div>
         <div id="charModalList" class="space-y-2"></div>
