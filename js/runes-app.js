@@ -304,49 +304,44 @@
   // 3. Visual Badges & Formatting Helpers
   // ===========================================================================
   function seasonBadgeStyle(season) {
-    if (season === 'S2')
-      return 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/35';
-    if (season === 'S1')
-      return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35';
-    return 'bg-slate-500/15 text-slate-600 dark:text-slate-300 border-slate-500/30';
+    if (season === 'S2') return 'px-badge px-tone-info';
+    if (season === 'S1') return 'px-badge px-tone-primary';
+    return 'px-badge px-tone-neutral';
   }
 
   function rarityStyle(rarity) {
     if (rarity === 'mythic')
       return {
-        badge: 'bg-rose-500/20 text-rose-600 dark:text-rose-300 border-rose-500/45',
-        border: 'border-rose-500/50',
+        badge: 'px-badge px-tone-danger',
+        border: 'border-ruby/70',
         label: '神話',
       };
     if (rarity === 'legendary')
       return {
-        badge: 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/40',
-        border: 'border-amber-500/40',
+        badge: 'px-badge px-tone-gold',
+        border: 'border-gold/70',
         label: '傳說',
       };
     if (rarity === 'unique')
       return {
-        badge: 'bg-teal-500/20 text-teal-700 dark:text-teal-300 border-teal-500/40',
-        border: 'border-teal-500/40',
+        badge: 'px-badge px-tone-teal',
+        border: 'border-jade/70',
         label: '獨特',
       };
     return {
-      badge: 'bg-slate-500/20 text-slate-600 dark:text-slate-300 border-slate-500/40',
-      border: 'border-slate-500/40',
+      badge: 'px-badge px-tone-neutral',
+      border: 'border-line',
       label: '史詩',
     };
   }
 
   function tagBadgeStyle(tag) {
-    if (tag === '神話' || tag === 'T0' || tag === 'T0畢業')
-      return 'bg-rose-500/15 text-rose-600 dark:text-rose-300 border-rose-500/30';
-    if (tag === '覺醒' || tag === '覺醒套')
-      return 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30';
-    if (tag === '缺陷' || tag === '永恆' || tag === '消缺陷')
-      return 'bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/30';
+    if (tag === '神話' || tag === 'T0' || tag === 'T0畢業') return 'px-badge px-tone-danger';
+    if (tag === '覺醒' || tag === '覺醒套') return 'px-badge px-tone-gold';
+    if (tag === '缺陷' || tag === '永恆' || tag === '消缺陷') return 'px-badge px-tone-teal';
     if (tag === '團本' || tag === '侵蝕套' || tag === '侵蝕核心' || tag === '夜之祝福')
-      return 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30';
-    return 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700';
+      return 'px-badge px-tone-info';
+    return 'px-badge px-tone-neutral';
   }
 
   function formatRuneStatsBrief(r) {
@@ -474,18 +469,16 @@
           const slots = getCharSlots(c.id);
           const stats = calcBuildStats(slots, { char: c, classId: cls.id });
           return `
-            <button type="button" onclick="RunesApp.selectCharacter('${c.id}')" class="snap-start shrink-0 min-w-[164px] sm:min-w-[184px] text-left p-2.5 rounded-2xl border transition-all ${
-              isSel
-                ? 'bg-white dark:bg-slate-900 border-emerald-500 ring-2 ring-emerald-500/25 shadow-md'
-                : 'bg-white/75 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+            <button type="button" aria-pressed="${isSel}" onclick="RunesApp.selectCharacter('${c.id}')" class="snap-start shrink-0 min-w-[164px] sm:min-w-[184px] text-left p-2.5 px-card ${
+              isSel ? 'px-card-active' : ''
             }">
               <div class="flex items-center justify-between gap-1.5">
-                <span class="text-xs sm:text-sm font-extrabold truncate">${Sync.escapeHtml(c.name)}</span>
-                <span class="text-[10px] font-mono font-extrabold px-1.5 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shrink-0">${stats.totalMultiplier.toFixed(2)}x</span>
+                <span class="text-xs sm:text-sm font-extrabold truncate">${isSel ? '▶ ' : ''}${Sync.escapeHtml(c.name)}</span>
+                <span class="text-[10px] font-mono font-extrabold px-1.5 py-0.5 px-badge px-tone-primary shrink-0">${stats.totalMultiplier.toFixed(2)}x</span>
               </div>
               <div class="mt-1.5 flex items-center justify-between gap-1 text-[11px]">
-                <span class="font-bold text-slate-700 dark:text-slate-300 truncate">${cls.icon} ${Sync.escapeHtml(cls.name)}</span>
-                <span class="text-[10px] text-slate-400 font-mono shrink-0">${stats.equippedCount}/10</span>
+                <span class="font-bold text-ink-sub truncate">${cls.icon} ${Sync.escapeHtml(cls.name)}</span>
+                <span class="text-[10px] text-ink-muted font-mono shrink-0">${stats.equippedCount}/10</span>
               </div>
             </button>
           `;
@@ -499,31 +492,31 @@
       clsSummaryEl.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2.5">
           <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-xl shrink-0">
+            <div class="w-10 h-10 px-badge px-tone-primary border-2 flex items-center justify-center text-xl shrink-0">
               ${activeCls.icon}
             </div>
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="text-sm sm:text-base font-extrabold">${Sync.escapeHtml(activeCls.name)}</span>
-                <span class="text-xs text-slate-400 font-medium">${Sync.escapeHtml(activeCls.krName)}</span>
-                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">${Sync.escapeHtml(activeArch.name)}・${Sync.escapeHtml(activeArch.armorType)}</span>
+                <span class="text-xs text-ink-muted font-medium">${Sync.escapeHtml(activeCls.krName)}</span>
+                <span class="text-[10px] px-1.5 py-0.5 px-badge px-tone-neutral">${Sync.escapeHtml(activeArch.name)}・${Sync.escapeHtml(activeArch.armorType)}</span>
                 ${
                   activeCls.seasonBadge
-                    ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md border ${seasonBadgeStyle(
+                    ? `<span class="text-[10px] px-1.5 py-0.5 ${seasonBadgeStyle(
                         activeCls.introSeason
                       )}">${Sync.escapeHtml(activeCls.seasonBadge)}</span>`
                     : ''
                 }
               </div>
-              <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                <span>定位：<strong class="text-slate-700 dark:text-slate-200">${Sync.escapeHtml(activeCls.role)}</strong></span>
-                <span>推薦改造：<strong class="font-mono text-emerald-600 dark:text-emerald-400">${Sync.escapeHtml(activeCls.skillMod)}</strong></span>
-                <span>星光稜晶：<strong class="text-amber-600 dark:text-amber-300">${Sync.escapeHtml(activeCls.gemPriority)}</strong></span>
+              <div class="text-[11px] text-ink-sub mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                <span>定位：<strong class="text-ink">${Sync.escapeHtml(activeCls.role)}</strong></span>
+                <span>推薦改造：<strong class="font-mono text-mana-ink">${Sync.escapeHtml(activeCls.skillMod)}</strong></span>
+                <span>星光稜晶：<strong class="text-gold-ink">${Sync.escapeHtml(activeCls.gemPriority)}</strong></span>
               </div>
             </div>
           </div>
 
-          <button type="button" onclick="RunesApp.openClassPickerModal()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-sm transition-colors shrink-0">
+          <button type="button" onclick="RunesApp.openClassPickerModal()" class="px-btn px-btn-primary px-3 py-2 text-xs font-extrabold shrink-0">
             🔄 切換 21 職業
           </button>
         </div>
@@ -533,11 +526,10 @@
     // 3. Season Filter Buttons
     document.querySelectorAll('.rune-season-btn').forEach((btn) => {
       const isAct = btn.getAttribute('data-season') === seasonFilter;
-      btn.className = `rune-season-btn px-2.5 py-1 text-xs font-bold rounded-xl transition-all ${
-        isAct
-          ? 'bg-emerald-600 text-white shadow-sm'
-          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-      }`;
+      btn.className = `rune-season-btn px-btn ${
+        isAct ? 'px-btn-primary' : 'px-btn-neutral'
+      } px-2.5 py-1 text-xs font-bold`;
+      btn.setAttribute('aria-pressed', String(isAct));
     });
 
     // Season vs Class Intro Hint
@@ -547,13 +539,13 @@
         seasonNoticeEl.classList.remove('hidden');
         seasonNoticeEl.innerHTML = `
           <span>ℹ️ <strong>${Sync.escapeHtml(activeCls.name)}</strong> 為韓服 S2 新開放職業，目前賽季篩選為 ${seasonFilter}，專屬 ★10 飾品位於 S2 賽季。</span>
-          <button type="button" onclick="RunesApp.setSeasonFilter('S2')" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white font-bold shrink-0">切換至 S2</button>
+          <button type="button" onclick="RunesApp.setSeasonFilter('S2')" class="px-btn px-btn-info px-2.5 py-1 text-xs shrink-0">切換至 S2</button>
         `;
       } else if (activeCls.introSeason === 'S1' && seasonFilter === 'S0') {
         seasonNoticeEl.classList.remove('hidden');
         seasonNoticeEl.innerHTML = `
           <span>ℹ️ <strong>${Sync.escapeHtml(activeCls.name)}</strong> 為 S1 開放職業，目前篩選為 S0，專屬飾品位於 S1／S2 賽季。</span>
-          <button type="button" onclick="RunesApp.setSeasonFilter('S1')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold shrink-0">切換至 S1</button>
+          <button type="button" onclick="RunesApp.setSeasonFilter('S1')" class="px-btn px-btn-primary px-2.5 py-1 text-xs shrink-0">切換至 S1</button>
         `;
       } else {
         seasonNoticeEl.classList.add('hidden');
@@ -561,17 +553,17 @@
     }
 
     // 4. Sub-Tab Buttons
-    const activeTabCls = 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-300 shadow-sm';
-    const inactiveTabCls = 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
     ['builder', 'recommend', 'codex'].forEach((key) => {
+      const isAct = activeSubTab === key;
       const btn = document.getElementById(`btnSub_${key}`);
       const panel = document.getElementById(`panel_${key}`);
       if (btn) {
-        btn.className = `px-3 py-1.5 text-xs font-extrabold rounded-lg transition-all ${
-          activeSubTab === key ? activeTabCls : inactiveTabCls
+        btn.className = `px-3 py-1.5 text-xs font-extrabold px-nav-tab ${
+          isAct ? 'px-nav-tab-active' : ''
         }`;
+        btn.setAttribute('aria-selected', String(isAct));
       }
-      if (panel) panel.classList.toggle('hidden', activeSubTab !== key);
+      if (panel) panel.classList.toggle('hidden', !isAct);
     });
   }
 
@@ -593,9 +585,9 @@
       const classes = Data.CLASSES.filter((c) => c.archetype === arch.id);
       return `
         <div class="space-y-2">
-          <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-1">
-            <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">${arch.icon} ${Sync.escapeHtml(arch.name)} <span class="text-[11px] font-normal text-slate-400">${Sync.escapeHtml(arch.krName)}</span></span>
-            <span class="text-[10px] font-semibold text-slate-400">${Sync.escapeHtml(arch.armorType)}</span>
+          <div class="flex items-center justify-between border-b-2 border-line pb-1">
+            <span class="text-xs font-extrabold text-ink">${arch.icon} ${Sync.escapeHtml(arch.name)} <span class="text-[11px] font-normal text-ink-muted">${Sync.escapeHtml(arch.krName)}</span></span>
+            <span class="text-[10px] font-bold text-ink-muted">${Sync.escapeHtml(arch.armorType)}</span>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
             ${classes
@@ -604,32 +596,30 @@
                 const hasSaved =
                   !isCur && savedClassMap[cls.id] && Object.keys(savedClassMap[cls.id]).length > 0;
                 return `
-                  <button type="button" onclick="RunesApp.changeCharacterClass('${cls.id}')" class="text-left p-2.5 rounded-xl border transition-all ${
-                    isCur
-                      ? 'border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/25'
-                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 hover:border-emerald-500/60'
+                  <button type="button" aria-pressed="${isCur}" onclick="RunesApp.changeCharacterClass('${cls.id}')" class="text-left p-2.5 px-card ${
+                    isCur ? 'px-card-active' : ''
                   }">
                     <div class="flex items-center justify-between gap-1">
                       <span class="text-base leading-none">${cls.icon}</span>
                       <div class="flex items-center gap-1">
                         ${
                           cls.seasonBadge
-                            ? `<span class="text-[9px] font-extrabold px-1 py-0.5 rounded border ${seasonBadgeStyle(
+                            ? `<span class="text-[9px] font-mono px-1 py-0.5 ${seasonBadgeStyle(
                                 cls.introSeason
                               )}">${cls.introSeason}</span>`
                             : ''
                         }
                         ${
                           isCur
-                            ? '<span class="text-[9px] font-extrabold px-1 py-0.5 rounded bg-emerald-600 text-white">目前</span>'
+                            ? '<span class="text-[9px] font-extrabold px-1 py-0.5 bg-mana-btn text-white border border-line-strong">▶ 目前</span>'
                             : hasSaved
-                            ? '<span class="text-[9px] font-bold px-1 py-0.5 rounded bg-sky-500/15 text-sky-600 dark:text-sky-300">有配裝</span>'
+                            ? '<span class="text-[9px] px-1 py-0.5 px-badge px-tone-info">有配裝</span>'
                             : ''
                         }
                       </div>
                     </div>
                     <div class="mt-1.5 text-xs sm:text-sm font-extrabold truncate">${Sync.escapeHtml(cls.name)}</div>
-                    <div class="text-[10px] text-slate-400 truncate">${Sync.escapeHtml(cls.krName)}</div>
+                    <div class="text-[10px] text-ink-muted truncate">${Sync.escapeHtml(cls.krName)}</div>
                   </button>
                 `;
               })
@@ -650,9 +640,9 @@
       const hint =
         def.type === 'accessory' ? `＋ 選擇${activeCls.name}飾品` : '＋ 點擊選擇符文';
       return `
-        <button type="button" onclick="RunesApp.openRunePicker('${def.key}')" class="w-full text-left p-2.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 bg-slate-50/50 dark:bg-slate-800/30 transition-all">
-          <div class="text-[10px] font-bold text-slate-400">${Sync.escapeHtml(def.label)}</div>
-          <div class="text-xs font-semibold text-slate-400 mt-1">${Sync.escapeHtml(hint)}</div>
+        <button type="button" onclick="RunesApp.openRunePicker('${def.key}')" class="w-full text-left p-2.5 px-socket-empty">
+          <div class="text-[10px] font-bold">${Sync.escapeHtml(def.label)}</div>
+          <div class="text-xs font-bold mt-1">${Sync.escapeHtml(hint)}</div>
         </button>
       `;
     }
@@ -660,28 +650,27 @@
     const rs = rarityStyle(r.rarity);
     const isDup = stats.duplicateSlotKeys.has(def.key);
     const isOffClass = stats.offClassSlotKeys.has(def.key);
-    const borderCls =
-      isDup || isOffClass ? 'border-rose-500 ring-1 ring-rose-500/40' : rs.border;
+    const borderCls = isDup || isOffClass ? 'border-ruby' : rs.border;
 
     return `
-      <button type="button" onclick="RunesApp.openRunePicker('${def.key}')" class="w-full text-left p-2.5 rounded-xl border ${borderCls} bg-slate-50/90 dark:bg-slate-800/70 hover:ring-2 hover:ring-emerald-500/40 transition-all">
+      <button type="button" onclick="RunesApp.openRunePicker('${def.key}')" class="w-full text-left p-2.5 px-socket-filled ${borderCls}">
         <div class="flex items-center justify-between gap-1">
-          <span class="text-[10px] font-bold text-slate-500 dark:text-slate-400 truncate">${Sync.escapeHtml(def.label)}</span>
+          <span class="text-[10px] font-bold text-ink-muted truncate">${Sync.escapeHtml(def.label)}</span>
           <div class="flex items-center gap-1 shrink-0">
-            <span class="text-[9px] font-mono font-bold px-1 rounded border ${seasonBadgeStyle(r.season)}">${r.season}★${r.star}</span>
-            <span class="text-[10px] font-bold px-1.5 rounded border ${rs.badge}">${rs.label}</span>
+            <span class="text-[9px] font-mono px-1 ${seasonBadgeStyle(r.season)}">${r.season}★${r.star}</span>
+            <span class="text-[10px] px-1.5 ${rs.badge}">${rs.label}</span>
           </div>
         </div>
         <div class="mt-0.5 flex items-baseline justify-between gap-1">
           <span class="text-xs sm:text-sm font-extrabold truncate">${Sync.escapeHtml(r.shortName || r.name)}</span>
-          <span class="text-[10px] text-slate-400 truncate shrink-0">${Sync.escapeHtml(r.krName.replace(/\s*\(S\d\)/, ''))}</span>
+          <span class="text-[10px] text-ink-muted truncate shrink-0">${Sync.escapeHtml(r.krName.replace(/\s*\(S\d\)/, ''))}</span>
         </div>
-        <div class="text-[10px] text-slate-600 dark:text-slate-300 mt-1 truncate">
+        <div class="text-[10px] text-ink-sub mt-1 truncate">
           ${
             isDup
-              ? '<span class="text-rose-500 font-bold">⚠ 同名重複（不疊加生效）</span>'
+              ? '<span class="text-ruby-ink font-bold">⚠ 同名重複（不疊加生效）</span>'
               : isOffClass
-              ? `<span class="text-rose-500 font-bold">⚠ 非${Sync.escapeHtml(activeCls.name)}專用（不生效）</span>`
+              ? `<span class="text-ruby-ink font-bold">⚠ 非${Sync.escapeHtml(activeCls.name)}專用（不生效）</span>`
               : Sync.escapeHtml(formatRuneStatsBrief(r))
           }
         </div>
@@ -766,19 +755,19 @@
     const synChips = [];
     if (stats.hasAwakenArmor && stats.hasAwakenEmblem) {
       synChips.push(
-        `<span class="px-2 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/40 text-[11px] font-bold text-emerald-100">✨ 覺醒套翻倍聯動中${
+        `<span class="px-2 py-0.5 border border-hero-accent/60 bg-black/35 text-[11px] font-bold text-hero-sub">✨ 覺醒套翻倍聯動中${
           stats.hasBlindProphet ? ' (+盲眼減CD)' : ''
         }</span>`
       );
     }
     if (stats.hasDefect && stats.hasEternity) {
       synChips.push(
-        `<span class="px-2 py-0.5 rounded-full bg-teal-400/20 border border-teal-300/40 text-[11px] font-bold text-teal-100">🛡️ 永恆已消除全部缺陷</span>`
+        `<span class="px-2 py-0.5 border border-hero-accent/60 bg-black/35 text-[11px] font-bold text-hero-sub">🛡️ 永恆已消除全部缺陷</span>`
       );
     }
     if (stats.erosionCount > 0 && stats.hasEternalNight) {
       synChips.push(
-        `<span class="px-2 py-0.5 rounded-full bg-sky-400/20 border border-sky-300/40 text-[11px] font-bold text-sky-100">🌙 永恆之夜＋侵蝕套聯動 (${stats.erosionCount}件)</span>`
+        `<span class="px-2 py-0.5 border border-hero-accent/60 bg-black/35 text-[11px] font-bold text-hero-sub">🌙 永恆之夜＋侵蝕套聯動 (${stats.erosionCount}件)</span>`
       );
     }
     const synBar = document.getElementById('activeSynergyBar');
@@ -789,16 +778,16 @@
 
     // 5 Multiplicative Bucket Bars
     const bars = [
-      { label: '1. 攻擊力乘區', sub: `+${stats.atkSum.toFixed(1)}%`, mult: stats.mAtk, color: 'bg-rose-500' },
-      { label: '2. 給予傷害乘區', sub: `+${stats.dmgSum.toFixed(1)}%`, mult: stats.mDmg, color: 'bg-amber-500' },
+      { label: '1. 攻擊力乘區', sub: `+${stats.atkSum.toFixed(1)}%`, mult: stats.mAtk, color: 'bg-ruby' },
+      { label: '2. 給予傷害乘區', sub: `+${stats.dmgSum.toFixed(1)}%`, mult: stats.mDmg, color: 'bg-gold' },
       {
         label: '3. 暴擊期望乘區',
         sub: `率 ${stats.effCR.toFixed(1)}%${stats.critOvercap > 0 ? `(溢${stats.critOvercap.toFixed(0)}%)` : ''} / 傷 ${stats.effCD.toFixed(0)}%`,
         mult: stats.mCrit,
-        color: 'bg-teal-500',
+        color: 'bg-jade',
       },
-      { label: '4. 追加傷害乘區', sub: `+${stats.addDmgSum.toFixed(1)}%`, mult: stats.mAdd, color: 'bg-sky-500' },
-      { label: '5. 攻速／冷卻乘區', sub: `+${stats.speedSum.toFixed(1)}%`, mult: stats.mSpeed, color: 'bg-emerald-500' },
+      { label: '4. 追加傷害乘區', sub: `+${stats.addDmgSum.toFixed(1)}%`, mult: stats.mAdd, color: 'bg-crystal' },
+      { label: '5. 攻速／冷卻乘區', sub: `+${stats.speedSum.toFixed(1)}%`, mult: stats.mSpeed, color: 'bg-mana' },
     ];
 
     document.getElementById('runeMultiplierBars').innerHTML = bars
@@ -806,12 +795,12 @@
         const pct = Math.min(100, Math.max(6, (b.mult - 1) * 115));
         return `
           <div>
-            <div class="flex items-center justify-between text-xs mb-0.5">
-              <span class="font-bold">${b.label} <span class="font-normal text-[11px] text-slate-500 dark:text-slate-400">(${b.sub})</span></span>
+            <div class="flex items-center justify-between text-xs mb-1">
+              <span class="font-bold">${b.label} <span class="font-normal text-[11px] text-ink-muted">(${b.sub})</span></span>
               <span class="font-mono font-extrabold">${b.mult.toFixed(2)}x</span>
             </div>
-            <div class="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-              <div class="h-full ${b.color} rounded-full transition-all duration-300" style="width:${pct}%"></div>
+            <div class="px-gauge-track">
+              <div class="px-gauge-fill ${b.color}" style="width:${pct}%"></div>
             </div>
           </div>
         `;
@@ -826,31 +815,31 @@
 
     if (stats.critOvercap > 0.5) {
       tips.push(
-        `<div class="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300"><strong>⚠️ 暴擊率溢出警告：</strong>面板＋符文暴擊率達 <strong>${stats.rawCR.toFixed(1)}%</strong>（溢出 ${stats.critOvercap.toFixed(1)}% 無效），建議將暴率武器／防具換成暴傷（如光彩+／暴君／蛋白石聖杯）或追擊（搖曳火焰）。</div>`
+        `<div class="p-2.5 px-badge px-tone-danger block w-full font-normal"><strong>⚠️ 暴擊率溢出警告：</strong>面板＋符文暴擊率達 <strong>${stats.rawCR.toFixed(1)}%</strong>（溢出 ${stats.critOvercap.toFixed(1)}% 無效），建議將暴率武器／防具換成暴傷（如光彩+／暴君／蛋白石聖杯）或追擊（搖曳火焰）。</div>`
       );
     }
     if (stats.hasAwakenArmor && !stats.hasAwakenEmblem) {
       tips.push(
-        `<div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300"><strong>💡 覺醒套未觸發：</strong>已裝備覺醒套防具（壓倒性力量／細膩手法），請搭配具「覺醒」標籤的徽章（如遙遠之光、山脈君主、大魔法師、解放）以啟動 20 秒數值翻倍！</div>`
+        `<div class="p-2.5 px-badge px-tone-gold block w-full font-normal"><strong>💡 覺醒套未觸發：</strong>已裝備覺醒套防具（壓倒性力量／細膩手法），請搭配具「覺醒」標籤的徽章（如遙遠之光、山脈君主、大魔法師、解放）以啟動 20 秒數值翻倍！</div>`
       );
     }
     if (stats.hasDefect && !stats.hasEternity) {
       tips.push(
-        `<div class="p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-700 dark:text-sky-300"><strong>💡 缺陷副作用提醒：</strong>目前配裝含有「缺陷」符文（暴君／隱士+／古代守護者／無法者／神殿騎士），若取得 S1 神話防具「永恆」即可完全消除負面缺陷並額外 +15% 傷害。</div>`
+        `<div class="p-2.5 px-badge px-tone-info block w-full font-normal"><strong>💡 缺陷副作用提醒：</strong>目前配裝含有「缺陷」符文（暴君／隱士+／古代守護者／無法者／神殿騎士），若取得 S1 神話防具「永恆」即可完全消除負面缺陷並額外 +15% 傷害。</div>`
       );
     }
     if (stats.erosionCount > 0 && !stats.hasEternalNight) {
       tips.push(
-        `<div class="p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-700 dark:text-sky-300"><strong>💡 侵蝕套循環提示：</strong>已裝備 S2 侵蝕套防具，搭配徽章「永恆之夜」可縮短汙染冷卻並大幅提高 2 階翻倍覆蓋率。</div>`
+        `<div class="p-2.5 px-badge px-tone-info block w-full font-normal"><strong>💡 侵蝕套循環提示：</strong>已裝備 S2 侵蝕套防具，搭配徽章「永恆之夜」可縮短汙染冷卻並大幅提高 2 階翻倍覆蓋率。</div>`
       );
     }
 
     document.getElementById('runeDilutionReport').innerHTML = `
-      <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300">
+      <div class="p-2.5 px-badge px-tone-primary block w-full font-normal">
         <strong>✅ 邊際收益最高（優先補強）：${bestNext.short}</strong><br />
         目前該乘區為 <strong>${bestNext.mult.toFixed(2)}x</strong>，每再堆 +10% 約可實質提升總期望傷害 <strong>+${bestNext.gainPer10.toFixed(2)}%</strong>。
       </div>
-      <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300">
+      <div class="p-2.5 px-badge px-tone-gold block w-full font-normal">
         <strong>📉 較易稀釋乘區：${mostDiluted.short}</strong><br />
         目前該乘區已達 <strong>${mostDiluted.mult.toFixed(2)}x</strong>，再堆 +10% 僅實質提升 <strong>+${mostDiluted.gainPer10.toFixed(2)}%</strong>，建議分配至其他獨立乘區。
       </div>
@@ -992,7 +981,7 @@
 
     if (candidates.length === 0) {
       listEl.innerHTML = `
-        <div class="text-center py-8 text-xs text-slate-400 space-y-2">
+        <div class="text-center py-8 text-xs text-ink-muted space-y-2">
           <div>找不到符合條件的符文（可勾選上方「顯示跨賽季符文」檢視其他賽季）</div>
         </div>
       `;
@@ -1004,52 +993,50 @@
         const rs = rarityStyle(rune.rarity);
         const deltaCls =
           deltaPct > 0.05
-            ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 border border-emerald-500/30'
+            ? 'px-badge px-tone-primary'
             : deltaPct < -0.05
-            ? 'text-rose-600 dark:text-rose-300 bg-rose-500/15 border border-rose-500/30'
-            : 'text-slate-500 bg-slate-200/70 dark:bg-slate-800';
+            ? 'px-badge px-tone-danger'
+            : 'px-badge px-tone-neutral';
 
         const tagsHtml = (rune.tags || [])
           .map(
             (t) =>
-              `<span class="text-[10px] px-1.5 py-0.5 rounded border ${tagBadgeStyle(t)}">#${Sync.escapeHtml(
+              `<span class="text-[10px] px-1.5 py-0.5 ${tagBadgeStyle(t)}">#${Sync.escapeHtml(
                 t
               )}</span>`
           )
           .join('');
 
         return `
-          <button type="button" onclick="RunesApp.equipRuneToSlot('${currentPickSlotKey}', '${rune.id}')" class="w-full text-left p-3 rounded-xl border transition-all flex items-center justify-between gap-2.5 ${
-            isCurrent
-              ? 'border-emerald-500 bg-emerald-500/10'
-              : 'border-slate-200 dark:border-slate-700/80 hover:border-emerald-500 bg-slate-50/70 dark:bg-slate-800/50'
-          }">
+          <button type="button" onclick="RunesApp.equipRuneToSlot('${currentPickSlotKey}', '${rune.id}')" class="w-full text-left p-3 px-card ${
+            isCurrent ? 'px-card-active' : ''
+          } flex items-center justify-between gap-2.5">
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-1.5">
-                <span class="text-[10px] font-mono font-bold px-1.5 rounded border ${seasonBadgeStyle(
+                <span class="text-[10px] font-mono px-1.5 ${seasonBadgeStyle(
                   rune.season
                 )}">${rune.season}★${rune.star}</span>
-                <span class="text-[10px] font-bold px-1.5 rounded border ${rs.badge}">${rs.label}</span>
+                <span class="text-[10px] px-1.5 ${rs.badge}">${rs.label}</span>
                 <span class="text-xs sm:text-sm font-extrabold">${Sync.escapeHtml(rune.name)}</span>
-                <span class="text-[11px] text-slate-400">${Sync.escapeHtml(rune.krName || '')}</span>
-                ${isCurrent ? '<span class="text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400">（目前裝備）</span>' : ''}
-                ${isDup ? '<span class="text-[10px] font-bold text-rose-500">⚠ 他格已裝（不疊加）</span>' : ''}
-                ${isRaidConflict ? '<span class="text-[10px] font-bold text-amber-500">⚠ 團本互斥</span>' : ''}
+                <span class="text-[11px] text-ink-muted">${Sync.escapeHtml(rune.krName || '')}</span>
+                ${isCurrent ? '<span class="text-[10px] font-extrabold text-mana-ink">（▶ 目前裝備）</span>' : ''}
+                ${isDup ? '<span class="text-[10px] font-bold text-ruby-ink">⚠ 他格已裝（不疊加）</span>' : ''}
+                ${isRaidConflict ? '<span class="text-[10px] font-bold text-gold-ink">⚠ 團本互斥</span>' : ''}
               </div>
-              <div class="text-[11px] font-semibold text-slate-700 dark:text-slate-200 mt-1">
+              <div class="text-[11px] font-bold text-ink mt-1">
                 ${Sync.escapeHtml(formatRuneStatsBrief(rune))}
-                <span class="text-[10px] font-normal text-slate-400 ml-1">（覆蓋率 ${Math.round(
+                <span class="text-[10px] font-normal text-ink-muted ml-1">（覆蓋率 ${Math.round(
                   (rune.uptime || 1) * 100
                 )}%）</span>
               </div>
-              ${rune.desc ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">${Sync.escapeHtml(rune.desc)}</div>` : ''}
+              ${rune.desc ? `<div class="text-[11px] text-ink-sub mt-0.5 leading-relaxed">${Sync.escapeHtml(rune.desc)}</div>` : ''}
               ${tagsHtml ? `<div class="flex flex-wrap gap-1 mt-1.5">${tagsHtml}</div>` : ''}
             </div>
             <div class="shrink-0 text-right">
-              <span class="inline-block px-2.5 py-1 rounded-xl font-mono text-xs font-extrabold ${deltaCls}">
+              <span class="px-2.5 py-1 font-mono text-xs font-extrabold ${deltaCls}">
                 ${deltaPct >= 0 ? '+' : ''}${deltaPct.toFixed(2)}%
               </span>
-              <div class="text-[10px] text-slate-400 mt-0.5">Δ 期望總傷</div>
+              <div class="text-[10px] text-ink-muted mt-0.5">Δ 期望總傷</div>
             </div>
           </button>
         `;
@@ -1255,7 +1242,7 @@
     if (!outEl) return;
 
     if (topResults.length === 0 || topResults[0].stats.equippedCount === 0) {
-      outEl.innerHTML = `<div class="text-center py-6 text-xs text-rose-500 font-semibold">請至少在上方勾選幾顆已持有的符文後再執行計算！</div>`;
+      outEl.innerHTML = `<div class="text-center py-6 text-xs text-ruby-ink font-bold">請至少在上方勾選幾顆已持有的符文後再執行計算！</div>`;
       return;
     }
 
@@ -1265,40 +1252,36 @@
         const deltaVsCur = (res.stats.totalMultiplier / currentTotal - 1) * 100;
         const deltaBadge =
           Math.abs(deltaVsCur) < 0.05
-            ? '<span class="text-[11px] font-mono text-slate-400">（與目前配裝相當）</span>'
+            ? '<span class="text-[11px] font-mono text-ink-muted">（與目前配裝相當）</span>'
             : deltaVsCur > 0
-            ? `<span class="text-[11px] font-mono font-bold text-emerald-600 dark:text-emerald-400">較目前 +${deltaVsCur.toFixed(1)}%</span>`
-            : `<span class="text-[11px] font-mono font-bold text-rose-500">較目前 ${deltaVsCur.toFixed(1)}%</span>`;
+            ? `<span class="text-[11px] font-mono font-bold text-mana-ink">較目前 +${deltaVsCur.toFixed(1)}%</span>`
+            : `<span class="text-[11px] font-mono font-bold text-ruby-ink">較目前 ${deltaVsCur.toFixed(1)}%</span>`;
 
         const chips = Data.SLOT_DEFS.map((d) => {
           const r = res.slotMap[d.key] ? Data.findRuneById(res.slotMap[d.key]) : null;
           if (!r) return '';
           const rs = rarityStyle(r.rarity);
-          return `<span class="px-2 py-0.5 rounded-lg border text-[11px] font-semibold ${rs.badge}">[${d.shortLabel}] ${Sync.escapeHtml(
+          return `<span class="px-2 py-0.5 text-[11px] font-bold ${rs.badge}">[${d.shortLabel}] ${Sync.escapeHtml(
             r.shortName || r.name
           )}</span>`;
         }).join('');
 
         return `
-          <div class="p-3.5 rounded-2xl border ${
-            idx === 0
-              ? 'border-emerald-500 bg-emerald-500/10'
-              : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50'
-          } space-y-2.5">
+          <div class="p-3.5 ${idx === 0 ? 'px-card px-card-active' : 'px-slot'} space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="text-xs font-extrabold px-2 py-0.5 rounded-lg ${
-                  idx === 0 ? 'bg-emerald-600 text-white' : 'bg-slate-200 dark:bg-slate-700'
+                <span class="text-xs font-mono font-extrabold px-2 py-0.5 border border-line-strong ${
+                  idx === 0 ? 'bg-gold-btn text-gold-on' : 'bg-elevated text-ink'
                 }">TOP ${idx + 1}</span>
-                <span class="font-mono text-base sm:text-lg font-extrabold text-emerald-700 dark:text-emerald-300">${res.stats.totalMultiplier.toFixed(
+                <span class="font-mono text-base sm:text-lg font-extrabold text-mana-ink">${res.stats.totalMultiplier.toFixed(
                   2
                 )}x</span>
                 ${deltaBadge}
-                <span class="text-[11px] text-slate-500 dark:text-slate-400">
+                <span class="text-[11px] text-ink-sub">
                   (攻+${res.stats.atkSum.toFixed(0)}%・傷+${res.stats.dmgSum.toFixed(0)}%・暴率${res.stats.effCR.toFixed(0)}%・追+${res.stats.addDmgSum.toFixed(0)}%・速+${res.stats.speedSum.toFixed(0)}%)
                 </span>
               </div>
-              <button type="button" onclick="RunesApp.applyComputedCombo(${idx})" class="px-3 py-1.5 text-xs font-extrabold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shrink-0">
+              <button type="button" onclick="RunesApp.applyComputedCombo(${idx})" class="px-btn px-btn-primary px-3 py-1.5 text-xs font-extrabold shrink-0">
                 套用此組合
               </button>
             </div>
@@ -1335,7 +1318,7 @@
     if (presetGrid) {
       if (classPresets.length === 0) {
         presetGrid.innerHTML = `
-          <div class="col-span-full p-6 text-center text-xs text-slate-400 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-dashed border-slate-300 dark:border-slate-700">
+          <div class="col-span-full p-6 text-center text-xs text-ink-muted px-socket-empty">
             ${Sync.escapeHtml(cls.name)} 在 ${seasonFilter} 賽季無獨立範本（可勾選右上角「顯示該職業跨賽季範本」檢視全賽季配裝）。
           </div>
         `;
@@ -1350,29 +1333,29 @@
               .filter(Boolean)
               .join('・');
             return `
-              <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 flex flex-col justify-between gap-2.5">
+              <div class="p-3.5 px-slot flex flex-col justify-between gap-2.5">
                 <div>
                   <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-1.5 min-w-0">
-                      <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border shrink-0 ${seasonBadgeStyle(
+                      <span class="text-[10px] font-mono px-1.5 py-0.5 shrink-0 ${seasonBadgeStyle(
                         p.season
                       )}">${p.season}</span>
                       <h3 class="text-xs sm:text-sm font-extrabold truncate">${Sync.escapeHtml(p.title)}</h3>
                     </div>
-                    <span class="font-mono text-xs font-extrabold px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shrink-0">${stCalc.totalMultiplier.toFixed(
+                    <span class="font-mono text-xs font-extrabold px-2 py-0.5 px-badge px-tone-primary shrink-0">${stCalc.totalMultiplier.toFixed(
                       2
                     )}x</span>
                   </div>
-                  <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">${Sync.escapeHtml(
+                  <p class="text-[11px] text-ink-sub mt-1 leading-relaxed">${Sync.escapeHtml(
                     p.desc
                   )}</p>
-                  <div class="mt-2 text-[11px] text-slate-600 dark:text-slate-300 bg-white/70 dark:bg-slate-900/60 p-2 rounded-xl border border-slate-200/70 dark:border-slate-800 leading-relaxed">
+                  <div class="mt-2 text-[11px] text-ink bg-panel p-2 border-2 border-line leading-relaxed">
                     ${Sync.escapeHtml(runeNames)}
                   </div>
                 </div>
-                <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-700/70">
-                  <span class="text-[10px] font-mono text-slate-500">攻+${stCalc.atkSum.toFixed(0)}%・傷+${stCalc.dmgSum.toFixed(0)}%・追+${stCalc.addDmgSum.toFixed(0)}%・速+${stCalc.speedSum.toFixed(0)}%</span>
-                  <button type="button" onclick="RunesApp.applyPreset('${p.id}')" class="px-3 py-1.5 text-xs font-extrabold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">
+                <div class="flex items-center justify-between pt-2 border-t-2 border-line">
+                  <span class="text-[10px] font-mono text-ink-muted">攻+${stCalc.atkSum.toFixed(0)}%・傷+${stCalc.dmgSum.toFixed(0)}%・追+${stCalc.addDmgSum.toFixed(0)}%・速+${stCalc.speedSum.toFixed(0)}%</span>
+                  <button type="button" onclick="RunesApp.applyPreset('${p.id}')" class="px-btn px-btn-primary px-3 py-1.5 text-xs font-extrabold">
                     一鍵套用
                   </button>
                 </div>
@@ -1415,24 +1398,24 @@
           const items = seasonPool.filter((r) => r.slot === g.type);
           return `
             <div>
-              <div class="text-xs font-extrabold text-slate-600 dark:text-slate-300 mb-1.5">${Sync.escapeHtml(
+              <div class="text-xs font-extrabold text-ink-sub mb-1.5">${Sync.escapeHtml(
                 g.label
-              )} <span class="font-mono text-[11px] opacity-70">(${items.filter((i) => ownedSet.has(i.id)).length}/${
+              )} <span class="font-mono text-[11px] text-ink-muted">(${items.filter((i) => ownedSet.has(i.id)).length}/${
             items.length
           })</span></div>
               <div class="flex flex-wrap gap-1.5">
                 ${
                   items.length === 0
-                    ? `<span class="text-[11px] text-slate-400">此賽季無對應項目</span>`
+                    ? `<span class="text-[11px] text-ink-muted">此賽季無對應項目</span>`
                     : items
                         .map((r) => {
                           const checked = ownedSet.has(r.id);
                           const rs = rarityStyle(r.rarity);
                           return `
-                            <button type="button" onclick="RunesApp.toggleOwnedRune('${r.id}')" class="px-2.5 py-1 text-xs rounded-xl border transition-all ${
+                            <button type="button" aria-pressed="${checked}" onclick="RunesApp.toggleOwnedRune('${r.id}')" class="px-2.5 py-1 text-xs ${
                               checked
-                                ? `${rs.badge} font-bold shadow-sm`
-                                : 'bg-slate-100 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-400'
+                                ? `${rs.badge} shadow-px-sm`
+                                : 'px-btn px-btn-neutral text-ink-muted font-normal'
                             }">
                               ${checked ? '✓ ' : ''}${seasonFilter === 'ALL' ? `[${r.season}] ` : ''}${Sync.escapeHtml(
                             r.shortName || r.name
@@ -1524,7 +1507,7 @@
     if (!grid) return;
 
     if (list.length === 0) {
-      grid.innerHTML = `<div class="col-span-full text-center py-10 text-xs text-slate-400">找不到符合篩選條件的官方符文</div>`;
+      grid.innerHTML = `<div class="col-span-full px-window text-center py-10 text-xs text-ink-muted">找不到符合篩選條件的官方符文</div>`;
       return;
     }
 
@@ -1535,45 +1518,43 @@
         const tagBadges = (r.tags || [])
           .map(
             (t) =>
-              `<span class="text-[10px] px-1.5 py-0.5 rounded border ${tagBadgeStyle(t)}">#${Sync.escapeHtml(
+              `<span class="text-[10px] px-1.5 py-0.5 ${tagBadgeStyle(t)}">#${Sync.escapeHtml(
                 t
               )}</span>`
           )
           .join('');
         return `
-          <div class="p-3 rounded-2xl bg-white dark:bg-slate-900 border ${rs.border} shadow-sm flex flex-col justify-between gap-2">
+          <div class="p-3 px-window ${rs.border} flex flex-col justify-between gap-2">
             <div>
               <div class="flex items-center justify-between gap-1.5">
                 <div class="flex items-center gap-1 min-w-0 flex-wrap">
-                  <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border ${seasonBadgeStyle(
+                  <span class="text-[10px] font-mono px-1.5 py-0.5 ${seasonBadgeStyle(
                     r.season
                   )}">${r.season}・★${r.star}</span>
-                  <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${rs.badge}">${rs.label}</span>
-                  <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">${
+                  <span class="text-[10px] px-1.5 py-0.5 ${rs.badge}">${rs.label}</span>
+                  <span class="text-[10px] px-1.5 py-0.5 px-badge px-tone-neutral">${
                     slotLabelMap[r.slot] || r.slot
                   }</span>
                 </div>
-                <button type="button" onclick="RunesApp.toggleOwnedRune('${r.id}', true)" class="text-[10px] font-bold px-2 py-0.5 rounded-lg border transition-colors shrink-0 ${
-                  isOwned
-                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700'
-                }" title="切換持有狀態（供智慧推薦 Top 3 計算使用）">
+                <button type="button" aria-pressed="${isOwned}" onclick="RunesApp.toggleOwnedRune('${r.id}', true)" class="px-btn ${
+                  isOwned ? 'px-btn-primary-soft' : 'px-btn-neutral text-ink-muted'
+                } text-[10px] px-2 py-0.5 shrink-0" title="切換持有狀態（供智慧推薦 Top 3 計算使用）">
                   ${isOwned ? '✓ 已持有' : '＋ 標記持有'}
                 </button>
               </div>
               <div class="mt-1.5 flex items-baseline gap-1.5 flex-wrap">
                 <span class="text-sm font-extrabold">${Sync.escapeHtml(r.name)}</span>
-                <span class="text-[11px] text-slate-400 font-medium">${Sync.escapeHtml(r.krName || '')}</span>
+                <span class="text-[11px] text-ink-muted font-medium">${Sync.escapeHtml(r.krName || '')}</span>
               </div>
-              <div class="text-xs font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+              <div class="text-xs font-bold text-mana-ink mt-0.5">
                 ${Sync.escapeHtml(formatRuneStatsBrief(r))}
-                <span class="text-[10px] font-normal text-slate-400 ml-1">覆蓋 ${Math.round(
+                <span class="text-[10px] font-normal text-ink-muted ml-1">覆蓋 ${Math.round(
                   (r.uptime || 1) * 100
                 )}%</span>
               </div>
-              ${r.desc ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">${Sync.escapeHtml(r.desc)}</div>` : ''}
+              ${r.desc ? `<div class="text-[11px] text-ink-sub mt-1 leading-relaxed">${Sync.escapeHtml(r.desc)}</div>` : ''}
             </div>
-            ${tagBadges ? `<div class="flex flex-wrap gap-1 pt-2 border-t border-slate-100 dark:border-slate-800">${tagBadges}</div>` : ''}
+            ${tagBadges ? `<div class="flex flex-wrap gap-1 pt-2 border-t-2 border-line">${tagBadges}</div>` : ''}
           </div>
         `;
       })
@@ -1587,12 +1568,7 @@
     renderCharModal();
     const classSel = document.getElementById('newCharClassInput');
     if (classSel && !classSel.options.length) {
-      classSel.innerHTML = Data.ARCHETYPES.map((arch) => {
-        const opts = Data.CLASSES.filter((c) => c.archetype === arch.id)
-          .map((c) => `<option value="${c.id}">${c.icon} ${Sync.escapeHtml(c.name)}</option>`)
-          .join('');
-        return `<optgroup label="${Sync.escapeHtml(arch.name)}">${opts}</optgroup>`;
-      }).join('');
+      classSel.innerHTML = Data.buildClassOptionsHtml('warrior');
     }
     Sync.openModal('charModal');
   }
@@ -1604,7 +1580,7 @@
     const clsEl = document.getElementById('newCharClassInput');
     const name = (nameEl?.value || '').trim();
     const tag = (tagEl?.value || '').trim() || '分身';
-    const classId = clsEl?.value || 'fighter';
+    const classId = clsEl?.value || 'warrior';
     if (!name) {
       Sync.showToast('請輸入角色名稱', 'rose');
       return;
@@ -1612,14 +1588,11 @@
     const newId = 'c_' + Date.now();
     st.characters.push({ id: newId, name, tag, classId });
     st.selectedCharId = newId;
+    st.charRunes[newId] = {};
 
-    // Initialize default S1/S2 preset for newly created character
-    const preset =
-      Data.RUNE_PRESETS.find((p) => p.classId === classId && p.season === 'S1') ||
-      Data.RUNE_PRESETS.find((p) => p.classId === classId);
-    if (preset) {
-      st.charRunes[newId] = { ...preset.slots };
-      saveCurrentCharSlotsSnapshot(newId, classId, preset.slots);
+    const cls = Data.findClassById(classId);
+    if (cls?.introSeason === 'S2') {
+      seasonFilter = 'S2';
     }
 
     if (nameEl) nameEl.value = '';
@@ -1627,7 +1600,7 @@
     Sync.saveState();
     renderCharModal();
     renderAll();
-    Sync.showToast(`已新增角色「${name}」並載入預設配裝`, 'emerald');
+    Sync.showToast(`已新增角色「${name}」（可在範本分頁一鍵套用流派）`, 'emerald');
   }
 
   function updateCharacterField(charId, field, val) {
@@ -1696,23 +1669,18 @@
 
     listEl.innerHTML = st.characters
       .map((c, idx) => {
-        const classOpts = Data.CLASSES.map(
-          (cls) =>
-            `<option value="${cls.id}" ${cls.id === c.classId ? 'selected' : ''}>${cls.icon} ${Sync.escapeHtml(
-              cls.name
-            )}</option>`
-        ).join('');
+        const classOpts = Data.buildClassOptionsHtml(c.classId || 'warrior');
         return `
-          <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 flex flex-wrap items-center gap-2">
-            <input type="text" value="${Sync.escapeHtml(c.name)}" onchange="RunesApp.updateCharacterField('${c.id}', 'name', this.value)" class="flex-1 min-w-[96px] px-2.5 py-1.5 text-xs font-bold rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
-            <select onchange="RunesApp.updateCharacterField('${c.id}', 'classId', this.value)" class="px-2 py-1.5 text-xs font-bold rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+          <div class="p-2.5 px-slot flex flex-wrap items-center gap-2">
+            <input type="text" aria-label="角色名稱" value="${Sync.escapeHtml(c.name)}" onchange="RunesApp.updateCharacterField('${c.id}', 'name', this.value)" class="flex-1 min-w-[96px] px-2.5 py-1.5 text-xs font-bold px-input" />
+            <select aria-label="角色職業" onchange="RunesApp.updateCharacterField('${c.id}', 'classId', this.value)" class="px-2 py-1.5 text-xs font-bold px-input">
               ${classOpts}
             </select>
-            <input type="text" value="${Sync.escapeHtml(c.tag)}" onchange="RunesApp.updateCharacterField('${c.id}', 'tag', this.value)" class="w-24 px-2 py-1.5 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+            <input type="text" aria-label="角色標籤" value="${Sync.escapeHtml(c.tag)}" onchange="RunesApp.updateCharacterField('${c.id}', 'tag', this.value)" class="w-24 px-2 py-1.5 text-xs px-input" />
             <div class="flex items-center gap-1 shrink-0">
-              <button type="button" onclick="RunesApp.moveCharacter(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="px-2 py-1 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 disabled:opacity-30">↑</button>
-              <button type="button" onclick="RunesApp.moveCharacter(${idx}, 1)" ${idx === st.characters.length - 1 ? 'disabled' : ''} class="px-2 py-1 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 disabled:opacity-30">↓</button>
-              <button type="button" onclick="RunesApp.deleteCharacter('${c.id}')" class="px-2 py-1 text-xs rounded-lg text-rose-500 hover:bg-rose-500/10">刪除</button>
+              <button type="button" aria-label="上移角色" onclick="RunesApp.moveCharacter(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="px-btn px-btn-neutral px-2 py-1 text-xs">↑</button>
+              <button type="button" aria-label="下移角色" onclick="RunesApp.moveCharacter(${idx}, 1)" ${idx === st.characters.length - 1 ? 'disabled' : ''} class="px-btn px-btn-neutral px-2 py-1 text-xs">↓</button>
+              <button type="button" onclick="RunesApp.deleteCharacter('${c.id}')" class="px-btn px-btn-danger-soft px-2 py-1 text-xs">刪除</button>
             </div>
           </div>
         `;
