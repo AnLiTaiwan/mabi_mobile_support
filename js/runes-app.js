@@ -32,9 +32,9 @@
     }
 
     // Ensure every character has a valid classId
-    st.characters.forEach((c, idx) => {
+    st.characters.forEach((c) => {
       if (!c.classId || !validClassIds.has(c.classId)) {
-        c.classId = idx === 0 ? 'fighter' : Data.CLASSES[idx % Data.CLASSES.length].id;
+        c.classId = 'warrior';
       }
     });
 
@@ -56,39 +56,11 @@
       });
     });
 
-    // Ensure default starter preset for main character if completely empty
-    const mainChar = st.characters[0];
-    if (mainChar) {
-      const curSlots = st.charRunes[mainChar.id];
-      if (!curSlots || Object.keys(curSlots).length === 0) {
-        const defaultPreset =
-          Data.RUNE_PRESETS.find((p) => p.classId === mainChar.classId && p.season === 'S1') ||
-          Data.RUNE_PRESETS.find((p) => p.classId === mainChar.classId) ||
-          Data.RUNE_PRESETS[0];
-        if (defaultPreset) {
-          st.charRunes[mainChar.id] = { ...defaultPreset.slots };
-          if (!st.charClassRunes[mainChar.id]) st.charClassRunes[mainChar.id] = {};
-          st.charClassRunes[mainChar.id][mainChar.classId] = { ...defaultPreset.slots };
-        }
-      }
-    }
-
-    // Owned runes: default to all official runes if uninitialized so Top 3 works immediately out of the box
+    // Owned runes: clean blank start (empty array) unless user explicitly selected owned runes
     if (!Array.isArray(st.ownedRunes)) {
-      st.ownedRunes = Data.OFFICIAL_RUNES.map((r) => r.id);
+      st.ownedRunes = [];
     } else {
-      const cleaned = st.ownedRunes.filter((id) => validRuneIds.has(id));
-      // If user migrated from v5 where only Fighter accessories existed, auto-grant newly added 21-class official runes
-      if (!st._migrated21ClassOwned) {
-        const existingSet = new Set(cleaned);
-        Data.OFFICIAL_RUNES.forEach((r) => {
-          if (r.slot === 'accessory' && r.classId !== 'fighter') existingSet.add(r.id);
-        });
-        st.ownedRunes = Array.from(existingSet);
-        st._migrated21ClassOwned = true;
-      } else {
-        st.ownedRunes = cleaned;
-      }
+      st.ownedRunes = st.ownedRunes.filter((id) => validRuneIds.has(id));
     }
 
     return st;
@@ -1762,10 +1734,16 @@
   function boot() {
     Sync.init({
       normalizeState: normalizeRunesState,
-      onStateChange: () => {
+      onStateChange: (_st, source) => {
+        if ((source === 'onboarding' || source === 'cloud' || source === 'import') && getActiveClass().introSeason === 'S2') {
+          seasonFilter = 'S2';
+        }
         renderAll();
       },
     });
+    if (getActiveClass().introSeason === 'S2') {
+      seasonFilter = 'S2';
+    }
     renderAll();
   }
 
