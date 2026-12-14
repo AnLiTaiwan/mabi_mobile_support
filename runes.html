@@ -310,11 +310,11 @@
   <!-- ===================================================================== -->
 
   <!-- 1. 6 大系 21 職業切換彈窗 -->
-  <div id="classPickerModal" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-50 px-modal-backdrop flex items-center justify-center p-3">
+  <div id="classPickerModal" role="dialog" aria-modal="true" aria-labelledby="classPickerModalTitle" class="hidden fixed inset-0 z-50 px-modal-backdrop flex items-center justify-center p-3">
     <div class="px-modal-shell w-full max-w-2xl max-h-[90vh] flex flex-col">
       <div class="px-4 py-3 px-modal-header flex items-center justify-between shrink-0">
         <div>
-          <h3 class="text-sm sm:text-base font-extrabold">🔄 選擇角色職業（6 大系全 21 職業）</h3>
+          <h3 id="classPickerModalTitle" class="text-sm sm:text-base font-extrabold">🔄 選擇角色職業（6 大系全 21 職業）</h3>
           <p class="text-[11px] text-ink-muted">切換職業會自動保留原職業配裝快照，並自動篩選新職業專屬飾品</p>
         </div>
         <button type="button" onclick="closeModal('classPickerModal')" aria-label="關閉職業切換視窗" class="px-btn px-btn-neutral w-8 h-8 font-bold">✕</button>
@@ -324,7 +324,7 @@
   </div>
 
   <!-- 2. 符文單槽替換 Δ% 比較彈窗 -->
-  <div id="runePickerModal" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-50 px-modal-backdrop flex items-center justify-center p-3">
+  <div id="runePickerModal" role="dialog" aria-modal="true" aria-labelledby="runePickerTitle" class="hidden fixed inset-0 z-50 px-modal-backdrop flex items-center justify-center p-3">
     <div class="px-modal-shell w-full max-w-xl max-h-[88vh] flex flex-col">
       <div class="px-4 py-3 px-modal-header flex items-center justify-between shrink-0">
         <div>
@@ -353,10 +353,10 @@
   </div>
 
   <!-- 3. 角色管理彈窗（與 index.html 同步讀寫 mabi_mobile_hub_v1） -->
-  <div id="charModal" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-50 px-modal-backdrop flex items-center justify-center p-3">
+  <div id="charModal" role="dialog" aria-modal="true" aria-labelledby="charModalTitle" class="hidden fixed inset-0 z-50 px-modal-backdrop flex items-center justify-center p-3">
     <div class="px-modal-shell w-full max-w-xl max-h-[88vh] flex flex-col">
       <div class="px-4 py-3 px-modal-header flex items-center justify-between shrink-0">
-        <h3 class="text-sm sm:text-base font-extrabold">👥 角色與職業管理（跨頁同步）</h3>
+        <h3 id="charModalTitle" class="text-sm sm:text-base font-extrabold">👥 角色與職業管理（跨頁同步）</h3>
         <button type="button" onclick="closeModal('charModal')" aria-label="關閉角色視窗" class="px-btn px-btn-neutral w-8 h-8 font-bold">✕</button>
       </div>
       <div class="p-4 overflow-y-auto space-y-4">

@@ -143,6 +143,7 @@
       modal.id = 'confirmModal';
       modal.setAttribute('role', 'dialog');
       modal.setAttribute('aria-modal', 'true');
+      modal.setAttribute('aria-labelledby', 'confirmModalTitle');
       modal.className =
         'hidden fixed inset-0 z-[75] px-modal-backdrop flex items-center justify-center p-3';
       modal.innerHTML = `
@@ -876,7 +877,7 @@
       <div class="px-modal-shell w-full max-w-lg max-h-[90vh] flex flex-col">
         <div class="px-4 py-3 px-modal-header flex items-center justify-between shrink-0">
           <div>
-            <h3 class="text-sm sm:text-base font-extrabold">☁️ 雲端同步與備份管理</h3>
+            <h3 id="syncModalTitle" class="text-sm sm:text-base font-extrabold">☁️ 雲端同步與備份管理</h3>
             <p class="text-[11px] text-ink-muted">跨分頁共用 <code class="font-mono text-mana-ink">mabi_mobile_hub_v1</code>・支援自備免費 Firebase</p>
           </div>
           <button type="button" onclick="closeModal('syncModal')" aria-label="關閉同步視窗" class="px-btn px-btn-neutral w-8 h-8 font-bold">✕</button>
@@ -1016,6 +1017,7 @@
       modal.id = 'syncModal';
       modal.setAttribute('role', 'dialog');
       modal.setAttribute('aria-modal', 'true');
+      modal.setAttribute('aria-labelledby', 'syncModalTitle');
       modal.className =
         'hidden fixed inset-0 z-[65] px-modal-backdrop flex items-center justify-center p-3';
       document.body.appendChild(modal);
@@ -1282,6 +1284,7 @@
       modal.id = 'onboardingModal';
       modal.setAttribute('role', 'dialog');
       modal.setAttribute('aria-modal', 'true');
+      modal.setAttribute('aria-labelledby', 'onboardingModalTitle');
       modal.className =
         'hidden fixed inset-0 z-[60] px-modal-backdrop flex items-center justify-center p-3';
       document.body.appendChild(modal);
@@ -1365,7 +1368,7 @@
             M
           </div>
           <div class="min-w-0">
-            <h2 class="text-sm sm:text-base font-extrabold">✨ 歡迎使用《瑪奇Mobile》分身管家 &amp; 符文計算機</h2>
+            <h2 id="onboardingModalTitle" class="text-sm sm:text-base font-extrabold">✨ 歡迎使用《瑪奇Mobile》分身管家 &amp; 符文計算機</h2>
             <p class="text-[11px] text-ink-muted">已為您準備好乾淨空白開局！請先選擇您的本尊職業以開啟專屬符文配裝。</p>
           </div>
         </div>

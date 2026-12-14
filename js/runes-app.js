@@ -1568,12 +1568,7 @@
     renderCharModal();
     const classSel = document.getElementById('newCharClassInput');
     if (classSel && !classSel.options.length) {
-      classSel.innerHTML = Data.ARCHETYPES.map((arch) => {
-        const opts = Data.CLASSES.filter((c) => c.archetype === arch.id)
-          .map((c) => `<option value="${c.id}">${c.icon} ${Sync.escapeHtml(c.name)}</option>`)
-          .join('');
-        return `<optgroup label="${Sync.escapeHtml(arch.name)}">${opts}</optgroup>`;
-      }).join('');
+      classSel.innerHTML = Data.buildClassOptionsHtml('warrior');
     }
     Sync.openModal('charModal');
   }
@@ -1585,7 +1580,7 @@
     const clsEl = document.getElementById('newCharClassInput');
     const name = (nameEl?.value || '').trim();
     const tag = (tagEl?.value || '').trim() || '分身';
-    const classId = clsEl?.value || 'fighter';
+    const classId = clsEl?.value || 'warrior';
     if (!name) {
       Sync.showToast('請輸入角色名稱', 'rose');
       return;
@@ -1593,14 +1588,11 @@
     const newId = 'c_' + Date.now();
     st.characters.push({ id: newId, name, tag, classId });
     st.selectedCharId = newId;
+    st.charRunes[newId] = {};
 
-    // Initialize default S1/S2 preset for newly created character
-    const preset =
-      Data.RUNE_PRESETS.find((p) => p.classId === classId && p.season === 'S1') ||
-      Data.RUNE_PRESETS.find((p) => p.classId === classId);
-    if (preset) {
-      st.charRunes[newId] = { ...preset.slots };
-      saveCurrentCharSlotsSnapshot(newId, classId, preset.slots);
+    const cls = Data.findClassById(classId);
+    if (cls?.introSeason === 'S2') {
+      seasonFilter = 'S2';
     }
 
     if (nameEl) nameEl.value = '';
@@ -1608,7 +1600,7 @@
     Sync.saveState();
     renderCharModal();
     renderAll();
-    Sync.showToast(`已新增角色「${name}」並載入預設配裝`, 'emerald');
+    Sync.showToast(`已新增角色「${name}」（可在範本分頁一鍵套用流派）`, 'emerald');
   }
 
   function updateCharacterField(charId, field, val) {
@@ -1677,12 +1669,7 @@
 
     listEl.innerHTML = st.characters
       .map((c, idx) => {
-        const classOpts = Data.CLASSES.map(
-          (cls) =>
-            `<option value="${cls.id}" ${cls.id === c.classId ? 'selected' : ''}>${cls.icon} ${Sync.escapeHtml(
-              cls.name
-            )}</option>`
-        ).join('');
+        const classOpts = Data.buildClassOptionsHtml(c.classId || 'warrior');
         return `
           <div class="p-2.5 px-slot flex flex-wrap items-center gap-2">
             <input type="text" aria-label="角色名稱" value="${Sync.escapeHtml(c.name)}" onchange="RunesApp.updateCharacterField('${c.id}', 'name', this.value)" class="flex-1 min-w-[96px] px-2.5 py-1.5 text-xs font-bold px-input" />

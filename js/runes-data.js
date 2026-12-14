@@ -825,6 +825,27 @@
   const CLASS_BY_ID = new Map(CLASSES.map((c) => [c.id, c]));
   const ARCHETYPE_BY_ID = new Map(ARCHETYPES.map((a) => [a.id, a]));
 
+  function escapeAttr(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function buildClassOptionsHtml(selectedClassId) {
+    return ARCHETYPES.map((arch) => {
+      const opts = CLASSES.filter((c) => c.archetype === arch.id)
+        .map((c) => {
+          const sel = selectedClassId && c.id === selectedClassId ? ' selected' : '';
+          return `<option value="${escapeAttr(c.id)}"${sel}>${c.icon} ${escapeAttr(c.name)}</option>`;
+        })
+        .join('');
+      return `<optgroup label="${escapeAttr(arch.name)}">${opts}</optgroup>`;
+    }).join('');
+  }
+
   window.MabiRunesData = {
     SLOT_DEFS,
     ARCHETYPES,
@@ -834,5 +855,6 @@
     findRuneById: (id) => RUNE_BY_ID.get(id) || null,
     findClassById: (id) => CLASS_BY_ID.get(id) || CLASSES[0],
     findArchetypeById: (id) => ARCHETYPE_BY_ID.get(id) || ARCHETYPES[0],
+    buildClassOptionsHtml,
   };
 })();

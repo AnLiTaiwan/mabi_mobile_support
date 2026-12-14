@@ -1,0 +1,1273 @@
+/**
+ * Mabinogi Mobile Multi-Char Dashboard & Shared Warehouse Controller (js/dashboard-app.js)
+ * Depends on:
+ *   - js/runes-data.js     (window.MabiRunesData)
+ *   - js/dashboard-data.js (window.MabiDashboardData)
+ *   - js/sync.js           (window.MabiSync)
+ * Works offline via file:/// and online on GitHub Pages / Google Sites (no build step).
+ */
+(function () {
+  'use strict';
+
+  const DashData = window.MabiDashboardData || {
+    DEFAULT_TASKS: [],
+    ITEM_CATEGORIES: [],
+    DEFAULT_ITEMS: [],
+  };
+  const { DEFAULT_TASKS, ITEM_CATEGORIES, DEFAULT_ITEMS } = DashData;
+
+  // ===========================================================================
+  // 1. Application State & UI Ephemeral View State
+  // ===========================================================================
+  let state = null;
+  let activeMainTab = 'single'; // single | matrix | inventory
+  let taskTypeFilter = 'all';   // all | daily | weekly
+  let invSubView = 'compare';   // compare | grid | overview
+  let invCategory = 'all';
+  let invSearch = '';
+  let invNonZeroOnly = false;
+  let invGridTarget = 'shared'; // 'shared' | charId
+  let countdownTimerId = null;
+
+  // Shared MabiSync helpers
+  const escapeHtml = (s) => window.MabiSync.escapeHtml(s);
+  const showToast = (msg, tone) => window.MabiSync.showToast(msg, tone);
+  const openModal = (id) => window.MabiSync.openModal(id);
+  const closeModal = (id) => window.MabiSync.closeModal(id);
+  const openConfirmModal = (title, msg, cb) => window.MabiSync.openConfirmModal(title, msg, cb);
+
+  function ensureDashboardState(merged) {
+    const now = new Date();
+    if (!Array.isArray(merged.tasks)) {
+      merged.tasks = window.MabiSync.deepClone(DEFAULT_TASKS);
+    }
+    if (!Array.isArray(merged.items) || merged.items.length === 0) {
+      merged.items = window.MabiSync.deepClone(DEFAULT_ITEMS);
+    }
+
+    if (!merged.inventory || typeof merged.inventory !== 'object') {
+      merged.inventory = { shared: {}, chars: {} };
+    } else {
+      if (!merged.inventory.shared || typeof merged.inventory.shared !== 'object') {
+        merged.inventory.shared = {};
+      }
+      if (!merged.inventory.chars || typeof merged.inventory.chars !== 'object') {
+        merged.inventory.chars = {};
+      }
+    }
+
+    if (!merged.lastReset?.dailyKey) {
+      merged.lastReset.dailyKey = getCurrentResetPeriodKey('daily', merged.settings, now);
+    }
+    if (!merged.lastReset?.weeklyKey) {
+      merged.lastReset.weeklyKey = getCurrentResetPeriodKey('weekly', merged.settings, now);
+    }
+
+    return merged;
+  }
+
+  // ===========================================================================
+  // 2. Daily / Weekly Auto-Reset & Live Countdowns
+  // ===========================================================================
+  function getCurrentResetPeriodKey(type, settings, now = new Date()) {
+    const h = Number(settings.resetHour ?? 6);
+    const m = Number(settings.resetMinute ?? 0);
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0, 0);
+    if (type === 'daily') {
+      if (now < d) d.setDate(d.getDate() - 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}_${h}:${m}`;
+    }
+    const targetDay = Number(settings.weeklyDay ?? 1);
+    const diff = (d.getDay() - targetDay + 7) % 7;
+    d.setDate(d.getDate() - diff);
+    if (now < d) d.setDate(d.getDate() - 7);
+    return `W_${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}_${h}:${m}`;
+  }
+
+  function getNextResetDate(type, settings, now = new Date()) {
+    const h = Number(settings.resetHour ?? 6);
+    const m = Number(settings.resetMinute ?? 0);
+    const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0, 0);
+    if (type === 'daily') {
+      if (target <= now) target.setDate(target.getDate() + 1);
+      return target;
+    }
+    const targetDay = Number(settings.weeklyDay ?? 1);
+    const diff = (targetDay - target.getDay() + 7) % 7;
+    target.setDate(target.getDate() + diff);
+    if (target <= now) target.setDate(target.getDate() + 7);
+    return target;
+  }
+
+  function clearChecksByType(type) {
+    const targetIds = new Set(state.tasks.filter((t) => t.type === type).map((t) => t.id));
+    Object.keys(state.checks || {}).forEach((cid) => {
+      if (!state.checks[cid]) return;
+      targetIds.forEach((tid) => {
+        delete state.checks[cid][tid];
+      });
+    });
+  }
+
+  function checkAutoReset(now = new Date()) {
+    if (!state) return;
+    const curDailyKey = getCurrentResetPeriodKey('daily', state.settings, now);
+    const curWeeklyKey = getCurrentResetPeriodKey('weekly', state.settings, now);
+    let didResetDaily = false;
+    let didResetWeekly = false;
+
+    if (state.lastReset.dailyKey !== curDailyKey) {
+      clearChecksByType('daily');
+      state.lastReset.dailyKey = curDailyKey;
+      state.lastReset.dailyAt = now.toISOString();
+      didResetDaily = true;
+    }
+    if (state.lastReset.weeklyKey !== curWeeklyKey) {
+      clearChecksByType('weekly');
+      state.lastReset.weeklyKey = curWeeklyKey;
+      state.lastReset.weeklyAt = now.toISOString();
+      didResetWeekly = true;
+    }
+
+    if (didResetDaily || didResetWeekly) {
+      saveState();
+      renderAll();
+      const label =
+        didResetDaily && didResetWeekly ? '每日與每週清單' : didResetDaily ? '每日清單' : '每週清單';
+      showToast(`⏰ 系統時間已到，已自動刷新${label}！`, 'amber');
+    }
+  }
+
+  function updateCountdowns() {
+    if (!state) return;
+    const now = new Date();
+    checkAutoReset(now);
+
+    const nextDaily = getNextResetDate('daily', state.settings, now);
+    const nextWeekly = getNextResetDate('weekly', state.settings, now);
+
+    const fmtHMS = (ms) => {
+      const sec = Math.max(0, Math.floor(ms / 1000));
+      const hh = Math.floor(sec / 3600);
+      const mm = Math.floor((sec % 3600) / 60);
+      const ss = sec % 60;
+      return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+    };
+
+    const dDiff = nextDaily - now;
+    const wDiff = nextWeekly - now;
+    const wDays = Math.floor(wDiff / 86400000);
+    const wRem = wDiff % 86400000;
+
+    const dEl = document.getElementById('dailyCountdown');
+    const wEl = document.getElementById('weeklyCountdown');
+    if (dEl) dEl.textContent = fmtHMS(dDiff);
+    if (wEl) wEl.textContent = `${wDays}天 ${fmtHMS(wRem)}`;
+  }
+
+  // ===========================================================================
+  // 3. Persistence & Top-Level Navigation
+  // ===========================================================================
+  function saveState(immediateCloud = false) {
+    window.MabiSync.saveState({ immediateCloud });
+  }
+
+  function switchMainTab(tab, updateHash = true) {
+    if (tab === 'runes') {
+      window.location.href = './runes.html';
+      return;
+    }
+    activeMainTab = tab;
+    const tabs = [
+      { key: 'single', btn: 'tabSingle', view: 'viewSingle' },
+      { key: 'matrix', btn: 'tabMatrix', view: 'viewMatrix' },
+      { key: 'inventory', btn: 'tabInventory', view: 'viewInventory' },
+    ];
+    tabs.forEach((t) => {
+      const isAct = t.key === tab;
+      const btnEl = document.getElementById(t.btn);
+      const viewEl = document.getElementById(t.view);
+      if (btnEl) {
+        btnEl.className = `py-1.5 px-2 text-xs sm:text-sm font-bold px-nav-tab truncate ${
+          isAct ? 'px-nav-tab-active' : ''
+        }`;
+        btnEl.setAttribute('aria-selected', String(isAct));
+      }
+      if (viewEl) viewEl.classList.toggle('hidden', !isAct);
+    });
+    if (updateHash && window.history?.replaceState) {
+      window.history.replaceState(null, '', `#${tab}`);
+    }
+    renderAll();
+  }
+
+  function selectCharacter(charId) {
+    if (!state.characters.some((c) => c.id === charId)) return;
+    state.selectedCharId = charId;
+    saveState();
+    renderAll();
+  }
+
+  // ===========================================================================
+  // 4. View 1 & View 2: Single-Char Focus List & All-Char Overview Matrix
+  // ===========================================================================
+  function isTaskChecked(charId, taskId) {
+    return Boolean(state.checks?.[charId]?.[taskId]);
+  }
+
+  function toggleCheck(charId, taskId) {
+    if (!state.checks[charId]) state.checks[charId] = {};
+    if (state.checks[charId][taskId]) delete state.checks[charId][taskId];
+    else state.checks[charId][taskId] = true;
+    saveState();
+    renderAll();
+  }
+
+  function setTaskTypeFilter(filter) {
+    taskTypeFilter = filter;
+    renderAll();
+  }
+
+  function toggleHideCompleted(flag) {
+    state.settings.hideCompleted = Boolean(flag);
+    saveState();
+    renderSingleView();
+  }
+
+  function checkAllForSelectedChar(checked) {
+    const cid = state.selectedCharId;
+    if (!state.checks[cid]) state.checks[cid] = {};
+    const visibleTasks = state.tasks.filter((t) => taskTypeFilter === 'all' || t.type === taskTypeFilter);
+    visibleTasks.forEach((t) => {
+      if (checked) state.checks[cid][t.id] = true;
+      else delete state.checks[cid][t.id];
+    });
+    saveState();
+    renderAll();
+    showToast(
+      checked ? '已一鍵勾選目前篩選任務！' : '已清空目前角色對應勾選',
+      checked ? 'emerald' : 'slate'
+    );
+  }
+
+  function calcCharProgress(charId) {
+    const dailyTasks = state.tasks.filter((t) => t.type === 'daily');
+    const weeklyTasks = state.tasks.filter((t) => t.type === 'weekly');
+    const dailyDone = dailyTasks.filter((t) => isTaskChecked(charId, t.id)).length;
+    const weeklyDone = weeklyTasks.filter((t) => isTaskChecked(charId, t.id)).length;
+    return {
+      dailyDone,
+      dailyTotal: dailyTasks.length,
+      weeklyDone,
+      weeklyTotal: weeklyTasks.length,
+    };
+  }
+
+  function updateTaskFilterButtons() {
+    document.querySelectorAll('.task-filter-btn').forEach((btn) => {
+      const isAct = btn.getAttribute('data-filter') === taskTypeFilter;
+      btn.className = `task-filter-btn px-btn ${
+        isAct ? 'px-btn-primary' : 'px-btn-neutral'
+      } px-3 py-1.5 text-xs font-bold`;
+      btn.setAttribute('aria-pressed', String(isAct));
+    });
+  }
+
+  function renderSingleView() {
+    updateTaskFilterButtons();
+    const chkHide = document.getElementById('chkHideCompleted');
+    if (chkHide) chkHide.checked = Boolean(state.settings.hideCompleted);
+
+    // Character progress cards strip
+    const stripEl = document.getElementById('charCardStrip');
+    if (stripEl) {
+      stripEl.innerHTML = state.characters
+        .map((c) => {
+          const isSelected = c.id === state.selectedCharId;
+          const cls = window.MabiRunesData?.findClassById(c.classId || 'warrior');
+          const p = calcCharProgress(c.id);
+          const dPct = p.dailyTotal ? Math.round((p.dailyDone / p.dailyTotal) * 100) : 100;
+          const wPct = p.weeklyTotal ? Math.round((p.weeklyDone / p.weeklyTotal) * 100) : 100;
+          return `
+            <button type="button" aria-pressed="${isSelected}" onclick="selectCharacter('${c.id}')" class="snap-start shrink-0 w-44 sm:w-52 text-left p-3 px-card ${
+              isSelected ? 'px-card-active' : ''
+            }">
+              <div class="flex items-center justify-between gap-1.5">
+                <span class="text-sm font-extrabold truncate">${isSelected ? '▶ ' : ''}${escapeHtml(c.name)}</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 px-badge px-tone-neutral shrink-0">${escapeHtml(c.tag)}</span>
+              </div>
+              ${cls ? `<div class="text-[11px] font-bold text-ink-sub mt-0.5 truncate">${cls.icon} ${escapeHtml(cls.name)}</div>` : ''}
+              <div class="mt-2 space-y-1.5">
+                <div>
+                  <div class="flex justify-between text-[10px] font-bold mb-0.5">
+                    <span class="text-mana-ink">每日</span>
+                    <span class="font-mono">${p.dailyDone}/${p.dailyTotal}</span>
+                  </div>
+                  <div class="px-gauge-track px-gauge-track-sm">
+                    <div class="px-gauge-fill bg-mana" style="width:${dPct}%"></div>
+                  </div>
+                </div>
+                <div>
+                  <div class="flex justify-between text-[10px] font-bold mb-0.5">
+                    <span class="text-gold-ink">每週</span>
+                    <span class="font-mono">${p.weeklyDone}/${p.weeklyTotal}</span>
+                  </div>
+                  <div class="px-gauge-track px-gauge-track-sm">
+                    <div class="px-gauge-fill bg-gold" style="width:${wPct}%"></div>
+                  </div>
+                </div>
+              </div>
+            </button>
+          `;
+        })
+        .join('');
+    }
+
+    // Single-character checklist
+    const cid = state.selectedCharId;
+    const filtered = state.tasks.filter((t) => {
+      if (taskTypeFilter !== 'all' && t.type !== taskTypeFilter) return false;
+      if (state.settings.hideCompleted && isTaskChecked(cid, t.id)) return false;
+      return true;
+    });
+
+    const listEl = document.getElementById('singleTaskList');
+    if (!listEl) return;
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = `
+        <div class="px-window p-8 text-center text-xs sm:text-sm text-ink-muted">
+          🎉 此分類任務已全數完成（或尚無任務）！
+        </div>
+      `;
+      return;
+    }
+
+    listEl.innerHTML = filtered
+      .map((t) => {
+        const done = isTaskChecked(cid, t.id);
+        const isDaily = t.type === 'daily';
+        const badgeCls = isDaily ? 'px-badge px-tone-primary' : 'px-badge px-tone-gold';
+        return `
+          <div role="checkbox" tabindex="0" aria-checked="${done}" onclick="toggleCheck('${cid}', '${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleCheck('${cid}','${t.id}');}" class="cursor-pointer select-none p-3 sm:p-3.5 flex items-start gap-3 ${
+            done ? 'px-card-muted opacity-75' : 'px-card'
+          }">
+            <div class="mt-0.5 w-6 h-6 border-2 border-line-strong flex items-center justify-center shrink-0 ${
+              done ? 'bg-mana-btn text-white' : 'bg-field'
+            }">
+              ${done ? '<span class="text-xs font-extrabold">✓</span>' : ''}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[10px] px-1.5 py-0.5 shrink-0 ${badgeCls}">${isDaily ? '每日' : '每週'}</span>
+                <span class="text-sm font-extrabold ${done ? 'line-through text-ink-muted' : 'text-ink'}">${escapeHtml(t.title)}</span>
+              </div>
+              ${t.npc ? `<div class="text-xs text-ink-sub mt-1">📍 ${escapeHtml(t.npc)}</div>` : ''}
+              ${t.content ? `<div class="text-xs text-ink mt-0.5">${escapeHtml(t.content)}</div>` : ''}
+              ${t.note ? `<div class="text-[11px] text-ink-muted mt-1">💡 ${escapeHtml(t.note)}</div>` : ''}
+            </div>
+            <button type="button" onclick="event.stopPropagation(); openTaskModalAndEdit('${t.id}')" aria-label="編輯任務 ${escapeHtml(t.title)}" class="px-btn px-btn-neutral px-2 py-1 text-xs shrink-0" title="編輯任務">
+              ✎
+            </button>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function renderMatrixView() {
+    updateTaskFilterButtons();
+    const headEl = document.getElementById('matrixHead');
+    const bodyEl = document.getElementById('matrixBody');
+    if (!headEl || !bodyEl) return;
+
+    headEl.innerHTML = `
+      <tr>
+        <th class="sticky left-0 z-10 px-table-sticky px-3 py-2.5 font-extrabold min-w-[180px]">任務項目</th>
+        ${state.characters
+          .map((c) => {
+            const p = calcCharProgress(c.id);
+            return `
+              <th class="px-2.5 py-2 text-center min-w-[92px]">
+                <div class="font-extrabold text-ink truncate">${escapeHtml(c.name)}</div>
+                <div class="text-[10px] font-mono text-ink-muted mt-0.5">日${p.dailyDone}/${p.dailyTotal}・週${p.weeklyDone}/${p.weeklyTotal}</div>
+              </th>
+            `;
+          })
+          .join('')}
+      </tr>
+    `;
+
+    const filtered = state.tasks.filter((t) => taskTypeFilter === 'all' || t.type === taskTypeFilter);
+    if (filtered.length === 0) {
+      bodyEl.innerHTML = `<tr><td colspan="${state.characters.length + 1}" class="py-8 text-center text-xs text-ink-muted">尚無對應分類任務</td></tr>`;
+      return;
+    }
+
+    bodyEl.innerHTML = filtered
+      .map((t) => {
+        const isDaily = t.type === 'daily';
+        const badgeCls = isDaily ? 'px-badge px-tone-primary' : 'px-badge px-tone-gold';
+        return `
+          <tr class="px-table-row">
+            <td class="sticky left-0 z-10 px-table-sticky px-3 py-2.5">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] px-1.5 shrink-0 ${badgeCls}">${isDaily ? '日' : '週'}</span>
+                <span class="text-xs font-bold leading-snug">${escapeHtml(t.title)}</span>
+              </div>
+              ${t.npc ? `<div class="text-[10px] text-ink-muted truncate mt-0.5">${escapeHtml(t.npc)}</div>` : ''}
+            </td>
+            ${state.characters
+              .map((c) => {
+                const done = isTaskChecked(c.id, t.id);
+                return `
+                  <td class="px-2 py-2 text-center">
+                    <button type="button" aria-label="${escapeHtml(c.name)} ${escapeHtml(t.title)}" aria-pressed="${done}" onclick="toggleCheck('${c.id}', '${t.id}')" class="px-btn ${
+                      done ? 'px-btn-primary' : 'px-btn-neutral text-ink-muted'
+                    } w-9 h-9 text-sm font-extrabold">
+                      ${done ? '✓' : ''}
+                    </button>
+                  </td>
+                `;
+              })
+              .join('')}
+          </tr>
+        `;
+      })
+      .join('');
+  }
+
+  // ===========================================================================
+  // 5. View 3: Character Backpacks & Shared Account Warehouse
+  // ===========================================================================
+  function getItemCount(locKey, itemId) {
+    if (locKey === 'shared') return Number(state.inventory.shared?.[itemId] || 0);
+    return Number(state.inventory.chars?.[locKey]?.[itemId] || 0);
+  }
+
+  function setItemCount(locKey, itemId, val) {
+    const safeVal = Math.max(0, Math.floor(Number(val) || 0));
+    if (locKey === 'shared') {
+      if (!state.inventory.shared) state.inventory.shared = {};
+      if (safeVal === 0) delete state.inventory.shared[itemId];
+      else state.inventory.shared[itemId] = safeVal;
+    } else {
+      if (!state.inventory.chars) state.inventory.chars = {};
+      if (!state.inventory.chars[locKey]) state.inventory.chars[locKey] = {};
+      if (safeVal === 0) delete state.inventory.chars[locKey][itemId];
+      else state.inventory.chars[locKey][itemId] = safeVal;
+    }
+    saveState();
+    renderInventoryView();
+  }
+
+  function adjustItemCount(locKey, itemId, delta) {
+    const cur = getItemCount(locKey, itemId);
+    setItemCount(locKey, itemId, Math.max(0, cur + delta));
+  }
+
+  function setInvSubView(view) {
+    invSubView = view;
+    renderInventoryView();
+  }
+
+  function setInvCategory(cat) {
+    invCategory = cat;
+    renderInventoryView();
+  }
+
+  function setInvSearch(val) {
+    invSearch = val || '';
+    renderInventoryView();
+  }
+
+  function toggleInvNonZeroOnly(flag) {
+    invNonZeroOnly = Boolean(flag);
+    renderInventoryView();
+  }
+
+  function setInvGridTarget(target) {
+    invGridTarget = target;
+    renderInventoryView();
+  }
+
+  function getFilteredItemsForInventory(locFilterKey = null) {
+    const kw = invSearch.trim().toLowerCase();
+    return state.items.filter((item) => {
+      if (invCategory !== 'all' && item.category !== invCategory) return false;
+      if (
+        kw &&
+        !item.name.toLowerCase().includes(kw) &&
+        !(item.category || '').toLowerCase().includes(kw)
+      ) {
+        return false;
+      }
+      if (invNonZeroOnly) {
+        if (locFilterKey) {
+          if (getItemCount(locFilterKey, item.id) <= 0) return false;
+        } else {
+          const total =
+            getItemCount('shared', item.id) +
+            state.characters.reduce((acc, c) => acc + getItemCount(c.id, item.id), 0);
+          if (total <= 0) return false;
+        }
+      }
+      return true;
+    });
+  }
+
+  function renderInventoryItemRow(item, locKey) {
+    const count = getItemCount(locKey, item.id);
+    const isLow = locKey === 'shared' && item.lowStockAlert > 0 && count < item.lowStockAlert;
+    return `
+      <div class="p-2.5 flex flex-wrap items-center justify-between gap-2 ${
+        isLow ? 'px-badge px-tone-warn w-full' : 'px-slot'
+      }">
+        <div class="flex items-center gap-2 min-w-0 flex-1">
+          <span class="text-lg shrink-0">${escapeHtml(item.icon || '📦')}</span>
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold text-ink truncate flex items-center gap-1">
+              <span>${escapeHtml(item.name)}</span>
+              ${item.bound ? '<span class="text-[10px] px-1 px-badge px-tone-danger">🔒</span>' : ''}
+              ${isLow ? `<span class="text-[10px] px-1 px-badge px-tone-warn">低於 ${item.lowStockAlert}</span>` : ''}
+            </div>
+            <div class="text-[10px] text-ink-muted truncate">${escapeHtml(item.category || '其他')}</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" onclick="adjustItemCount('${locKey}', '${item.id}', -10)" class="px-btn px-btn-neutral px-1.5 py-1 text-[11px]">-10</button>
+          <button type="button" onclick="adjustItemCount('${locKey}', '${item.id}', -1)" class="px-btn px-btn-neutral w-6 py-1 text-xs">-</button>
+          <input type="number" min="0" aria-label="${escapeHtml(item.name)} 數量" value="${count}" onchange="setItemCount('${locKey}', '${item.id}', this.value)" class="w-14 text-center py-1 text-xs font-mono font-extrabold px-input" />
+          <button type="button" onclick="adjustItemCount('${locKey}', '${item.id}', 1)" class="px-btn px-btn-neutral w-6 py-1 text-xs">+</button>
+          <button type="button" onclick="adjustItemCount('${locKey}', '${item.id}', 10)" class="px-btn px-btn-neutral px-1.5 py-1 text-[11px]">+10</button>
+          <button type="button" onclick="openTransferModal('${item.id}', '${locKey}')" aria-label="轉移 ${escapeHtml(item.name)}" class="px-btn px-btn-info-soft px-2 py-1 text-xs" title="快速轉移">🔁</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderInventoryView() {
+    const subBase = 'px-2.5 sm:px-3 py-1.5 text-xs font-bold px-nav-tab';
+    document.getElementById('btnInvCompare').className = `${subBase} ${invSubView === 'compare' ? 'px-nav-tab-active' : ''}`;
+    document.getElementById('btnInvGrid').className = `${subBase} ${invSubView === 'grid' ? 'px-nav-tab-active' : ''}`;
+    document.getElementById('btnInvOverview').className = `${subBase} ${invSubView === 'overview' ? 'px-nav-tab-active' : ''}`;
+
+    document.getElementById('chkInvNonZeroOnly').checked = invNonZeroOnly;
+
+    // Low-stock alert counter
+    const lowCount = state.items.filter(
+      (item) => item.lowStockAlert > 0 && getItemCount('shared', item.id) < item.lowStockAlert
+    ).length;
+    const lowBadge = document.getElementById('sharedLowStockCount');
+    if (lowCount > 0) {
+      lowBadge.textContent = `⚠️ ${lowCount} 項低庫存`;
+      lowBadge.classList.remove('hidden');
+    } else {
+      lowBadge.classList.add('hidden');
+    }
+
+    // Category filter chips
+    const catBar = document.getElementById('invCategoryBar');
+    const allCats = [{ key: 'all', icon: '🗂️', label: '全部分類' }, ...ITEM_CATEGORIES];
+    catBar.innerHTML = allCats
+      .map((c) => {
+        const isAct = invCategory === c.key;
+        return `
+          <button type="button" aria-pressed="${isAct}" onclick="setInvCategory('${c.key}')" class="px-btn ${
+            isAct ? 'px-btn-primary' : 'px-btn-neutral'
+          } px-2.5 py-1 text-[11px]">
+            ${c.icon} ${c.label}
+          </button>
+        `;
+      })
+      .join('');
+
+    const sharedItems = getFilteredItemsForInventory(invNonZeroOnly ? 'shared' : null);
+    const allMatched = getFilteredItemsForInventory(null);
+    document.getElementById('invStatsSummary').textContent = `符合 ${allMatched.length} / 總計 ${state.items.length} 項`;
+
+    document.getElementById('invCompareContainer').classList.toggle('hidden', invSubView !== 'compare');
+    document.getElementById('invGridContainer').classList.toggle('hidden', invSubView !== 'grid');
+    document.getElementById('invOverviewContainer').classList.toggle('hidden', invSubView !== 'overview');
+
+    if (invSubView === 'compare') {
+      const charSel = document.getElementById('invCharSelect');
+      charSel.innerHTML = state.characters
+        .map(
+          (c) =>
+            `<option value="${c.id}" ${c.id === state.selectedCharId ? 'selected' : ''}>${escapeHtml(c.name)} (${escapeHtml(c.tag)})</option>`
+        )
+        .join('');
+
+      const sharedListEl = document.getElementById('sharedStorageList');
+      sharedListEl.innerHTML =
+        sharedItems.length === 0
+          ? `<div class="text-center py-8 text-xs text-ink-muted">找不到符合條件的公用保管箱物品</div>`
+          : sharedItems.map((item) => renderInventoryItemRow(item, 'shared')).join('');
+
+      const charItems = getFilteredItemsForInventory(invNonZeroOnly ? state.selectedCharId : null);
+      const charListEl = document.getElementById('charBackpackList');
+      charListEl.innerHTML =
+        charItems.length === 0
+          ? `<div class="text-center py-8 text-xs text-ink-muted">找不到符合條件的角色背包物品</div>`
+          : charItems.map((item) => renderInventoryItemRow(item, state.selectedCharId)).join('');
+    } else if (invSubView === 'grid') {
+      if (invGridTarget !== 'shared' && !state.characters.some((c) => c.id === invGridTarget)) {
+        invGridTarget = 'shared';
+      }
+      const gridItems = getFilteredItemsForInventory(invNonZeroOnly ? invGridTarget : null);
+      const locs = [
+        { key: 'shared', label: '🏦 公用保管箱' },
+        ...state.characters.map((c) => ({ key: c.id, label: `🎒 ${c.name}` })),
+      ];
+      const totalStackCount = gridItems.filter((item) => getItemCount(invGridTarget, item.id) > 0).length;
+
+      document.getElementById('invGridContainer').innerHTML = `
+        <div class="px-window p-3.5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-line pb-2.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${locs
+                .map(
+                  (loc) => `
+                <button type="button" aria-pressed="${invGridTarget === loc.key}" onclick="setInvGridTarget('${loc.key}')" class="px-btn ${
+                  invGridTarget === loc.key ? 'px-btn-primary' : 'px-btn-neutral'
+                } px-3 py-1.5 text-xs">${escapeHtml(loc.label)}</button>
+              `
+                )
+                .join('')}
+            </div>
+            <div class="text-xs font-mono text-ink-sub">
+              有庫存種類：<strong class="text-mana-ink">${totalStackCount}</strong> / ${gridItems.length}
+            </div>
+          </div>
+
+          ${
+            gridItems.length === 0
+              ? `<div class="text-center py-10 text-xs text-ink-muted">此倉庫尚無符合條件的物品</div>`
+              : `
+            <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2">
+              ${gridItems
+                .map((item) => {
+                  const cnt = getItemCount(invGridTarget, item.id);
+                  const isLow =
+                    invGridTarget === 'shared' && item.lowStockAlert > 0 && cnt < item.lowStockAlert;
+                  return `
+                    <div class="p-2.5 flex flex-col justify-between gap-2 ${
+                      isLow
+                        ? 'px-badge px-tone-warn'
+                        : cnt > 0
+                        ? 'px-card px-card-active'
+                        : 'px-slot opacity-85'
+                    }">
+                      <div class="flex items-start justify-between gap-1">
+                        <span class="text-2xl leading-none">${escapeHtml(item.icon || '📦')}</span>
+                        <span class="text-[9px] px-1.5 py-0.5 px-badge ${
+                          item.bound ? 'px-tone-danger' : 'px-tone-primary'
+                        }">${item.bound ? '🔒綁' : '倉'}</span>
+                      </div>
+                      <div class="text-[11px] font-bold text-ink leading-tight line-clamp-2 min-h-[28px]">${escapeHtml(item.name)}</div>
+                      <div class="flex items-center gap-1">
+                        <button type="button" onclick="adjustItemCount('${invGridTarget}', '${item.id}', -1)" class="px-btn px-btn-neutral w-6 h-6 text-xs shrink-0">-</button>
+                        <input type="number" min="0" aria-label="${escapeHtml(item.name)} 數量" value="${cnt}" onchange="setItemCount('${invGridTarget}', '${item.id}', this.value)" class="w-full min-w-0 text-center py-0.5 text-xs font-mono font-extrabold px-input" />
+                        <button type="button" onclick="adjustItemCount('${invGridTarget}', '${item.id}', 1)" class="px-btn px-btn-neutral w-6 h-6 text-xs shrink-0">+</button>
+                      </div>
+                      <button type="button" onclick="openTransferModal('${item.id}', '${invGridTarget}')" class="px-btn px-btn-info-soft w-full py-1 text-[10px]">
+                        🔁 轉移
+                      </button>
+                    </div>
+                  `;
+                })
+                .join('')}
+            </div>
+          `
+          }
+        </div>
+      `;
+    } else {
+      // Account-wide overview matrix
+      const rows = allMatched;
+      document.getElementById('invOverviewContainer').innerHTML = `
+        <div class="px-window overflow-hidden">
+          <div class="overflow-x-auto max-h-[70vh]">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="sticky top-0 z-20 px-table-head">
+                <tr>
+                  <th class="sticky left-0 z-30 px-table-sticky px-3 py-2.5 font-extrabold min-w-[160px]">材料名稱</th>
+                  <th class="px-2.5 py-2.5 text-center font-extrabold text-mana-ink min-w-[80px]">全帳號合計</th>
+                  <th class="px-2.5 py-2.5 text-center font-extrabold min-w-[80px]">🏦 公用倉</th>
+                  ${state.characters.map((c) => `<th class="px-2.5 py-2.5 text-center font-bold min-w-[78px]">${escapeHtml(c.name)}</th>`).join('')}
+                </tr>
+              </thead>
+              <tbody>
+                ${
+                  rows.length === 0
+                    ? `<tr><td colspan="${state.characters.length + 3}" class="py-8 text-center text-ink-muted">找不到符合條件的物品</td></tr>`
+                    : rows
+                        .map((item) => {
+                          const sharedCnt = getItemCount('shared', item.id);
+                          const charCnts = state.characters.map((c) => getItemCount(c.id, item.id));
+                          const total = sharedCnt + charCnts.reduce((a, b) => a + b, 0);
+                          return `
+                            <tr class="px-table-row">
+                              <td class="sticky left-0 z-10 px-table-sticky px-3 py-2 font-bold">
+                                <span class="mr-1">${escapeHtml(item.icon || '📦')}</span>${escapeHtml(item.name)}
+                                ${item.bound ? '<span class="text-[10px] text-ruby-ink ml-0.5">🔒</span>' : ''}
+                              </td>
+                              <td class="px-2.5 py-2 text-center font-mono font-extrabold text-mana-ink">${total}</td>
+                              <td class="px-2.5 py-2 text-center font-mono ${sharedCnt > 0 ? 'font-bold text-ink' : 'text-ink-muted'}">${sharedCnt}</td>
+                              ${charCnts
+                                .map((cnt) => `<td class="px-2.5 py-2 text-center font-mono ${cnt > 0 ? 'font-bold text-ink' : 'text-ink-muted'}">${cnt}</td>`)
+                                .join('')}
+                            </tr>
+                          `;
+                        })
+                        .join('')
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  // ===========================================================================
+  // 6. Management Modals: Characters (21 Classes), Tasks, Reset, Transfer, Items
+  // ===========================================================================
+  function renderClassOptionsHtml(selectedClassId = 'warrior') {
+    if (window.MabiRunesData?.buildClassOptionsHtml) {
+      return window.MabiRunesData.buildClassOptionsHtml(selectedClassId);
+    }
+    return `<option value="warrior" selected>🛡️ 戰士</option>`;
+  }
+
+  function openCharModal() {
+    const classSel = document.getElementById('newCharClassInput');
+    if (classSel && !classSel.options.length) {
+      classSel.innerHTML = renderClassOptionsHtml('warrior');
+    }
+    renderCharModalList();
+    openModal('charModal');
+  }
+
+  function addCharacter() {
+    const name = document.getElementById('newCharNameInput').value.trim();
+    const tag = document.getElementById('newCharTagInput').value.trim() || '分身';
+    const classId = document.getElementById('newCharClassInput')?.value || 'warrior';
+    if (!name) return showToast('請輸入角色名稱', 'rose');
+    const newId = 'c_' + Date.now();
+    state.characters.push({ id: newId, name, tag, classId });
+    if (!state.charRunes) state.charRunes = {};
+    state.charRunes[newId] = {};
+    document.getElementById('newCharNameInput').value = '';
+    document.getElementById('newCharTagInput').value = '';
+    saveState();
+    renderCharModalList();
+    renderAll();
+    showToast(`已新增角色「${name}」`, 'emerald');
+  }
+
+  function updateCharacter(charId, field, value) {
+    const c = state.characters.find((x) => x.id === charId);
+    if (!c) return;
+    if (field === 'classId') {
+      c.classId = value;
+    } else {
+      const trimmed = value.trim();
+      if (field === 'name' && !trimmed) return;
+      c[field] = trimmed || '分身';
+    }
+    saveState();
+    renderAll();
+  }
+
+  function moveCharacter(idx, dir) {
+    const target = idx + dir;
+    if (target < 0 || target >= state.characters.length) return;
+    const tmp = state.characters[idx];
+    state.characters[idx] = state.characters[target];
+    state.characters[target] = tmp;
+    saveState();
+    renderCharModalList();
+    renderAll();
+  }
+
+  function confirmDeleteCharacter(charId) {
+    if (state.characters.length <= 1) return showToast('至少需保留 1 隻角色', 'rose');
+    const c = state.characters.find((x) => x.id === charId);
+    if (!c) return;
+    openConfirmModal('刪除角色', `確定要刪除角色「${c.name}」及其待辦、背包與符文紀錄嗎？`, () => {
+      state.characters = state.characters.filter((x) => x.id !== charId);
+      delete state.checks[charId];
+      if (state.inventory.chars) delete state.inventory.chars[charId];
+      if (state.charRunes) delete state.charRunes[charId];
+      if (state.charClassRunes) delete state.charClassRunes[charId];
+      if (state.charRuneParams) delete state.charRuneParams[charId];
+      if (state.selectedCharId === charId) state.selectedCharId = state.characters[0].id;
+      saveState();
+      renderCharModalList();
+      renderAll();
+      showToast(`已刪除角色「${c.name}」`, 'slate');
+    });
+  }
+
+  function renderCharModalList() {
+    document.getElementById('charModalList').innerHTML = state.characters
+      .map((c, idx) => {
+        const classOpts = renderClassOptionsHtml(c.classId || 'warrior');
+        return `
+          <div class="p-2.5 px-slot flex flex-wrap items-center gap-2">
+            <input type="text" aria-label="角色名稱" value="${escapeHtml(c.name)}" onchange="updateCharacter('${c.id}', 'name', this.value)" class="flex-1 min-w-[96px] px-2.5 py-1.5 text-xs sm:text-sm font-bold px-input" />
+            <select aria-label="角色職業" onchange="updateCharacter('${c.id}', 'classId', this.value)" class="px-2 py-1.5 text-xs font-bold px-input">${classOpts}</select>
+            <input type="text" aria-label="角色標籤" value="${escapeHtml(c.tag)}" onchange="updateCharacter('${c.id}', 'tag', this.value)" class="w-24 px-2 py-1.5 text-xs px-input" />
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" aria-label="上移角色" onclick="moveCharacter(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="px-btn px-btn-neutral px-2 py-1 text-xs">↑</button>
+              <button type="button" aria-label="下移角色" onclick="moveCharacter(${idx}, 1)" ${idx === state.characters.length - 1 ? 'disabled' : ''} class="px-btn px-btn-neutral px-2 py-1 text-xs">↓</button>
+              <button type="button" onclick="confirmDeleteCharacter('${c.id}')" class="px-btn px-btn-danger-soft px-2 py-1 text-xs">刪除</button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function openTaskModal() {
+    resetTaskForm();
+    renderTaskModalList();
+    openModal('taskModal');
+  }
+
+  function openTaskModalAndEdit(taskId) {
+    openTaskModal();
+    loadTaskIntoForm(taskId);
+  }
+
+  function resetTaskForm() {
+    document.getElementById('editTaskId').value = '';
+    document.getElementById('taskTitleInput').value = '';
+    document.getElementById('taskTypeInput').value = 'daily';
+    document.getElementById('taskNpcInput').value = '';
+    document.getElementById('taskContentInput').value = '';
+    document.getElementById('taskNoteInput').value = '';
+    document.getElementById('taskFormModeLabel').textContent = '新增任務';
+    document.getElementById('btnCancelTaskEdit').classList.add('hidden');
+  }
+
+  function loadTaskIntoForm(taskId) {
+    const t = state.tasks.find((x) => x.id === taskId);
+    if (!t) return;
+    document.getElementById('editTaskId').value = t.id;
+    document.getElementById('taskTitleInput').value = t.title;
+    document.getElementById('taskTypeInput').value = t.type;
+    document.getElementById('taskNpcInput').value = t.npc || '';
+    document.getElementById('taskContentInput').value = t.content || '';
+    document.getElementById('taskNoteInput').value = t.note || '';
+    document.getElementById('taskFormModeLabel').textContent = `編輯任務：${t.title}`;
+    document.getElementById('btnCancelTaskEdit').classList.remove('hidden');
+  }
+
+  function saveTaskForm() {
+    const id = document.getElementById('editTaskId').value;
+    const title = document.getElementById('taskTitleInput').value.trim();
+    const type = document.getElementById('taskTypeInput').value;
+    const npc = document.getElementById('taskNpcInput').value.trim();
+    const content = document.getElementById('taskContentInput').value.trim();
+    const note = document.getElementById('taskNoteInput').value.trim();
+    if (!title) return showToast('請輸入任務名稱', 'rose');
+
+    if (id) {
+      const idx = state.tasks.findIndex((x) => x.id === id);
+      if (idx !== -1) state.tasks[idx] = { id, type, title, npc, content, note };
+      showToast('已更新任務內容', 'emerald');
+    } else {
+      state.tasks.push({ id: 't_' + Date.now(), type, title, npc, content, note });
+      showToast(`已新增任務「${title}」`, 'emerald');
+    }
+    saveState();
+    resetTaskForm();
+    renderTaskModalList();
+    renderAll();
+  }
+
+  function moveTask(idx, dir) {
+    const target = idx + dir;
+    if (target < 0 || target >= state.tasks.length) return;
+    const tmp = state.tasks[idx];
+    state.tasks[idx] = state.tasks[target];
+    state.tasks[target] = tmp;
+    saveState();
+    renderTaskModalList();
+    renderAll();
+  }
+
+  function confirmDeleteTask(taskId) {
+    const t = state.tasks.find((x) => x.id === taskId);
+    if (!t) return;
+    openConfirmModal('刪除任務', `確定要刪除任務「${t.title}」嗎？`, () => {
+      state.tasks = state.tasks.filter((x) => x.id !== taskId);
+      Object.keys(state.checks || {}).forEach((cid) => {
+        if (state.checks[cid]) delete state.checks[cid][taskId];
+      });
+      saveState();
+      renderTaskModalList();
+      renderAll();
+      showToast(`已刪除任務「${t.title}」`, 'slate');
+    });
+  }
+
+  function renderTaskModalList() {
+    document.getElementById('taskModalList').innerHTML = state.tasks
+      .map((t, idx) => {
+        const isDaily = t.type === 'daily';
+        const badgeCls = isDaily ? 'px-badge px-tone-primary' : 'px-badge px-tone-gold';
+        return `
+          <div class="p-2.5 px-slot flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] px-1.5 shrink-0 ${badgeCls}">${isDaily ? '每日' : '每週'}</span>
+                <span class="font-bold truncate">${escapeHtml(t.title)}</span>
+              </div>
+              ${t.npc ? `<div class="text-[11px] text-ink-muted truncate mt-0.5">${escapeHtml(t.npc)}</div>` : ''}
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" aria-label="上移任務" onclick="moveTask(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="px-btn px-btn-neutral px-2 py-1">↑</button>
+              <button type="button" aria-label="下移任務" onclick="moveTask(${idx}, 1)" ${idx === state.tasks.length - 1 ? 'disabled' : ''} class="px-btn px-btn-neutral px-2 py-1">↓</button>
+              <button type="button" onclick="loadTaskIntoForm('${t.id}')" class="px-btn px-btn-neutral px-2 py-1">編輯</button>
+              <button type="button" onclick="confirmDeleteTask('${t.id}')" class="px-btn px-btn-danger-soft px-2 py-1">刪除</button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function openSettingsModal() {
+    document.getElementById('settingWeeklyDay').value = String(state.settings.weeklyDay ?? 1);
+    document.getElementById('settingResetHour').value = String(state.settings.resetHour ?? 6);
+    document.getElementById('settingResetMinute').value = String(state.settings.resetMinute ?? 0);
+    const dAt = state.lastReset.dailyAt
+      ? new Date(state.lastReset.dailyAt).toLocaleString('zh-TW')
+      : '尚未紀錄';
+    const wAt = state.lastReset.weeklyAt
+      ? new Date(state.lastReset.weeklyAt).toLocaleString('zh-TW')
+      : '尚未紀錄';
+    document.getElementById('lastResetInfo').innerHTML = `上次每日重置：${dAt}<br />上次每週重置：${wAt}`;
+    openModal('settingsModal');
+  }
+
+  function saveResetSettings() {
+    state.settings.weeklyDay = Number(document.getElementById('settingWeeklyDay').value);
+    state.settings.resetHour = Number(document.getElementById('settingResetHour').value);
+    state.settings.resetMinute = Number(document.getElementById('settingResetMinute').value);
+    const now = new Date();
+    state.lastReset.dailyKey = getCurrentResetPeriodKey('daily', state.settings, now);
+    state.lastReset.weeklyKey = getCurrentResetPeriodKey('weekly', state.settings, now);
+    saveState();
+    updateCountdowns();
+    closeModal('settingsModal');
+    showToast('已更新系統重置時間！', 'emerald');
+  }
+
+  function manualTestReset(type) {
+    const label = type === 'daily' ? '每日' : '每週';
+    openConfirmModal(`手動測試${label}重置`, `確定要立即清空全角色的「${label}」勾選狀態嗎？`, () => {
+      clearChecksByType(type);
+      const now = new Date();
+      if (type === 'daily') state.lastReset.dailyAt = now.toISOString();
+      else state.lastReset.weeklyAt = now.toISOString();
+      saveState();
+      renderAll();
+      closeModal('settingsModal');
+      showToast(`已執行手動${label}重置！`, 'amber');
+    });
+  }
+
+  function openTransferModal(itemId, defaultSourceKey = 'shared') {
+    const item = state.items.find((x) => x.id === itemId);
+    if (!item) return;
+    document.getElementById('transferItemId').value = item.id;
+    document.getElementById('transferItemIcon').textContent = item.icon || '📦';
+    document.getElementById('transferItemName').textContent = item.name;
+    document.getElementById('transferItemCat').textContent = item.category || '其他';
+    document.getElementById('transferBoundBadge').classList.toggle('hidden', !item.bound);
+    document.getElementById('transferBoundWarning').classList.toggle('hidden', !item.bound);
+
+    const locations = [
+      { key: 'shared', label: '🏦 公用保管箱' },
+      ...state.characters.map((c) => ({ key: c.id, label: `🎒 ${c.name} (${c.tag})` })),
+    ];
+    const srcSel = document.getElementById('transferSourceSelect');
+    const tgtSel = document.getElementById('transferTargetSelect');
+    srcSel.innerHTML = locations
+      .map((loc) => `<option value="${loc.key}">${escapeHtml(loc.label)}</option>`)
+      .join('');
+    tgtSel.innerHTML = locations
+      .map((loc) => `<option value="${loc.key}">${escapeHtml(loc.label)}</option>`)
+      .join('');
+
+    srcSel.value = defaultSourceKey;
+    const defaultTarget = defaultSourceKey === 'shared' ? state.selectedCharId : 'shared';
+    tgtSel.value =
+      defaultTarget === defaultSourceKey
+        ? locations.find((l) => l.key !== defaultSourceKey)?.key || defaultSourceKey
+        : defaultTarget;
+    document.getElementById('transferAmountInput').value = 1;
+    updateTransferAvailable();
+    openModal('transferModal');
+  }
+
+  function updateTransferAvailable() {
+    const itemId = document.getElementById('transferItemId').value;
+    const srcKey = document.getElementById('transferSourceSelect').value;
+    document.getElementById('transferAvailableCount').textContent = getItemCount(srcKey, itemId);
+  }
+
+  function setTransferAll() {
+    const itemId = document.getElementById('transferItemId').value;
+    const srcKey = document.getElementById('transferSourceSelect').value;
+    document.getElementById('transferAmountInput').value = Math.max(1, getItemCount(srcKey, itemId));
+  }
+
+  function executeTransfer() {
+    const itemId = document.getElementById('transferItemId').value;
+    const srcKey = document.getElementById('transferSourceSelect').value;
+    const tgtKey = document.getElementById('transferTargetSelect').value;
+    const amount = Math.floor(Number(document.getElementById('transferAmountInput').value) || 0);
+
+    if (srcKey === tgtKey) return showToast('來源與目標位置不能相同', 'rose');
+    if (amount <= 0) return showToast('請輸入大於 0 的轉移數量', 'rose');
+    const avail = getItemCount(srcKey, itemId);
+    if (amount > avail) return showToast(`來源可用數量不足（僅剩 ${avail}）`, 'rose');
+
+    const item = state.items.find((x) => x.id === itemId);
+    setItemCount(srcKey, itemId, avail - amount);
+    setItemCount(tgtKey, itemId, getItemCount(tgtKey, itemId) + amount);
+    closeModal('transferModal');
+    showToast(`已轉移 ${item ? item.name : '物品'} ×${amount}`, 'emerald');
+  }
+
+  function openItemModal() {
+    resetItemForm();
+    const s = document.getElementById('itemModalSearch');
+    if (s) s.value = '';
+    renderItemModalList();
+    openModal('itemModal');
+  }
+
+  function resetItemForm() {
+    document.getElementById('editItemId').value = '';
+    document.getElementById('itemIconInput').value = '📦';
+    document.getElementById('itemNameInput').value = '';
+    document.getElementById('itemCatInput').value = '金屬與礦石';
+    document.getElementById('itemLowStockInput').value = '0';
+    document.getElementById('itemBoundInput').checked = false;
+    document.getElementById('itemFormModeLabel').textContent = '新增自訂物品';
+    document.getElementById('btnCancelItemEdit').classList.add('hidden');
+  }
+
+  function syncOfficialItems() {
+    const existingIds = new Set(state.items.map((x) => x.id));
+    const existingNames = new Set(state.items.map((x) => x.name));
+    let added = 0;
+    DEFAULT_ITEMS.forEach((def) => {
+      if (!existingIds.has(def.id) && !existingNames.has(def.name)) {
+        state.items.push(window.MabiSync.deepClone(def));
+        added++;
+      }
+    });
+    saveState();
+    renderItemModalList();
+    renderInventoryView();
+    showToast(
+      added > 0 ? `已補齊 ${added} 項官方實際材料！` : '清單已包含所有官方材料！',
+      added > 0 ? 'emerald' : 'slate'
+    );
+  }
+
+  function loadItemIntoForm(itemId) {
+    const item = state.items.find((x) => x.id === itemId);
+    if (!item) return;
+    document.getElementById('editItemId').value = item.id;
+    document.getElementById('itemIconInput').value = item.icon || '📦';
+    document.getElementById('itemNameInput').value = item.name;
+    document.getElementById('itemCatInput').value = item.category || '其他';
+    document.getElementById('itemLowStockInput').value = item.lowStockAlert || 0;
+    document.getElementById('itemBoundInput').checked = Boolean(item.bound);
+    document.getElementById('itemFormModeLabel').textContent = `編輯物品：${item.name}`;
+    document.getElementById('btnCancelItemEdit').classList.remove('hidden');
+  }
+
+  function saveItemForm() {
+    const id = document.getElementById('editItemId').value;
+    const icon = document.getElementById('itemIconInput').value.trim() || '📦';
+    const name = document.getElementById('itemNameInput').value.trim();
+    const category = document.getElementById('itemCatInput').value;
+    const lowStockAlert = Math.max(
+      0,
+      Math.floor(Number(document.getElementById('itemLowStockInput').value) || 0)
+    );
+    const bound = document.getElementById('itemBoundInput').checked;
+    if (!name) return showToast('請輸入物品名稱', 'rose');
+
+    if (id) {
+      const idx = state.items.findIndex((x) => x.id === id);
+      if (idx !== -1) state.items[idx] = { id, icon, name, category, lowStockAlert, bound };
+      showToast('已更新物品設定', 'emerald');
+    } else {
+      state.items.push({ id: 'item_' + Date.now(), icon, name, category, lowStockAlert, bound });
+      showToast(`已新增物品「${name}」`, 'emerald');
+    }
+    saveState();
+    resetItemForm();
+    renderItemModalList();
+    renderInventoryView();
+  }
+
+  function confirmDeleteItem(itemId) {
+    const item = state.items.find((x) => x.id === itemId);
+    if (!item) return;
+    openConfirmModal('刪除物品', `確定要刪除「${item.name}」及全部庫存紀錄嗎？`, () => {
+      state.items = state.items.filter((x) => x.id !== itemId);
+      if (state.inventory.shared) delete state.inventory.shared[itemId];
+      Object.keys(state.inventory.chars || {}).forEach((cid) => {
+        if (state.inventory.chars[cid]) delete state.inventory.chars[cid][itemId];
+      });
+      saveState();
+      renderItemModalList();
+      renderInventoryView();
+      showToast(`已刪除物品「${item.name}」`, 'slate');
+    });
+  }
+
+  function renderItemModalList() {
+    const kw = (document.getElementById('itemModalSearch')?.value || '').trim().toLowerCase();
+    const list = state.items.filter(
+      (item) =>
+        !kw ||
+        item.name.toLowerCase().includes(kw) ||
+        (item.category || '').toLowerCase().includes(kw)
+    );
+    document.getElementById('itemModalList').innerHTML =
+      list.length === 0
+        ? `<div class="text-center py-6 text-xs text-ink-muted">找不到符合的物品</div>`
+        : list
+            .map(
+              (item) => `
+          <div class="flex items-center justify-between gap-2 p-2 px-slot text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-base">${escapeHtml(item.icon || '📦')}</span>
+              <div class="min-w-0">
+                <div class="font-bold truncate">${escapeHtml(item.name)} ${item.bound ? '<span class="text-[10px] text-ruby-ink">🔒</span>' : ''}</div>
+                <div class="text-[10px] text-ink-muted">${escapeHtml(item.category)}・警戒值 ${item.lowStockAlert || 0}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="loadItemIntoForm('${item.id}')" class="px-btn px-btn-neutral px-2 py-1">編輯</button>
+              <button type="button" onclick="confirmDeleteItem('${item.id}')" class="px-btn px-btn-danger-soft px-2 py-1">刪除</button>
+            </div>
+          </div>
+        `
+            )
+            .join('');
+  }
+
+  // ===========================================================================
+  // 7. Master Render & Boot
+  // ===========================================================================
+  function renderAll() {
+    if (!state) return;
+    if (activeMainTab === 'single') renderSingleView();
+    else if (activeMainTab === 'matrix') renderMatrixView();
+    else if (activeMainTab === 'inventory') renderInventoryView();
+  }
+
+  function applyHashTab() {
+    const h = (window.location.hash || '').replace(/^#/, '');
+    if (h === 'single' || h === 'matrix' || h === 'inventory') {
+      switchMainTab(h, false);
+      return true;
+    }
+    return false;
+  }
+
+  function bootApp() {
+    const hourSel = document.getElementById('settingResetHour');
+    const minSel = document.getElementById('settingResetMinute');
+    const pad = (n) => String(n).padStart(2, '0');
+    if (hourSel) {
+      hourSel.innerHTML = Array.from({ length: 24 }, (_, i) => `<option value="${i}">${pad(i)} 時</option>`).join('');
+    }
+    if (minSel) {
+      minSel.innerHTML = Array.from({ length: 60 }, (_, i) => `<option value="${i}">${pad(i)} 分</option>`).join('');
+    }
+
+    state = window.MabiSync.init({
+      normalizeState: ensureDashboardState,
+      onStateChange: (nextState) => {
+        state = nextState;
+        renderAll();
+      },
+    });
+
+    if (!applyHashTab()) {
+      switchMainTab('single', false);
+    }
+    window.addEventListener('hashchange', applyHashTab);
+
+    updateCountdowns();
+    if (countdownTimerId) clearInterval(countdownTimerId);
+    countdownTimerId = setInterval(updateCountdowns, 1000);
+  }
+
+  const DashboardApp = {
+    switchMainTab,
+    selectCharacter,
+    setTaskTypeFilter,
+    toggleHideCompleted,
+    checkAllForSelectedChar,
+    toggleCheck,
+    openCharModal,
+    addCharacter,
+    updateCharacter,
+    moveCharacter,
+    confirmDeleteCharacter,
+    openTaskModal,
+    openTaskModalAndEdit,
+    resetTaskForm,
+    loadTaskIntoForm,
+    saveTaskForm,
+    moveTask,
+    confirmDeleteTask,
+    openSettingsModal,
+    saveResetSettings,
+    manualTestReset,
+    setInvSubView,
+    setInvCategory,
+    setInvSearch,
+    toggleInvNonZeroOnly,
+    setInvGridTarget,
+    setItemCount,
+    adjustItemCount,
+    openTransferModal,
+    updateTransferAvailable,
+    setTransferAll,
+    executeTransfer,
+    openItemModal,
+    resetItemForm,
+    syncOfficialItems,
+    loadItemIntoForm,
+    saveItemForm,
+    confirmDeleteItem,
+    renderItemModalList,
+  };
+
+  window.DashboardApp = DashboardApp;
+  Object.assign(window, DashboardApp);
+
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', bootApp);
+  } else {
+    bootApp();
+  }
+})();
