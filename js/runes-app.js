@@ -497,8 +497,7 @@
             </div>
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-1.5">
-                <span class="text-sm sm:text-base font-extrabold">${Sync.escapeHtml(activeCls.name)}</span>
-                <span class="text-xs text-ink-muted font-medium">${Sync.escapeHtml(activeCls.krName)}</span>
+                <span class="text-sm sm:text-base font-display">${Sync.escapeHtml(activeCls.name)}</span>
                 <span class="text-[10px] px-1.5 py-0.5 px-badge px-tone-neutral">${Sync.escapeHtml(activeArch.name)}・${Sync.escapeHtml(activeArch.armorType)}</span>
                 ${
                   activeCls.seasonBadge
@@ -516,7 +515,7 @@
             </div>
           </div>
 
-          <button type="button" onclick="RunesApp.openClassPickerModal()" class="px-btn px-btn-primary px-3 py-2 text-xs font-extrabold shrink-0">
+          <button type="button" onclick="RunesApp.openClassPickerModal()" class="px-btn px-btn-primary px-3 py-2 text-xs font-bold shrink-0">
             🔄 切換 21 職業
           </button>
         </div>
@@ -558,7 +557,7 @@
       const btn = document.getElementById(`btnSub_${key}`);
       const panel = document.getElementById(`panel_${key}`);
       if (btn) {
-        btn.className = `px-3 py-1.5 text-xs font-extrabold px-nav-tab ${
+        btn.className = `px-3 py-1.5 text-xs font-bold px-nav-tab ${
           isAct ? 'px-nav-tab-active' : ''
         }`;
         btn.setAttribute('aria-selected', String(isAct));
@@ -586,7 +585,7 @@
       return `
         <div class="space-y-2">
           <div class="flex items-center justify-between border-b-2 border-line pb-1">
-            <span class="text-xs font-extrabold text-ink">${arch.icon} ${Sync.escapeHtml(arch.name)} <span class="text-[11px] font-normal text-ink-muted">${Sync.escapeHtml(arch.krName)}</span></span>
+            <span class="text-xs font-bold text-ink">${arch.icon} ${Sync.escapeHtml(arch.name)}</span>
             <span class="text-[10px] font-bold text-ink-muted">${Sync.escapeHtml(arch.armorType)}</span>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -611,15 +610,14 @@
                         }
                         ${
                           isCur
-                            ? '<span class="text-[9px] font-extrabold px-1 py-0.5 bg-mana-btn text-white border border-line-strong">▶ 目前</span>'
+                            ? '<span class="text-[9px] font-bold px-1 py-0.5 bg-mana-btn text-white border border-line-strong">▶ 目前</span>'
                             : hasSaved
                             ? '<span class="text-[9px] px-1 py-0.5 px-badge px-tone-info">有配裝</span>'
                             : ''
                         }
                       </div>
                     </div>
-                    <div class="mt-1.5 text-xs sm:text-sm font-extrabold truncate">${Sync.escapeHtml(cls.name)}</div>
-                    <div class="text-[10px] text-ink-muted truncate">${Sync.escapeHtml(cls.krName)}</div>
+                    <div class="mt-1.5 text-xs sm:text-sm font-bold truncate">${Sync.escapeHtml(cls.name)}</div>
                   </button>
                 `;
               })
@@ -1302,7 +1300,7 @@
     // Header & toggles
     const presetHeaderEl = document.getElementById('presetClassHeader');
     if (presetHeaderEl) {
-      presetHeaderEl.textContent = `🔥 ${cls.icon} ${cls.name}（${cls.krName}）熱門流派推薦範本`;
+      presetHeaderEl.textContent = `🔥 ${cls.icon} ${cls.name} 熱門流派推薦範本`;
     }
     const chkAllSeasons = document.getElementById('chkPresetAllSeasons');
     if (chkAllSeasons) chkAllSeasons.checked = presetShowAllSeasons;
@@ -1449,12 +1447,7 @@
       clsSel.innerHTML = `
         <option value="current">飾品：目前職業（${Sync.escapeHtml(activeCls.name)}）</option>
         <option value="all">飾品：全部 21 職業</option>
-        ${Data.ARCHETYPES.map((arch) => {
-          const opts = Data.CLASSES.filter((c) => c.archetype === arch.id)
-            .map((c) => `<option value="${c.id}">${c.icon} ${Sync.escapeHtml(c.name)} (${Sync.escapeHtml(c.krName)})</option>`)
-            .join('');
-          return `<optgroup label="${Sync.escapeHtml(arch.name)}">${opts}</optgroup>`;
-        }).join('')}
+        ${Data.buildClassOptionsHtml()}
       `;
       clsSel.value = prev;
     }

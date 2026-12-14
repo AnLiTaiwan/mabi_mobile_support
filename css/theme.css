@@ -4,6 +4,14 @@
  * Zero purple-on-dark, zero grid backgrounds, WCAG AA/AAA verified contrast, tactile stepped bevels.
  */
 
+@font-face {
+  font-family: 'Cubic 11';
+  src: url('../fonts/Cubic_11.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   /* ---- Surface & Canvas Tokens (Light: 16-Bit RPG Parchment Cartridge) ---- */
   --c-bg: 230 222 202;               /* #E6DECA - World-map warm parchment canvas */
@@ -65,9 +73,17 @@
   --c-hero-gain: 253 216 93;
 
   /* ---- Typography, Spacing, Radii, Borders & Shadows ---- */
-  --font-sans: 'DotGothic16', 'Noto Sans TC', 'Noto Sans KR', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
-  --font-display: 'Silkscreen', 'DotGothic16', 'Noto Sans TC', monospace;
-  --font-mono: 'Silkscreen', 'DotGothic16', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* High-legibility 3-tier Taiwan Retro RPG Typography:
+     1) --font-display: Cubic 11 (俐方體11號) for RPG window titles & main tabs (unbolded, wide tracking)
+     2) --font-sans: Chakra Petch + Noto Sans TC/KR for crystal-clear dense CJK body, items & rune cards
+     3) --font-mono: JetBrains Mono + Chakra Petch for crisp tabular numbers, timers & multipliers */
+  --font-sans: 'Chakra Petch', 'Noto Sans TC', 'Noto Sans KR', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  --font-display: 'Cubic 11', 'Chakra Petch', 'Noto Sans TC', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Chakra Petch', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --tracking-body: 0.045em;
+  --tracking-ui: 0.055em;
+  --tracking-pixel: 0.085em;
 
   --radius-none: 0px;
   --radius-sm: 0px;
@@ -166,7 +182,9 @@ html.dark {
    ============================================================================ */
 html {
   font-family: var(--font-sans);
-  image-rendering: pixelated;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 body {
@@ -177,7 +195,34 @@ body {
     radial-gradient(rgb(var(--c-border) / 0.16) 1px, transparent 0);
   background-size: 16px 16px;
   color: rgb(var(--c-ink));
-  letter-spacing: 0.015em;
+  letter-spacing: var(--tracking-body);
+  line-height: 1.6;
+}
+
+/* Taiwan Cubic 11 (俐方體11號) Display Hierarchy — Crisp 1px bitmap strokes with zero faux-bold smearing */
+html h1,
+html h2,
+html h3,
+html .font-display,
+html header nav .px-nav-tab {
+  font-family: var(--font-display);
+  font-weight: 400 !important;
+  font-synthesis: none;
+  letter-spacing: var(--tracking-pixel);
+  line-height: 1.45;
+}
+
+html .font-mono {
+  font-family: var(--font-mono);
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+html .px-btn,
+html .px-badge,
+html .px-nav-tab,
+html th {
+  letter-spacing: var(--tracking-ui);
 }
 
 ::selection {
