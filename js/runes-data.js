@@ -755,7 +755,7 @@
       {
         suffix: 'pursuit_ice',
         title: '結晶＋雪山・零神話冰凍追擊流',
-        desc: '巴哈大劍熱門追擊套：避開復仇攻擊%稀釋，以「結晶」冰凍同時觸發連擊與「雪山」+16%追擊，搭「龜裂之地＋盲眼預言者」達 67% 覺醒覆蓋（驗算 7.52x，較一般零神話套 +15.2%）。',
+        desc: '巴哈大劍熱門追擊套：避開復仇高攻擊%基底稀釋，以「結晶」冰凍同時觸發連擊與「雪山」+16%追擊，搭「龜裂之地＋盲眼預言者」達 65% 覺醒高覆蓋（較一般零神話套顯著提升）。',
         gear: {
           weapon: 's1_w_crystal',
           emblem: 's1_e_crackedearth',
@@ -765,7 +765,7 @@
       {
         suffix: 'pursuit_raid',
         title: '結晶＋搖曳火焰・團本頂配追擊流',
-        desc: '大劍 S1 追擊流團本完全體：將雪山升級為塔巴勒塔斯團本「搖曳火焰」（追擊+22%＋前段30%追加攻擊，需配充電附魔），蓄力重斬二段跳傷極高（驗算 8.04x，+23.1%）。',
+        desc: '大劍 S1 追擊流團本完全體：將雪山升級為塔巴勒塔斯團本「搖曳火焰」（追擊+21%＋追擊額外增幅＋過載追加攻擊，需配充電附魔），蓄力重斬二段跳傷極高。',
         gear: {
           weapon: 's1_w_crystal',
           emblem: 's1_e_crackedearth',
@@ -777,7 +777,7 @@
       {
         suffix: 'crit_pursuit',
         title: '烈焰＋野火＋龜裂・暴追雙修一閃流',
-        desc: '巴哈劍術士進階實戰配置：平靜滿層劍氣已給足增傷，先以「烈焰＋野火」灼燒聯動撐高實效暴率至 63%+，確保「一閃／秘劍」暴擊同時觸發「龜裂之地」二段追擊（驗算 8.47x，+21.0%）。',
+        desc: '巴哈劍術士進階實戰配置：平靜滿層劍氣已給足增傷基底，先以「烈焰＋野火」灼燒聯動撐高實效暴率至 70%+，確保「一閃／秘劍」穩定暴擊並觸發「龜裂之地」65% 覆蓋二段追擊。',
         gear: {
           weapon: 's1_w_flame',
           emblem: 's1_e_crackedearth',
@@ -789,7 +789,7 @@
       {
         suffix: 'native_freeze_pursuit',
         title: '天生冰凍・雪山＋搖曳雙追擊黑霜流',
-        desc: '冰法專屬紅利配置：天生常駐冰凍無須綁定結晶武器即可 100% 吃滿「雪山」，武器保留「霜風+」攻速與施法並雙搭「雪山＋搖曳火焰」，配合「冰河+」追擊雙倍疊層（驗算 11.06x，比拿結晶高 +19.2%）。',
+        desc: '冰法專屬紅利配置：天生常駐冰凍無須綁定結晶武器即可 100% 吃滿「雪山」，武器保留「霜風+」攻擊%與施法讀條加速並雙搭「雪山＋搖曳火焰」，配合「冰河+」追擊雙倍疊層。',
         gear: {
           weapon: 's1_w_frostwind',
           emblem: 's1_e_crackedearth',
@@ -801,7 +801,7 @@
       {
         suffix: 'overcharge_pursuit',
         title: '霜風+＋龜裂＋搖曳・22層過充追擊流',
-        desc: '雷法過充追擊優化版：保留「霜風+」蓄力引導速度維持疊層手感，徽章改採「龜裂之地＋盲眼預言者」搭團本「搖曳火焰」，與飾品「暴風雨+」電荷追擊完美乘算（驗算 12.99x，+13.4%）。',
+        desc: '雷法過充追擊優化版：保留「霜風+」蓄力引導速度維持疊層循環，徽章採「龜裂之地＋盲眼預言者」65% 高覆蓋搭團本「搖曳火焰」，與飾品「暴風雨+」電荷追擊完美乘算。',
         gear: {
           weapon: 's1_w_frostwind',
           emblem: 's1_e_crackedearth',
@@ -813,7 +813,7 @@
       {
         suffix: 'native_burn_crit',
         title: '天生灼燒・野火＋遙遠高暴重砲流',
-        desc: '火法專屬紅利配置：天生灼燒免綁烈焰武器即可常駐觸發防具「野火」+14%暴率，搭配「霜風+＋遙遠之光＋覺醒三件套」將實效暴率推上 53%+ 穩定引爆火球重砲（驗算 9.39x）。',
+        desc: '火法專屬紅利配置：天生灼燒免綁烈焰武器即可常駐觸發防具「野火」+14%暴率，搭配「霜風+＋遙遠之光＋覺醒三件套」吃滿乘算暴傷與讀條加速，穩定引爆火球重砲。',
         gear: {
           weapon: 's1_w_frostwind',
           emblem: 's1_e_distantlight',
@@ -825,7 +825,7 @@
       {
         suffix: 'pursuit_ice',
         title: '結晶＋雪山＋龜裂・高頻連射追擊流',
-        desc: '巴哈弓手 156 錨組合高人氣流派：弓手高連打頻率極度契合追擊乘區，以「結晶＋雪山」冰凍聯動搭配「龜裂之地」67% 覺醒覆蓋，零神話零團本即可爆發（驗算 9.37x，+23.8%）。',
+        desc: '巴哈弓手 156 錨組合高人氣流派：弓手高連打頻率極度契合獨立 K[追擊] 與 D[連擊] 乘區，以「結晶＋雪山」冰凍聯動搭配「龜裂之地」65% 覺醒覆蓋，零神話零團本即可成型。',
         gear: {
           weapon: 's1_w_crystal',
           emblem: 's1_e_crackedearth',
@@ -837,7 +837,7 @@
       {
         suffix: 'bolt_crit_pursuit',
         title: '劍舞+＋野火＋搖曳・爆裂電火追擊流',
-        desc: '弩手防稀釋暴追配置：利用爆裂弩箭灼燒常駐觸發「野火」暴率，武器採「劍舞+」補足攻擊%與暴率缺口，再疊加「龜裂之地＋搖曳火焰」雙追擊鏈（驗算 9.54x，+37.1%）。',
+        desc: '弩手防稀釋暴追配置：利用爆裂弩箭灼燒常駐觸發「野火」暴率，武器採「劍舞+」補足 B[攻擊%] 與暴率缺口，再疊加「龜裂之地＋搖曳火焰」雙追擊鏈。',
         gear: {
           weapon: 's1_w_sworddance',
           emblem: 's1_e_crackedearth',
@@ -849,7 +849,7 @@
       {
         suffix: 'celestial_gemini',
         title: '天體排列＋雙子星・計數疊層追擊流',
-        desc: '巴哈弓系專文推薦套裝：「雙子星」讓「天體排列」計數疊層翻倍加速暖機，搭配「超音波+」尋心箭音波追擊與團本「搖曳火焰」，五乘區極度均衡（驗算 9.09x，+34.3%）。',
+        desc: '巴哈弓系專文推薦套裝：「雙子星」讓「天體排列」計數疊層翻倍加速暖機，搭配「遙遠之光」乘算暴傷、「超音波+」尋心箭音波追擊與團本「搖曳火焰」，六大乘區極度均衡。',
         gear: {
           weapon: 's1_w_celestial',
           emblem: 's1_e_distantlight',
@@ -861,7 +861,7 @@
       {
         suffix: 'basic_cdr_pursuit',
         title: '遺忘+＋解決者+＋龜裂・極速突襲追擊流',
-        desc: '盜賊 S1 攻速追擊特化：保留「遺忘+」普攻減冷卻維持毒霧突襲循環，防具納入「解決者+」（攻速/普攻追擊+30%）配「龜裂之地＋搖曳火焰」（驗算 11.01x，+18.4%）。',
+        desc: '盜賊 S1 攻速追擊特化：保留「遺忘+」普攻減冷卻維持毒霧突襲高頻循環，防具納入「解決者+」（攻速＋普攻追擊+30%）配「龜裂之地＋搖曳火焰」雙追擊。',
         gear: {
           weapon: 's1_w_oblivion',
           emblem: 's1_e_crackedearth',
@@ -873,7 +873,7 @@
       {
         suffix: 'liberate_pursuit',
         title: '結晶＋解決者+＋雪山・狂風連斬追擊流',
-        desc: '雙刀客 S1 大師徽章「解放」（普攻傷+50%）絕配流派：以「結晶＋雪山」冰凍追擊聯動加上「解決者+」30%攻速與普攻追擊，零神話即達破十倍率（驗算 10.44x，+18.9%）。',
+        desc: '雙刀客 S1 大師徽章「解放」（普攻傷+50%）絕配流派：雙刀高普攻與連打佔比能完整兌現「解決者+」普攻追擊與「結晶＋雪山＋龜裂之地」冰凍追擊鏈，零神話零團本高 CP 首選。',
         gear: {
           weapon: 's1_w_crystal',
           emblem: 's1_e_crackedearth',
@@ -885,7 +885,7 @@
       {
         suffix: 'combo_pursuit',
         title: '遺忘+＋龜裂＋搖曳・極速連段追擊流',
-        desc: '格鬥家 S1 連段追擊流：「遺忘+」普攻刷技能冷卻搭配「武術家+」補齊攻擊%，再由「龜裂之地＋盲眼預言者＋搖曳火焰」放大連段三進追擊頻率（驗算 9.46x，+18.8%）。',
+        desc: '格鬥家 S1 連段追擊流：「遺忘+」普攻刷技能冷卻搭配「武術家+」補齊 B[攻擊%]，再由「龜裂之地＋盲眼預言者＋搖曳火焰」放大連段三進追擊頻率。',
         gear: {
           weapon: 's1_w_oblivion',
           emblem: 's1_e_crackedearth',
@@ -897,11 +897,11 @@
       {
         suffix: 'spear_ice_pursuit',
         title: '結晶＋雪山＋幻影+・神聖光矛追擊流',
-        desc: '巴哈治癒系專文點名輸出祭司配裝：以「結晶」冰凍觸發連擊與「雪山」追擊，同時利用神聖精神屬性觸發「幻影+」（攻+18%＋敵受傷+10%）（驗算 8.58x，零神話零團本）。',
+        desc: '巴哈治癒系專文點名輸出祭司零團本配裝：以「結晶＋雪山」建立冰凍追擊鏈，並由神聖精神屬性常駐觸發「幻影+」（攻+18%＋獨立敵受傷+10%）搭「古代守護者」平衡布衣攻擊乘區。',
         gear: {
           weapon: 's1_w_crystal',
           emblem: 's1_e_crackedearth',
-          armors: ['s1_a_phantom', 's1_a_overwhelming', 's1_a_delicate', 's1_a_blindprophet', 's1_a_snowmountain'],
+          armors: ['s1_a_phantom', 's1_a_ancientguard', 's1_a_delicate', 's1_a_blindprophet', 's1_a_snowmountain'],
         },
       },
     ],
@@ -909,7 +909,7 @@
       {
         suffix: 'spirit_cdr_pursuit',
         title: '遺忘+＋幻影+＋龜裂・氣功破防追擊流',
-        desc: '修道士 S1 輸出最佳解：修道士氣功屬精神攻擊可常駐觸發「幻影+」10%易傷，搭配「遺忘+」普攻減 CD 與「龜裂之地＋搖曳火焰」雙追擊放大三連掌（驗算 11.19x，+21.8%）。',
+        desc: '修道士 S1 輸出最佳解：修道士氣功屬精神攻擊可常駐觸發「幻影+」10%獨立易傷，搭配「遺忘+」普攻減 CD 與「龜裂之地＋搖曳火焰」雙追擊放大三連掌。',
         gear: {
           weapon: 's1_w_oblivion',
           emblem: 's1_e_crackedearth',
@@ -921,7 +921,7 @@
       {
         suffix: 'erosion_spirit_pursuit',
         title: '劍舞+＋幻影+＋龜裂・黑槍侵蝕追擊流',
-        desc: '巴哈暗黑術士 S1 專文防稀釋版：以「劍舞+＋幻影+」撐滿攻擊%、暴率與精神 10% 易傷，搭配「龜裂之地＋搖曳火焰」強化黑槍高頻侵蝕追擊（驗算 10.64x，+22.6%）。',
+        desc: '巴哈暗黑術士 S1 專文防稀釋版：布衣高智力使給傷基底偏高，改以「劍舞+＋幻影+」撐滿 B[攻擊%]、暴率與精神 10% 獨立易傷，再疊「龜裂之地＋搖曳火焰」強化黑槍追擊。',
         gear: {
           weapon: 's1_w_sworddance',
           emblem: 's1_e_crackedearth',
@@ -933,7 +933,7 @@
       {
         suffix: 'encore_ice_pursuit',
         title: '結晶＋雪山＋龜裂・靈感連舞追擊流',
-        desc: '舞者 S1 大師徽章「靈感+」（疊層加暴率與追擊）特化流：以「結晶＋雪山」冰凍聯動搭配「龜裂之地＋覺醒三件套」，高機動舞步全程吃滿追擊收益（驗算 10.12x，+23.0%）。',
+        desc: '舞者 S1 大師徽章「靈感+」（疊層加暴率與追擊）特化流：以「結晶＋雪山」冰凍聯動搭配「龜裂之地＋覺醒三件套」65% 覆蓋，高機動舞步全程吃滿追擊與連擊收益。',
         gear: {
           weapon: 's1_w_crystal',
           emblem: 's1_e_crackedearth',
@@ -1025,6 +1025,151 @@
     return presets;
   }
 
+  // ===========================================================================
+  // 4.5 Consolidated KR/TW Formula Metadata: Class Baselines & Sub-Bucket Specs
+  // References: KR SNOMET (A~M 13-bucket model), MobiStat, Kakao.gg Pursuit Math,
+  //             TW Bahamut 墨想君名 (snA=2136 / snA=2434) Baseline Dilution Analysis.
+  // ===========================================================================
+  const CLASS_COMBAT_PROFILES = {
+    // 戰士系 (重甲・力量主屬)
+    warrior:       { baseAtkPct: 16, skillPowerPct: 10, passiveDmgPct: 12, heavyRate: 0.72, multiHitRate: 0.42, pursuitShare: 0.88, basicAtkShare: 0.14, cdSensitivity: 0.68, castSensitivity: 0.45 },
+    greatsword:    { baseAtkPct: 55, skillPowerPct: 10, passiveDmgPct: 12, heavyRate: 0.84, multiHitRate: 0.35, pursuitShare: 0.90, basicAtkShare: 0.10, cdSensitivity: 0.62, castSensitivity: 0.72 }, // 復仇疊層高攻擊%基底
+    swordmaster:   { baseAtkPct: 15, skillPowerPct: 10, passiveDmgPct: 22, heavyRate: 0.70, multiHitRate: 0.65, pursuitShare: 0.92, basicAtkShare: 0.16, cdSensitivity: 0.74, castSensitivity: 0.48 },
+    knight:        { baseAtkPct: 18, skillPowerPct: 10, passiveDmgPct: 14, heavyRate: 0.70, multiHitRate: 0.52, pursuitShare: 0.88, basicAtkShare: 0.14, cdSensitivity: 0.72, castSensitivity: 0.46 },
+    // 弓手系 (輕甲・靈巧主屬)
+    archer:        { baseAtkPct: 12, skillPowerPct: 10, passiveDmgPct: 14, heavyRate: 0.38, multiHitRate: 0.90, pursuitShare: 0.94, basicAtkShare: 0.18, cdSensitivity: 0.70, castSensitivity: 0.48 },
+    crossbow:      { baseAtkPct: 10, skillPowerPct: 11, passiveDmgPct: 18, heavyRate: 0.55, multiHitRate: 0.86, pursuitShare: 0.92, basicAtkShare: 0.15, cdSensitivity: 0.68, castSensitivity: 0.46 },
+    longbow:       { baseAtkPct: 14, skillPowerPct: 10, passiveDmgPct: 16, heavyRate: 0.80, multiHitRate: 0.52, pursuitShare: 0.88, basicAtkShare: 0.10, cdSensitivity: 0.64, castSensitivity: 0.70 },
+    // 魔法師系 (布衣・智力主屬 -> 天然較高技能威力/8500基底)
+    mage:          { baseAtkPct: 14, skillPowerPct: 18, passiveDmgPct: 12, heavyRate: 0.62, multiHitRate: 0.68, pursuitShare: 0.85, basicAtkShare: 0.08, cdSensitivity: 0.70, castSensitivity: 0.66 },
+    firemage:      { baseAtkPct: 16, skillPowerPct: 18, passiveDmgPct: 14, heavyRate: 0.80, multiHitRate: 0.48, pursuitShare: 0.84, basicAtkShare: 0.08, cdSensitivity: 0.66, castSensitivity: 0.68 },
+    icemage:       { baseAtkPct: 15, skillPowerPct: 16, passiveDmgPct: 10, heavyRate: 0.48, multiHitRate: 0.92, pursuitShare: 0.90, basicAtkShare: 0.10, cdSensitivity: 0.68, castSensitivity: 0.65 }, // 巴哈冰法實測：15攻% / 24給傷%(含技能威力) / 92%+連擊
+    lightningmage: { baseAtkPct: 14, skillPowerPct: 18, passiveDmgPct: 14, heavyRate: 0.54, multiHitRate: 0.88, pursuitShare: 0.91, basicAtkShare: 0.10, cdSensitivity: 0.68, castSensitivity: 0.76 },
+    // 治癒師系 (布衣/輕甲・智力/意志)
+    healer:        { baseAtkPct: 10, skillPowerPct: 18, passiveDmgPct: 22, heavyRate: 0.25, multiHitRate: 0.92, pursuitShare: 0.82, basicAtkShare: 0.10, cdSensitivity: 0.78, castSensitivity: 0.56 },
+    priest:        { baseAtkPct: 12, skillPowerPct: 17, passiveDmgPct: 14, heavyRate: 0.74, multiHitRate: 0.58, pursuitShare: 0.88, basicAtkShare: 0.12, cdSensitivity: 0.70, castSensitivity: 0.62 },
+    monk:          { baseAtkPct: 14, skillPowerPct: 12, passiveDmgPct: 14, heavyRate: 0.56, multiHitRate: 0.82, pursuitShare: 0.92, basicAtkShare: 0.24, cdSensitivity: 0.86, castSensitivity: 0.46 },
+    darkmage:      { baseAtkPct: 12, skillPowerPct: 18, passiveDmgPct: 16, heavyRate: 0.52, multiHitRate: 0.86, pursuitShare: 0.88, basicAtkShare: 0.20, cdSensitivity: 0.70, castSensitivity: 0.56 },
+    // 吟遊詩人系 (輕甲)
+    bard:          { baseAtkPct: 10, skillPowerPct: 14, passiveDmgPct: 18, heavyRate: 0.36, multiHitRate: 0.76, pursuitShare: 0.84, basicAtkShare: 0.10, cdSensitivity: 0.78, castSensitivity: 0.50 },
+    dancer:        { baseAtkPct: 12, skillPowerPct: 11, passiveDmgPct: 14, heavyRate: 0.44, multiHitRate: 0.88, pursuitShare: 0.94, basicAtkShare: 0.20, cdSensitivity: 0.72, castSensitivity: 0.50 },
+    musician:      { baseAtkPct: 16, skillPowerPct: 14, passiveDmgPct: 14, heavyRate: 0.52, multiHitRate: 0.78, pursuitShare: 0.86, basicAtkShare: 0.10, cdSensitivity: 0.72, castSensitivity: 0.64 },
+    // 盜賊系 (輕甲・靈巧/幸運)
+    thief:         { baseAtkPct: 14, skillPowerPct: 10, passiveDmgPct: 14, heavyRate: 0.62, multiHitRate: 0.78, pursuitShare: 0.93, basicAtkShare: 0.28, cdSensitivity: 0.86, castSensitivity: 0.48 },
+    dualblade:     { baseAtkPct: 14, skillPowerPct: 10, passiveDmgPct: 14, heavyRate: 0.36, multiHitRate: 0.94, pursuitShare: 0.96, basicAtkShare: 0.34, cdSensitivity: 0.72, castSensitivity: 0.54 },
+    fighter:       { baseAtkPct: 14, skillPowerPct: 10, passiveDmgPct: 14, heavyRate: 0.68, multiHitRate: 0.74, pursuitShare: 0.94, basicAtkShare: 0.24, cdSensitivity: 0.86, castSensitivity: 0.48 },
+  };
+
+  CLASSES.forEach((cls) => {
+    cls.profile = CLASS_COMBAT_PROFILES[cls.id] || CLASS_COMBAT_PROFILES.warrior;
+  });
+
+  // Exact sub-bucket routing overrides matching verified KR/TW rune tooltips:
+  // - skillDmg: multiplies (1 + skillPower/8500) in C_active
+  // - vulnDmg: [協同效應] 敵方受到傷害+% (non-stacking MAX in C_passive)
+  // - armorBreakDmg: 防具破壞 敵方受到傷害+% (non-stacking MAX in C_passive)
+  // - finalDmg: 獨立 L[最終傷害+%]
+  // - heavyDmg / multiDmg: 獨立 D[強化群：強擊傷害% / 連擊傷害%]
+  // - pursuitRate / basicPursuitRate / pursuitExtraMult / procDmg: K[追擊率 vs 普攻追擊 vs 固定直傷]
+  // - cdr / castSpd: R[冷卻縮減·恢復 vs 施法·蓄力·動作速度]
+  // - awakenDur / awakenBonus / awakenDouble / awakenCdReduce: 精確 90s(->52s) 覺醒週期模型
+  const RUNE_MECHANIC_SPECS = {
+    // S0
+    s0_w_marvel:         { atk: 8, cdr: 18, speed: 0 },
+    s0_w_burst:          { dmg: 14, procDmg: 10, addDmg: 0 },
+    s0_w_forgotten:      { dmg: 12, multiDmg: 6, cdr: 10, addDmg: 0, speed: 0 },
+    s0_e_wise:           { skillDmg: 12, dmg: 0, cdr: 16, speed: 0 },
+    s0_e_fierce:         { multiDmg: 18, dmg: 6, addDmg: 0 },
+    s0_e_nimble:         { multiDmg: 18, dmg: 4, castSpd: 10, addDmg: 0, speed: 0 },
+    s0_a_berserkmask:    { dmg: 15, castSpd: 15, speed: 0 },
+    s0_a_plainswanderer: { dmg: 15, castSpd: 10, speed: 0 },
+    s0_a_burningheart:   { finalDmg: 12, procDmg: 8, dmg: 0, addDmg: 0 },
+    s0_a_giantarm:       { atk: 10, vulnDmg: 10, dmg: 0 },
+    s0_a_silentwind:     { atk: 6, castSpd: 12, speed: 0 },
+
+    // S1 Weapons
+    s1_w_infinity:       { atk: 20, cdr: 20, castSpd: 8, speed: 0 },
+    s1_w_whitecrow:      { atk: 7, dmg: 7, cdr: 10, castSpd: 10, speed: 0 },
+    s1_w_echoingwrath:   { atk: 11, dmg: 10, procDmg: 14, addDmg: 0 },
+    s1_w_hermit:         { skillDmg: 30, dmg: 0 },
+    s1_w_crystal:        { pursuitRate: 18, procDmg: 6, dmg: 0, addDmg: 0 },
+    s1_w_flame:          { critRate: 18, procDmg: 6, dmg: 0 },
+    s1_w_oblivion:       { atk: 14, cdr: 16, speed: 0 },
+    s1_w_frostwind:      { atk: 20, castSpd: 25, speed: 0 },
+    s1_w_thunder:        { heavyDmg: 20, procDmg: 8, dmg: 0, addDmg: 0 },
+    s1_w_viper:          { multiDmg: 20, procDmg: 6, dmg: 0 },
+
+    // S1 Emblems (Exact 90s Awakening Cycle: passive + awakenBonus * awakenUptime)
+    s1_e_distantlight:   { dmg: 5, critRate: 5, critDmg: 10, awakenDur: 20, awakenBonus: { critRate: 20, critDmg: 50 } },
+    s1_e_mountainlord:   { heavyDmg: 8, castSpd: 8, dmg: 0, addDmg: 0, speed: 0, awakenDur: 20, awakenBonus: { heavyDmg: 60, procDmg: 18 } },
+    s1_e_archmage:       { skillDmg: 14, castSpd: 14, atk: 0, dmg: 0, speed: 0, awakenDur: 20, awakenBonus: { atk: 45, castSpd: 25 } },
+    s1_e_crackedearth:   { pursuitRate: 12, dmg: 0, addDmg: 0, uptime: 1.0, awakenDur: 35, awakenBonus: { pursuitRate: 30, procDmg: 12 } },
+    s1_e_shatteredsky:   { multiDmg: 8, cdr: 8, dmg: 0, critRate: 0, critDmg: 0, uptime: 1.0, awakenDur: 20, awakenBonus: { multiDmg: 60, procDmg: 18 } },
+
+    // S1 Armors
+    s1_a_paleflash:      { critRate: 21, critDmg: 32, uptime: 0.92 },
+    s1_a_flickerflame:   { pursuitRate: 21, pursuitExtraMult: 18, procDmg: 8, dmg: 0, addDmg: 0, uptime: 0.95 },
+    s1_a_eternity:       { skillDmg: 15, dmg: 0 },
+    s1_a_shadowcorridor: { dmg: 8, procDmg: 14, addDmg: 0 },
+    s1_a_closedfate:     { dmg: 6, armorBreakDmg: 10, procDmg: 10, addDmg: 0 },
+    s1_a_overwhelming:   { atk: 6, heavyDmg: 6, critRate: 4, dmg: 0, critDmg: 0, uptime: 1.0, awakenDouble: true },
+    s1_a_delicate:       { atk: 6, multiDmg: 6, pursuitRate: 4, dmg: 0, addDmg: 0, speed: 0, uptime: 1.0, awakenDouble: true },
+    s1_a_blindprophet:   { awakenCdReduce: 38, dmg: 6, cdr: 8, critDmg: 0, speed: 0, uptime: 1.0 },
+    s1_a_templar:        { multiDmg: 22, dmg: 0, addDmg: 0 },
+    s1_a_snowmountain:   { pursuitRate: 16, dmg: 4, addDmg: 0 },
+    s1_a_wildfire:       { critRate: 14, dmg: 6 },
+    s1_a_morningstar:    { cdr: 18, speed: 0 },
+    s1_a_fairyflock:     { dmg: 5, cdr: 15, speed: 0 },
+    s1_a_phantom:        { atk: 18, vulnDmg: 10, dmg: 0 },
+    s1_a_assaultcaptain: { atk: 20, vulnDmg: 10, dmg: 0 },
+    s1_a_fixer:          { basicPursuitRate: 30, castSpd: 24, addDmg: 0, speed: 0 },
+    s1_a_gemini:         { atk: 8, dmg: 10, castSpd: 7 },
+    s1_a_emerald:        { dmg: 10, cdr: 8, speed: 0 },
+    s1_a_elemental:      { procDmg: 14, addDmg: 0 },
+    s1_a_sweepingwind:   { dmg: 8, procDmg: 10, addDmg: 0 },
+
+    // S2 Weapons / Emblems / Armors
+    s2_w_endlessgreed:   { atk: 18, skillDmg: 28, pursuitRate: 14, cdr: -4, dmg: 0, addDmg: 0, speed: 0 },
+    s2_w_burningglory:   { atk: 20, dmg: 18, pursuitRate: 12, addDmg: 0 },
+    s2_w_suppressed:     { atk: 18, dmg: 24, pursuitRate: 10, addDmg: 0 },
+    s2_w_overlord:       { atk: 18, dmg: 14, cdr: 18, speed: 0 },
+    s2_e_eternalnight:   { atk: 12, dmg: 10, heavyDmg: 8, multiDmg: 8, critRate: 12, pursuitRate: 14, addDmg: 0, awakenDur: 22, awakenBonus: { atk: 16, dmg: 16 } },
+    s2_e_liberation:     { atk: 14, dmg: 16, critDmg: 18, awakenDur: 20, awakenBonus: { atk: 24, dmg: 24, critDmg: 35 } },
+    s2_e_predator:       { dmg: 22, speed: 0, awakenDur: 20, awakenBonus: { skillDmg: 60, cdr: 28 } },
+    s2_e_transcend:      { atk: 10, dmg: 14, pursuitRate: 8, castSpd: 12, addDmg: 0, speed: 0, awakenDur: 20, awakenBonus: { atk: 20, pursuitRate: 20, cdr: 18 } },
+    s2_e_nobility:       { dmg: 14, cdr: 10, castSpd: 15, speed: 0 },
+    s2_a_void:           { atk: 14, dmg: 20, cdr: 12, castSpd: 6, speed: 0 },
+    s2_a_collapseborder: { dmg: 10, pursuitRate: 26, addDmg: 0 },
+    s2_a_grayveil:       { dmg: 8, multiDmg: 26, addDmg: 0 },
+    s2_a_firstvow:       { atk: 22, heavyDmg: 11, critRate: 10, dmg: 0 },
+    s2_a_crosschain:     { atk: 20, multiDmg: 11, pursuitRate: 14, dmg: 0, addDmg: 0 },
+    s2_a_boneseal:       { atk: 12, dmg: 14, heavyDmg: 12 },
+    s2_a_sealmage:       { skillDmg: 20, castSpd: 14, dmg: 0, speed: 0 },
+    s2_a_successor:      { skillDmg: 24, dmg: 0 },
+    s2_a_pride:          { atk: 25, armorBreakDmg: 10, dmg: 0 },
+  };
+
+  OFFICIAL_RUNES.forEach((r) => {
+    const spec = RUNE_MECHANIC_SPECS[r.id];
+    if (spec) {
+      Object.assign(r, spec);
+    }
+  });
+
+  // Verified KR SNOMET Crit Stat -> Panel Crit Rate % & Base Crit Multiplier % converter:
+  // CritRate(%) = 50 * (1 - 2 / (2 + CritStat / 1000)) = 50 - 100 / (2 + CritStat / 1000)
+  // BaseCritDmg(%) = (1.40 + CritStat / 5000) * 100 = 140 + CritStat / 50
+  function convertCritStatToPanel(critStat, bonusCritRatePct = 0) {
+    const s = Math.max(0, Number(critStat) || 0);
+    const statRate = 50 - 100 / (2 + s / 1000);
+    const statMult = 140 + s / 50;
+    return {
+      critStat: s,
+      critRate: Math.min(100, Math.round((statRate + bonusCritRatePct) * 10) / 10),
+      critDmg: Math.round(statMult * 10) / 10,
+    };
+  }
+
   const RUNE_PRESETS = generateAllClassPresets();
 
   // Fast lookup maps
@@ -1057,8 +1202,10 @@
     SLOT_DEFS,
     ARCHETYPES,
     CLASSES,
+    CLASS_COMBAT_PROFILES,
     OFFICIAL_RUNES,
     RUNE_PRESETS,
+    convertCritStatToPanel,
     findRuneById: (id) => RUNE_BY_ID.get(id) || null,
     findClassById: (id) => CLASS_BY_ID.get(id) || CLASSES[0],
     findArchetypeById: (id) => ARCHETYPE_BY_ID.get(id) || ARCHETYPES[0],

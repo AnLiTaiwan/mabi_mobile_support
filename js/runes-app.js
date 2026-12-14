@@ -84,11 +84,18 @@
     const st = getState();
     const char = st.characters.find((c) => c.id === charId) || getActiveChar();
     const cls = Data.findClassById(char?.classId || 'fighter');
-    const baseGlobal = st.runeParams || { baseCritRate: 25, baseCritDmg: 150 };
+    const baseGlobal = st.runeParams || { baseCritRate: 28, baseCritDmg: 190, combatMode: 'party' };
+    // Auto-migrate untouched legacy {25, 150} baseline to verified CritStat=2000 {25, 180}
+    if (baseGlobal.baseCritRate === 25 && baseGlobal.baseCritDmg === 150 && !baseGlobal.formulaMigrated) {
+      baseGlobal.baseCritDmg = 180;
+      baseGlobal.formulaMigrated = true;
+    }
     const saved = st.charRuneParams?.[charId] || {};
+    const rawCD = Number(saved.baseCritDmg ?? baseGlobal.baseCritDmg ?? 190);
     return {
-      baseCritRate: Number(saved.baseCritRate ?? baseGlobal.baseCritRate ?? 25),
-      baseCritDmg: Number(saved.baseCritDmg ?? baseGlobal.baseCritDmg ?? 150),
+      baseCritRate: Number(saved.baseCritRate ?? baseGlobal.baseCritRate ?? 28),
+      baseCritDmg: rawCD === 150 && !saved.formulaMigrated ? 180 : rawCD,
+      combatMode: saved.combatMode || baseGlobal.combatMode || 'party', // 'party' (+20% 隊友給傷) | 'solo'
       multiWeight: Number(saved.multiWeight ?? cls.defaultWeights.multi ?? 1.0),
       burstWeight: Number(saved.burstWeight ?? cls.defaultWeights.burst ?? 1.0),
     };
@@ -108,27 +115,55 @@
   }
 
   // ===========================================================================
-  // 2. 5-Bucket Multiplicative Calculation & Synergy/Dilution Engine
+  // 2. Consolidated 6-Bucket KR/TW Community Consensus Calculation Engine
+  //    Formula: B[攻擊力] × C[主動給傷×敵方易傷×最終傷] × D[強擊/連擊強化]
+  //             × F[暴擊期望(乘算暴傷)] × K[追擊期望+直傷] × R[冷卻/讀條循環]
+  //    Sources: KR SNOMET (A~M 13-bucket), Arca.live, MobiStat, Kakao.gg,
+  //             TW Bahamut 墨想君名 (snA=2136 / snA=2434).
   // ===========================================================================
   function calcBuildStats(slotMap, options = {}) {
     const char = options.char || getActiveChar();
     const classId = options.classId || char?.classId || 'fighter';
+    const cls = Data.findClassById(classId);
+    const prof = cls.profile || {
+      baseAtkPct: 14,
+      skillPowerPct: 10,
+      passiveDmgPct: 14,
+      heavyRate: 0.6,
+      multiHitRate: 0.7,
+      pursuitShare: 0.9,
+      basicAtkShare: 0.15,
+      cdSensitivity: 0.72,
+      castSensitivity: 0.52,
+    };
     const params = options.params || getCharParams(char?.id);
+    const combatMode = options.combatMode || params.combatMode || 'party';
     const weights = options.weights || {
       multi: params.multiWeight,
       burst: params.burstWeight,
     };
 
-    const baseCR = Math.max(0, Number(params.baseCritRate ?? 25));
-    const baseCD = Math.max(100, Number(params.baseCritDmg ?? 150));
+    const baseCR = Math.max(0, Number(params.baseCritRate ?? 28));
+    const baseCD = Math.max(140, Number(params.baseCritDmg ?? 190));
 
     let atkSum = 0;
     let dmgSum = 0;
+    let skillDmgSum = 0;
+    let finalDmgSum = 0;
+    let heavyDmgSum = 0;
+    let multiDmgSum = 0;
     let crSum = 0;
     let cdSum = 0;
-    let addDmgSum = 0;
-    let speedSum = 0;
+    let pursuitSum = 0;
+    let basicPursuitSum = 0;
+    let pursuitExtraMultSum = 0;
+    let procDmgSum = 0;
+    let cdrSum = 0;
+    let castSpdSum = 0;
     let equippedCount = 0;
+
+    const vulnSources = [];       // [協同效應] 敵方受到傷害+% (non-stacking MAX)
+    const armorBreakSources = []; // 防具破壞 敵方受到傷害+% (non-stacking MAX)
 
     const seenIds = new Set();
     const duplicateSlotKeys = new Set();
@@ -137,7 +172,7 @@
     const offClassSlotKeys = new Set();
     const equippedRunes = [];
 
-    // First pass: inspect equipped runes for set synergies & conflicts
+    // First pass: inspect equipped runes for set synergies, awakening CD & conflicts
     Data.SLOT_DEFS.forEach((def) => {
       const rid = slotMap?.[def.key];
       if (!rid) return;
@@ -152,11 +187,22 @@
     const hasDefect = equippedRunes.some((x) => (x.rune.tags || []).includes('缺陷'));
     const hasEternity = uniqueIds.has('s1_a_eternity');
     const hasAwakenArmor = equippedRunes.some((x) => (x.rune.tags || []).includes('覺醒套'));
-    const hasAwakenEmblem = equippedRunes.some(
-      (x) => x.rune.slot === 'emblem' && (x.rune.tags || []).includes('覺醒')
+    const equippedEmblemEntry = equippedRunes.find((x) => x.rune.slot === 'emblem');
+    const equippedEmblem = equippedEmblemEntry?.rune || null;
+    const hasAwakenEmblem = Boolean(
+      equippedEmblem && ((equippedEmblem.tags || []).includes('覺醒') || equippedEmblem.awakenDur)
     );
     const hasBlindProphet = uniqueIds.has('s1_a_blindprophet');
     const hasLongAwakenEmblem = uniqueIds.has('s1_e_crackedearth');
+
+    // Exact Emblem Awakening Uptime Model:
+    // In Mabinogi Mobile, Emblem Awakening (90s CD) starts ticking immediately on activation (+ ~2s average trigger delay).
+    // Blind Prophet reduces Awakening CD by 38s (90s -> 52s).
+    const awakenCdReduce = hasBlindProphet ? 38 : 0;
+    const awakenCycleSec = Math.max(32, 90 - awakenCdReduce) + 2;
+    const awakenDurSec = hasAwakenEmblem ? Number(equippedEmblem.awakenDur || 20) : 0;
+    const awakenUptime = awakenDurSec > 0 ? Math.min(0.85, awakenDurSec / awakenCycleSec) : 0;
+
     const hasSnowMountain = uniqueIds.has('s1_a_snowmountain');
     const hasIceTrigger =
       uniqueIds.has('s1_w_crystal') ||
@@ -177,7 +223,7 @@
     const erosionCount = equippedRunes.filter((x) => (x.rune.tags || []).includes('侵蝕套')).length;
     const hasEternalNight = uniqueIds.has('s2_e_eternalnight');
 
-    // Second pass: accumulate effective stats (non-stacking duplicates & off-class accessories excluded from active bonus)
+    // Second pass: accumulate effective sub-bucket stats
     equippedRunes.forEach(({ slotKey, slotType, rune }) => {
       if (seenIds.has(rune.id)) {
         duplicates.push(rune.name);
@@ -193,130 +239,265 @@
       }
 
       let up = Math.min(1, Math.max(0.1, Number(rune.uptime ?? 1)));
-      let synergyMult = 1.0;
+      let mult = 1.0;
 
-      // 1) Blind Prophet reduces Emblem Awakening CD (90s -> 52s), significantly raising 35s Cracked Earth & 20s Emblem uptime
-      if (rune.slot === 'emblem' && (rune.tags || []).includes('覺醒') && hasBlindProphet) {
-        synergyMult = rune.id === 's1_e_crackedearth' ? 1.24 : 1.18;
+      // 1) Awakening Armor Set (壓倒性力量 / 細膩手法): exact 2x doubling during Emblem Awakening window
+      if (rune.awakenDouble && hasAwakenEmblem) {
+        mult = 1 + awakenUptime;
       }
 
-      // 2) Awakening Set Synergy: 壓倒性力量 / 細膩手法 double during Emblem Awakening window
-      if ((rune.tags || []).includes('覺醒套') && rune.id !== 's1_a_blindprophet') {
-        if (hasAwakenEmblem) {
-          synergyMult = hasBlindProphet
-            ? hasLongAwakenEmblem
-              ? 1.38
-              : 1.32
-            : hasLongAwakenEmblem
-            ? 1.26
-            : 1.22;
-        }
-      }
-
-      // 3) S1 Ice Pursuit Synergy: 雪山 (+16% pursuit on frozen targets) with 結晶 / 迴盪震怒 / 元素調和 / 天生冰系職業
+      // 2) S1 Ice Pursuit Synergy: 雪山 (+16% pursuit on frozen targets)
       if (rune.id === 's1_a_snowmountain') {
-        if (hasIceTrigger) {
-          up = 0.98;
-          synergyMult = 1.12;
-        } else {
-          up = 0.55;
-        }
+        up = hasIceTrigger ? 0.98 : 0.45;
       }
 
-      // 4) S1 Burn Crit Synergy: 野火 (+14% crit rate on burning targets) with 烈焰 / 迴盪震怒 / 元素調和 / 天生火系職業
+      // 3) S1 Burn Crit Synergy: 野火 (+14% crit rate on burning targets)
       if (rune.id === 's1_a_wildfire') {
-        if (hasFireTrigger) {
-          up = 0.98;
-          synergyMult = 1.12;
-        } else {
-          up = 0.55;
+        up = hasFireTrigger ? 0.98 : 0.45;
+      }
+
+      // 4) S1 Counting Stack Synergy: 天體排列 + 雙子星 (double stack trigger halves ramp-up time)
+      if (rune.id === 's1_w_celestial' && hasCelestialGemini) {
+        up = 0.98;
+      }
+
+      // 5) S2 Erosion Set Synergy with Eternal Night emblem
+      if ((rune.tags || []).includes('侵蝕套')) {
+        if (hasEternalNight) {
+          up = Math.min(1.0, up + 0.08);
+          mult = erosionCount >= 2 ? 1.18 : 1.1;
+        } else if (erosionCount >= 2) {
+          mult = 1.06;
         }
       }
 
-      // 5) S1 Counting Stack Synergy: 天體排列 + 雙子星 (double stack trigger halves ramp-up time)
-      if (rune.id === 's1_w_celestial' && hasCelestialGemini) {
-        up = 0.96;
-        synergyMult = 1.12;
-      }
+      const factor = up * mult;
 
-      // 6) S2 Erosion Set Synergy with Eternal Night emblem
-      if ((rune.tags || []).includes('侵蝕套') && hasEternalNight) {
-        up = Math.min(1.0, up + 0.08);
-        synergyMult = erosionCount >= 2 ? 1.12 : 1.06;
-      }
-
-      const factor = up * synergyMult;
       atkSum += (Number(rune.atk) || 0) * factor;
       dmgSum += (Number(rune.dmg) || 0) * factor;
+      skillDmgSum += (Number(rune.skillDmg) || 0) * factor;
+      finalDmgSum += (Number(rune.finalDmg) || 0) * factor;
+      heavyDmgSum += (Number(rune.heavyDmg) || 0) * factor;
+      multiDmgSum += (Number(rune.multiDmg) || 0) * factor;
       crSum += (Number(rune.critRate) || 0) * factor;
       cdSum += (Number(rune.critDmg) || 0) * factor;
-      addDmgSum += (Number(rune.addDmg) || 0) * factor;
-      speedSum += (Number(rune.speed) || 0) * factor;
+      pursuitExtraMultSum += (Number(rune.pursuitExtraMult) || 0) * factor;
+
+      // Route pursuit vs direct proc damage cleanly (including generic class accessories with addDmg)
+      if (rune.pursuitRate !== undefined || rune.basicPursuitRate !== undefined || rune.procDmg !== undefined) {
+        pursuitSum += (Number(rune.pursuitRate) || 0) * factor;
+        basicPursuitSum += (Number(rune.basicPursuitRate) || 0) * factor;
+        procDmgSum += (Number(rune.procDmg) || 0) * factor;
+      } else if (rune.addDmg) {
+        // Class skill-modifying accessories with additional hit / compression effects: 75% pursuit-like + 25% proc
+        pursuitSum += Number(rune.addDmg) * 0.75 * factor;
+        procDmgSum += Number(rune.addDmg) * 0.25 * factor;
+      }
+
+      // Route CDR vs Cast/Action speed cleanly (including generic class accessories with speed)
+      if (rune.cdr !== undefined || rune.castSpd !== undefined) {
+        cdrSum += (Number(rune.cdr) || 0) * factor;
+        castSpdSum += (Number(rune.castSpd) || 0) * factor;
+      } else if (rune.speed) {
+        cdrSum += Number(rune.speed) * 0.55 * factor;
+        castSpdSum += Number(rune.speed) * 0.45 * factor;
+      }
+
+      // Non-stacking C_passive debuffs
+      if (rune.vulnDmg) {
+        vulnSources.push({ name: rune.shortName || rune.name, val: Number(rune.vulnDmg) * up });
+      }
+      if (rune.armorBreakDmg) {
+        armorBreakSources.push({ name: rune.shortName || rune.name, val: Number(rune.armorBreakDmg) * up });
+      }
+
+      // Add Emblem Awakening window bonuses weighted by exact awakenUptime
+      if (rune.awakenBonus && awakenUptime > 0) {
+        const ab = rune.awakenBonus;
+        atkSum += (Number(ab.atk) || 0) * awakenUptime;
+        dmgSum += (Number(ab.dmg) || 0) * awakenUptime;
+        skillDmgSum += (Number(ab.skillDmg) || 0) * awakenUptime;
+        heavyDmgSum += (Number(ab.heavyDmg) || 0) * awakenUptime;
+        multiDmgSum += (Number(ab.multiDmg) || 0) * awakenUptime;
+        crSum += (Number(ab.critRate) || 0) * awakenUptime;
+        cdSum += (Number(ab.critDmg) || 0) * awakenUptime;
+        pursuitSum += (Number(ab.pursuitRate) || 0) * awakenUptime;
+        procDmgSum += (Number(ab.procDmg) || 0) * awakenUptime;
+        cdrSum += (Number(ab.cdr) || 0) * awakenUptime;
+        castSpdSum += (Number(ab.castSpd) || 0) * awakenUptime;
+      }
     });
 
+    // -------------------------------------------------------------------------
+    // Bucket 1: B [攻擊力乘區] — includes class passive ATK% baseline dilution
+    // -------------------------------------------------------------------------
+    const baseAtkPct = prof.baseAtkPct;
+    const calcMAtk = (extraAtk = 0) =>
+      Math.max(0.5, (1 + (baseAtkPct + atkSum + extraAtk) / 100) / (1 + baseAtkPct / 100));
+    const mAtk = calcMAtk(0);
+
+    // -------------------------------------------------------------------------
+    // Bucket 2: C [傷害與易傷乘區] = C_主動(含技能威力/隊伍增益基底) × C_易傷(同類取最高) × L_最終傷
+    // -------------------------------------------------------------------------
+    const partyDmgPct = combatMode === 'party' ? 20 : 0;
+    const skillPowerMult = 1 + prof.skillPowerPct / 100;
+    const baseActiveDmgDenom = skillPowerMult + (prof.passiveDmgPct + partyDmgPct) / 100;
+
+    const maxVulnPct = vulnSources.reduce((m, x) => Math.max(m, x.val), 0);
+    const maxArmorBreakPct = armorBreakSources.reduce((m, x) => Math.max(m, x.val), 0);
+    // In 4/8-player raids, debuffs partially overlap with teammates' armor break / synergy debuffs
+    const debuffPartyFactor = combatMode === 'party' ? 0.75 : 1.0;
+    const effVulnPct = (maxVulnPct + maxArmorBreakPct) * debuffPartyFactor;
+    const mVuln = 1 + effVulnPct / 100;
+    const mFinalDmg = 1 + finalDmgSum / 100;
+
+    const calcMDmg = (extraDmg = 0) => {
+      const curActive =
+        skillPowerMult * (1 + skillDmgSum / 100) +
+        (prof.passiveDmgPct + partyDmgPct + dmgSum + extraDmg) / 100;
+      return Math.max(0.5, (curActive / baseActiveDmgDenom) * mVuln * mFinalDmg);
+    };
+    const mDmg = calcMDmg(0);
+    const baseDmgTotalPct = Math.round((baseActiveDmgDenom - 1) * 100);
+
+    // -------------------------------------------------------------------------
+    // Bucket 3: D [強化群乘區：強擊／連擊] — independent from C [給予傷害]
+    // -------------------------------------------------------------------------
+    const effHeavyRate = Math.min(1, Math.max(0.05, prof.heavyRate * (0.5 + 0.5 * weights.burst)));
+    const effMultiRate = Math.min(1, Math.max(0.05, prof.multiHitRate * (0.5 + 0.5 * weights.multi)));
+    const baseHitStatPct = 12; // ~1000 secondary stat / 8500 natural baseline
+    const dBase =
+      1 + effHeavyRate * (baseHitStatPct / 100) + effMultiRate * (baseHitStatPct / 100);
+
+    const calcMHitType = (extraHeavy = 0, extraMulti = 0) => {
+      const hTerm =
+        effHeavyRate * ((1 + baseHitStatPct / 100) * (1 + (heavyDmgSum + extraHeavy) / 100) - 1);
+      const mTerm =
+        effMultiRate * ((1 + baseHitStatPct / 100) * (1 + (multiDmgSum + extraMulti) / 100) - 1);
+      return Math.max(0.5, (1 + hTerm + mTerm) / dBase);
+    };
+    const mHitType = calcMHitType(0, 0);
+
+    // -------------------------------------------------------------------------
+    // Bucket 4: F [暴擊期望乘區] — Verified KR SNOMET Multiplicative Crit Damage:
+    //   M_crit = (1.40 + CritStat/5000) * (1 + Σ符文暴傷%) = (baseCD/100) * (1 + cdSum/100)
+    //   F = [1 + P_crit * (M_crit - 1)] / F_base
+    // -------------------------------------------------------------------------
     const rawCR = baseCR + crSum;
     const critOvercap = Math.max(0, rawCR - 100);
     const effCR = Math.min(100, Math.max(0, rawCR));
-    const effCD = Math.max(100, baseCD + cdSum);
+    const effCD = (baseCD / 100) * (1 + cdSum / 100) * 100;
+    const baseCritExpect = 1 + (Math.min(100, baseCR) / 100) * (baseCD / 100 - 1);
 
-    const baseCritExpect = 1 + (Math.min(100, baseCR) / 100) * ((baseCD - 100) / 100);
-    const curCritExpect = 1 + (effCR / 100) * ((effCD - 100) / 100);
+    const calcMCrit = (extraCR = 0, extraCD = 0) => {
+      const cRate = Math.min(100, Math.max(0, rawCR + extraCR));
+      const cMult = (baseCD / 100) * (1 + (cdSum + extraCD) / 100);
+      const cExp = 1 + (cRate / 100) * (cMult - 1);
+      return Math.max(0.5, cExp / baseCritExpect);
+    };
+    const mCrit = calcMCrit(0, 0);
 
-    // 5 Multiplicative Buckets
-    const mAtk = Math.max(0.5, 1 + atkSum / 100);
-    const mDmg = Math.max(0.5, 1 + dmgSum / 100);
-    const mCritBase = curCritExpect / baseCritExpect;
-    const burstFactor = Math.max(0.85, 1 + (cdSum * (weights.burst - 1)) / 250);
-    const mCrit = mCritBase * burstFactor;
-    const mAdd = Math.max(0.5, 1 + (addDmgSum * weights.multi) / 100);
-    const mSpeed = Math.max(0.5, 1 + (speedSum * (0.7 + 0.3 * weights.multi)) / 100);
+    // -------------------------------------------------------------------------
+    // Bucket 5: K [追擊與直傷乘區] — Exact extra-hit expectation (linear >100% -> 3rd hit) + proc share
+    // -------------------------------------------------------------------------
+    const effPursuitRate = pursuitSum + basicPursuitSum * prof.basicAtkShare;
+    const effPursuitShare = Math.min(
+      1.05,
+      Math.max(0.5, prof.pursuitShare * (0.85 + 0.15 * weights.multi))
+    );
+    const basePursuitStatPct = 8; // ~1000 pursuit stat / 13000 baseline
+    const kBase = 1 + (basePursuitStatPct / 100) * effPursuitShare;
 
-    const totalMultiplier = mAtk * mDmg * mCrit * mAdd * mSpeed;
+    const calcMAdd = (extraPursuit = 0) => {
+      const totalP = basePursuitStatPct + effPursuitRate + extraPursuit;
+      const pursuitHitMult = 1 + pursuitExtraMultSum / 100;
+      const kPursuit = (1 + (totalP / 100) * pursuitHitMult * effPursuitShare) / kBase;
+      const procShare = (procDmgSum / 100) * 0.85;
+      return Math.max(0.5, kPursuit + procShare);
+    };
+    const mAdd = calcMAdd(0);
 
-    // Marginal gain per +10% stat in each bucket (for dilution diagnostics)
+    // -------------------------------------------------------------------------
+    // Bucket 6: R [循環效率乘區：冷卻縮減·恢復 × 施法·蓄力·動作速度]
+    // -------------------------------------------------------------------------
+    const calcMSpeed = (extraCdr = 0, extraCast = 0) => {
+      const cR = (cdrSum + extraCdr) / 100;
+      const sR = (castSpdSum + extraCast) / 100;
+      const cdrFactor =
+        cR >= 0
+          ? 1 + (cR * prof.cdSensitivity) / (1 + 0.22 * cR)
+          : Math.max(0.5, 1 + cR * prof.cdSensitivity);
+      const castFactor =
+        sR >= 0
+          ? 1 + (sR * prof.castSensitivity) / (1 + 0.45 * sR)
+          : Math.max(0.5, 1 + sR * prof.castSensitivity);
+      return Math.max(0.5, cdrFactor * castFactor);
+    };
+    const mSpeed = calcMSpeed(0, 0);
+
+    const totalMultiplier = mAtk * mDmg * mHitType * mCrit * mAdd * mSpeed;
+
+    // Legacy summary aliases so all existing templates render cleanly
+    const addDmgSum = effPursuitRate + procDmgSum;
+    const speedSum = cdrSum + castSpdSum;
+    const hitTypeSum = heavyDmgSum + multiDmgSum;
+
+    // Exact finite-difference marginal gain per +10% stat in each of the 6 buckets
+    const bestHitIsHeavy = effHeavyRate >= effMultiRate;
     const marginal = [
       {
         key: 'atk',
-        label: '攻擊力乘區 (ATK%)',
+        label: 'B. 攻擊力乘區 (ATK%)',
         short: '攻擊力 %',
         sum: atkSum,
         mult: mAtk,
-        gainPer10: (10 / Math.max(20, 100 + atkSum)) * 100,
+        gainPer10: (calcMAtk(10) / mAtk - 1) * 100,
       },
       {
         key: 'dmg',
-        label: '給予傷害乘區 (DMG%)',
+        label: 'C. 傷害與易傷乘區 (DMG%)',
         short: '給予傷害 %',
-        sum: dmgSum,
+        sum: dmgSum + skillDmgSum + effVulnPct,
         mult: mDmg,
-        gainPer10: (10 / Math.max(20, 100 + dmgSum)) * 100,
+        gainPer10: (calcMDmg(10) / mDmg - 1) * 100,
+      },
+      {
+        key: 'hitType',
+        label: 'D. 強擊／連擊強化乘區',
+        short: bestHitIsHeavy ? '強擊傷害 %' : '連擊傷害 %',
+        sum: hitTypeSum,
+        mult: mHitType,
+        gainPer10:
+          ((bestHitIsHeavy ? calcMHitType(10, 0) : calcMHitType(0, 10)) / mHitType - 1) * 100,
       },
       {
         key: 'crit',
-        label: '暴擊期望乘區 (Crit)',
-        short: '暴擊率／暴傷',
+        label: 'F. 暴擊期望乘區 (乘算暴傷)',
+        short: effCR >= 95 ? '暴擊傷害 %' : '暴擊率／暴傷',
         sum: crSum + cdSum * 0.5,
         mult: mCrit,
-        gainPer10:
-          ((1 + (Math.min(100, effCR + 5) / 100) * ((effCD + 10 - 100) / 100)) / curCritExpect - 1) * 100,
+        gainPer10: ((effCR >= 95 ? calcMCrit(0, 10) : calcMCrit(5, 10)) / mCrit - 1) * 100,
       },
       {
         key: 'addDmg',
-        label: '追加傷害乘區 (Add%)',
-        short: '追加傷害 %',
+        label: 'K. 追擊與直傷乘區 (Pursuit)',
+        short: '追加打擊率 %',
         sum: addDmgSum,
         mult: mAdd,
-        gainPer10: ((10 * weights.multi) / Math.max(20, 100 + addDmgSum * weights.multi)) * 100,
+        gainPer10: (calcMAdd(10) / mAdd - 1) * 100,
       },
       {
         key: 'speed',
-        label: '攻速／冷卻乘區 (SPD/CDR)',
-        short: '攻速／冷卻 %',
+        label: 'R. 冷卻／讀條循環乘區',
+        short: prof.cdSensitivity >= prof.castSensitivity ? '冷卻恢復 %' : '施法／蓄力速度 %',
         sum: speedSum,
         mult: mSpeed,
         gainPer10:
-          ((10 * (0.7 + 0.3 * weights.multi)) /
-            Math.max(20, 100 + speedSum * (0.7 + 0.3 * weights.multi))) *
+          ((prof.cdSensitivity >= prof.castSensitivity
+            ? calcMSpeed(10, 0)
+            : calcMSpeed(0, 10)) /
+            mSpeed -
+            1) *
           100,
       },
     ];
@@ -334,6 +515,7 @@
       hasAwakenEmblem,
       hasBlindProphet,
       hasLongAwakenEmblem,
+      awakenUptime,
       hasSnowMountain,
       hasIceTrigger,
       hasWildfire,
@@ -341,19 +523,40 @@
       hasCelestialGemini,
       erosionCount,
       hasEternalNight,
+      vulnSources,
+      armorBreakSources,
+      effVulnPct,
+      baseAtkPct,
+      baseDmgTotalPct,
+      partyDmgPct,
+      combatMode,
       critOvercap,
       totalMultiplier,
       atkSum,
       dmgSum,
+      skillDmgSum,
+      finalDmgSum,
+      heavyDmgSum,
+      multiDmgSum,
+      hitTypeSum,
+      effHeavyRate,
+      effMultiRate,
       crSum,
       cdSum,
       rawCR,
       effCR,
       effCD,
+      pursuitSum,
+      basicPursuitSum,
+      effPursuitRate,
+      procDmgSum,
       addDmgSum,
+      cdrSum,
+      castSpdSum,
       speedSum,
       mAtk,
       mDmg,
+      mHitType,
       mCrit,
       mAdd,
       mSpeed,
@@ -409,10 +612,32 @@
     const parts = [];
     if (r.atk) parts.push(`攻${r.atk > 0 ? '+' : ''}${r.atk}%`);
     if (r.dmg) parts.push(`給傷+${r.dmg}%`);
+    if (r.skillDmg) parts.push(`技傷+${r.skillDmg}%`);
+    if (r.finalDmg) parts.push(`終傷+${r.finalDmg}%`);
+    if (r.vulnDmg) parts.push(`易傷+${r.vulnDmg}%`);
+    if (r.armorBreakDmg) parts.push(`破甲+${r.armorBreakDmg}%`);
+    if (r.heavyDmg) parts.push(`強擊+${r.heavyDmg}%`);
+    if (r.multiDmg) parts.push(`連擊+${r.multiDmg}%`);
     if (r.critRate) parts.push(`暴率+${r.critRate}%`);
     if (r.critDmg) parts.push(`暴傷+${r.critDmg}%`);
-    if (r.addDmg) parts.push(`追傷+${r.addDmg}%`);
-    if (r.speed) parts.push(`速冷${r.speed > 0 ? '+' : ''}${r.speed}%`);
+    if (r.pursuitRate) parts.push(`追擊+${r.pursuitRate}%`);
+    if (r.basicPursuitRate) parts.push(`普攻追+${r.basicPursuitRate}%`);
+    if (r.procDmg) parts.push(`直傷+${r.procDmg}%`);
+    if (
+      r.addDmg &&
+      r.pursuitRate === undefined &&
+      r.basicPursuitRate === undefined &&
+      r.procDmg === undefined
+    ) {
+      parts.push(`追傷+${r.addDmg}%`);
+    }
+    if (r.cdr) parts.push(`冷卻${r.cdr > 0 ? '+' : ''}${r.cdr}%`);
+    if (r.castSpd) parts.push(`讀條/攻速+${r.castSpd}%`);
+    if (r.speed && r.cdr === undefined && r.castSpd === undefined) {
+      parts.push(`速冷${r.speed > 0 ? '+' : ''}${r.speed}%`);
+    }
+    if (r.awakenDur) parts.push(`覺醒${r.awakenDur}s`);
+    if (r.awakenCdReduce) parts.push(`覺醒CD-${r.awakenCdReduce}s`);
     return parts.join('・') || '特殊機制';
   }
 
@@ -744,11 +969,26 @@
     const params = getCharParams(char.id);
     const stats = calcBuildStats(slotMap, { char, classId: cls.id, params });
 
-    // Base param inputs
+    // Base param inputs & combat mode toggle
     const crInput = document.getElementById('baseCritRateInput');
     const cdInput = document.getElementById('baseCritDmgInput');
     if (crInput) crInput.value = params.baseCritRate;
     if (cdInput) cdInput.value = params.baseCritDmg;
+
+    const btnParty = document.getElementById('btnCombatParty');
+    const btnSolo = document.getElementById('btnCombatSolo');
+    if (btnParty && btnSolo) {
+      const isParty = stats.combatMode === 'party';
+      btnParty.className = `px-btn ${isParty ? 'px-btn-primary' : 'px-btn-neutral'} px-2.5 py-1.5 text-xs font-bold`;
+      btnSolo.className = `px-btn ${!isParty ? 'px-btn-primary' : 'px-btn-neutral'} px-2.5 py-1.5 text-xs font-bold`;
+      btnParty.setAttribute('aria-pressed', String(isParty));
+      btnSolo.setAttribute('aria-pressed', String(!isParty));
+    }
+
+    const baselineTagEl = document.getElementById('combatBaselineTag');
+    if (baselineTagEl) {
+      baselineTagEl.textContent = `${stats.combatMode === 'party' ? '組隊' : '單人'}｜基底攻+${stats.baseAtkPct}%・傷+${stats.baseDmgTotalPct}%`;
+    }
 
     const accHeaderEl = document.getElementById('accSectionHeader');
     if (accHeaderEl) {
@@ -812,16 +1052,19 @@
 
     // Active Synergy Chips
     const synChips = [];
-    if (stats.hasAwakenArmor && stats.hasAwakenEmblem) {
-      synChips.push(
-        `<span class="px-2 py-0.5 border border-hero-accent/60 bg-black/35 text-[11px] font-bold text-hero-sub">✨ 覺醒套翻倍聯動${
-          stats.hasBlindProphet
-            ? stats.hasLongAwakenEmblem
-              ? ' (龜裂+盲眼67%高覆蓋)'
-              : ' (+盲眼減CD)'
-            : ''
-        }</span>`
-      );
+    if (stats.hasAwakenEmblem) {
+      const upPct = Math.round(stats.awakenUptime * 100);
+      if (stats.hasAwakenArmor) {
+        synChips.push(
+          `<span class="px-2 py-0.5 border border-hero-accent/60 bg-black/35 text-[11px] font-bold text-hero-sub">✨ 覺醒套翻倍聯動 (覺醒覆蓋 ${upPct}%${
+            stats.hasBlindProphet ? '・盲眼減CD' : ''
+          })</span>`
+        );
+      } else if (stats.hasBlindProphet) {
+        synChips.push(
+          `<span class="px-2 py-0.5 border border-hero-accent/60 bg-black/35 text-[11px] font-bold text-hero-sub">⏱️ 盲眼覺醒加速 (覆蓋 ${upPct}%)</span>`
+        );
+      }
     }
     if (stats.hasSnowMountain && stats.hasIceTrigger) {
       synChips.push(
@@ -854,28 +1097,59 @@
       synBar.classList.toggle('hidden', synChips.length === 0);
     }
 
-    // 5 Multiplicative Bucket Bars
+    // 6 Consolidated Multiplicative Bucket Bars
+    const dmgSubParts = [`給傷+${stats.dmgSum.toFixed(0)}%`];
+    if (stats.skillDmgSum > 0.4) dmgSubParts.push(`技傷+${stats.skillDmgSum.toFixed(0)}%`);
+    if (stats.effVulnPct > 0.4) dmgSubParts.push(`易傷+${stats.effVulnPct.toFixed(0)}%`);
+    if (stats.finalDmgSum > 0.4) dmgSubParts.push(`終傷+${stats.finalDmgSum.toFixed(0)}%`);
+
     const bars = [
-      { label: '1. 攻擊力乘區', sub: `+${stats.atkSum.toFixed(1)}%`, mult: stats.mAtk, color: 'bg-ruby' },
-      { label: '2. 給予傷害乘區', sub: `+${stats.dmgSum.toFixed(1)}%`, mult: stats.mDmg, color: 'bg-gold' },
       {
-        label: '3. 暴擊期望乘區',
-        sub: `率 ${stats.effCR.toFixed(1)}%${stats.critOvercap > 0 ? `(溢${stats.critOvercap.toFixed(0)}%)` : ''} / 傷 ${stats.effCD.toFixed(0)}%`,
-        mult: stats.mCrit,
+        label: 'B. 攻擊力乘區',
+        sub: `符文+${stats.atkSum.toFixed(1)}%｜基底${stats.baseAtkPct}%`,
+        mult: stats.mAtk,
+        color: 'bg-ruby',
+      },
+      {
+        label: 'C. 傷害×易傷乘區',
+        sub: `${dmgSubParts.join('・')}｜基底${stats.baseDmgTotalPct}%`,
+        mult: stats.mDmg,
+        color: 'bg-gold',
+      },
+      {
+        label: 'D. 強擊／連擊強化',
+        sub: `強+${stats.heavyDmgSum.toFixed(0)}%・連+${stats.multiDmgSum.toFixed(0)}%`,
+        mult: stats.mHitType,
         color: 'bg-jade',
       },
-      { label: '4. 追加傷害乘區', sub: `+${stats.addDmgSum.toFixed(1)}%`, mult: stats.mAdd, color: 'bg-crystal' },
-      { label: '5. 攻速／冷卻乘區', sub: `+${stats.speedSum.toFixed(1)}%`, mult: stats.mSpeed, color: 'bg-mana' },
+      {
+        label: 'F. 暴擊期望 (乘算暴傷)',
+        sub: `率 ${stats.effCR.toFixed(1)}%${stats.critOvercap > 0 ? `(溢${stats.critOvercap.toFixed(0)}%)` : ''} / 總暴傷 ${stats.effCD.toFixed(0)}%`,
+        mult: stats.mCrit,
+        color: 'bg-mana',
+      },
+      {
+        label: 'K. 追擊與直傷乘區',
+        sub: `實效追擊+${stats.effPursuitRate.toFixed(1)}%${stats.procDmgSum > 0.4 ? `・直傷+${stats.procDmgSum.toFixed(0)}%` : ''}`,
+        mult: stats.mAdd,
+        color: 'bg-crystal',
+      },
+      {
+        label: 'R. 冷卻／讀條循環',
+        sub: `冷卻${stats.cdrSum >= 0 ? '+' : ''}${stats.cdrSum.toFixed(0)}%・讀條/攻速+${stats.castSpdSum.toFixed(0)}%`,
+        mult: stats.mSpeed,
+        color: 'bg-mana',
+      },
     ];
 
     document.getElementById('runeMultiplierBars').innerHTML = bars
       .map((b) => {
-        const pct = Math.min(100, Math.max(6, (b.mult - 1) * 115));
+        const pct = Math.min(100, Math.max(4, (b.mult - 1) * 120));
         return `
           <div>
-            <div class="flex items-center justify-between text-xs mb-1">
-              <span class="font-bold">${b.label} <span class="font-normal text-[11px] text-ink-muted">(${b.sub})</span></span>
-              <span class="font-mono font-extrabold">${b.mult.toFixed(2)}x</span>
+            <div class="flex items-center justify-between text-xs mb-1 gap-2">
+              <span class="font-bold truncate">${b.label} <span class="font-normal text-[11px] text-ink-muted">(${b.sub})</span></span>
+              <span class="font-mono font-extrabold shrink-0">${b.mult.toFixed(2)}x</span>
             </div>
             <div class="px-gauge-track">
               <div class="px-gauge-fill ${b.color}" style="width:${pct}%"></div>
@@ -893,7 +1167,21 @@
 
     if (stats.critOvercap > 0.5) {
       tips.push(
-        `<div class="p-2.5 px-badge px-tone-danger block w-full font-normal"><strong>⚠️ 暴擊率溢出警告：</strong>面板＋符文暴擊率達 <strong>${stats.rawCR.toFixed(1)}%</strong>（溢出 ${stats.critOvercap.toFixed(1)}% 無效），建議將暴率武器／防具換成暴傷（如光彩+／暴君／蛋白石聖杯）或追擊（搖曳火焰）。</div>`
+        `<div class="p-2.5 px-badge px-tone-danger block w-full font-normal"><strong>⚠️ 暴擊率溢出警告：</strong>面板＋符文暴擊率達 <strong>${stats.rawCR.toFixed(1)}%</strong>（溢出 ${stats.critOvercap.toFixed(1)}% 無效），建議將暴率武器／防具換成乘算暴傷（光彩+／暴君／蛋白石聖杯）或追擊（搖曳火焰）。</div>`
+      );
+    }
+    if (stats.vulnSources.length > 1) {
+      tips.push(
+        `<div class="p-2.5 px-badge px-tone-gold block w-full font-normal"><strong>⚠️ [協同效應] 敵方易傷重疊：</strong>已同時裝備 ${Sync.escapeHtml(
+          stats.vulnSources.map((x) => x.name).join('、')
+        )}，遊戲內同類「受到傷害增加%」僅取最高值生效不疊加，建議替換其中一件。</div>`
+      );
+    }
+    if (stats.armorBreakSources.length > 1) {
+      tips.push(
+        `<div class="p-2.5 px-badge px-tone-gold block w-full font-normal"><strong>⚠️ 防具破壞重疊：</strong>已同時裝備 ${Sync.escapeHtml(
+          stats.armorBreakSources.map((x) => x.name).join('、')
+        )}，防具破壞（敵受傷+10%）不重複疊加。</div>`
       );
     }
     if (stats.hasSnowMountain && !stats.hasIceTrigger) {
@@ -913,7 +1201,7 @@
     }
     if (stats.hasDefect && !stats.hasEternity) {
       tips.push(
-        `<div class="p-2.5 px-badge px-tone-info block w-full font-normal"><strong>💡 缺陷副作用提醒：</strong>目前配裝含有「缺陷」符文（暴君／隱士+／古代守護者／無法者／神殿騎士），若取得 S1 神話防具「永恆」即可完全消除負面缺陷並額外 +15% 傷害。</div>`
+        `<div class="p-2.5 px-badge px-tone-info block w-full font-normal"><strong>💡 缺陷副作用提醒：</strong>目前配裝含有「缺陷」符文（暴君／隱士+／古代守護者／無法者／神殿騎士），若取得 S1 神話防具「永恆」即可完全消除負面缺陷並額外 +15% 技能傷害。</div>`
       );
     }
     if (stats.erosionCount > 0 && !stats.hasEternalNight) {
@@ -929,7 +1217,7 @@
       </div>
       <div class="p-2.5 px-badge px-tone-gold block w-full font-normal">
         <strong>📉 較易稀釋乘區：${mostDiluted.short}</strong><br />
-        目前該乘區已達 <strong>${mostDiluted.mult.toFixed(2)}x</strong>，再堆 +10% 僅實質提升 <strong>+${mostDiluted.gainPer10.toFixed(2)}%</strong>，建議分配至其他獨立乘區。
+        目前該乘區為 <strong>${mostDiluted.mult.toFixed(2)}x</strong>，再堆 +10% 僅實質提升 <strong>+${mostDiluted.gainPer10.toFixed(2)}%</strong>，建議分配至其他獨立乘區。
       </div>
       ${tips.join('')}
     `;
@@ -941,9 +1229,41 @@
     const num = Math.max(0, Number(val) || 0);
     if (!st.charRuneParams[char.id]) st.charRuneParams[char.id] = {};
     st.charRuneParams[char.id][key] = num;
+    st.charRuneParams[char.id].formulaMigrated = true;
     st.runeParams[key] = num;
+    st.runeParams.formulaMigrated = true;
     Sync.saveState();
-    renderBuilderTab();
+    renderAll();
+  }
+
+  function setCombatMode(mode) {
+    const nextMode = mode === 'solo' ? 'solo' : 'party';
+    const st = getState();
+    const char = getActiveChar();
+    if (!st.charRuneParams[char.id]) st.charRuneParams[char.id] = {};
+    st.charRuneParams[char.id].combatMode = nextMode;
+    st.runeParams.combatMode = nextMode;
+    Sync.saveState();
+    renderAll();
+  }
+
+  function applyCritStatPreset(critStat) {
+    const panel = Data.convertCritStatToPanel(critStat, 2); // +2% minor card/title bonus
+    const st = getState();
+    const char = getActiveChar();
+    if (!st.charRuneParams[char.id]) st.charRuneParams[char.id] = {};
+    st.charRuneParams[char.id].baseCritRate = panel.critRate;
+    st.charRuneParams[char.id].baseCritDmg = panel.critDmg;
+    st.charRuneParams[char.id].formulaMigrated = true;
+    st.runeParams.baseCritRate = panel.critRate;
+    st.runeParams.baseCritDmg = panel.critDmg;
+    st.runeParams.formulaMigrated = true;
+    Sync.saveState();
+    renderAll();
+    Sync.showToast(
+      `已套用暴擊能力值 ${panel.critStat} 換算（暴率 ${panel.critRate}%／基礎暴傷 ${panel.critDmg}%）`,
+      'teal'
+    );
   }
 
   function clearCurrentCharRunes() {
@@ -1246,17 +1566,45 @@
       accessory: pool.filter((r) => r.slot === 'accessory'),
     };
 
+    const prof = cls.profile || { heavyRate: 0.6, multiHitRate: 0.7, basicAtkShare: 0.15, cdSensitivity: 0.72, castSensitivity: 0.52 };
     const scoreSingle = (r) => {
+      const ab = r.awakenBonus || {};
+      const awEst = r.awakenDur ? Math.min(0.65, r.awakenDur / 68) : 0;
       let s =
         ((Number(r.atk) || 0) +
-          (Number(r.dmg) || 0) * 1.05 +
-          (Number(r.critRate) || 0) * 1.15 +
-          (Number(r.critDmg) || 0) * 0.58 * weights.burst +
-          (Number(r.addDmg) || 0) * 1.05 * weights.multi +
-          (Number(r.speed) || 0) * 0.92) *
+          ((Number(r.dmg) || 0) + (Number(r.skillDmg) || 0) * 1.12 + (Number(r.finalDmg) || 0) * 1.35) * 0.95 +
+          ((Number(r.vulnDmg) || 0) + (Number(r.armorBreakDmg) || 0)) * 1.15 +
+          (Number(r.heavyDmg) || 0) * prof.heavyRate * weights.burst +
+          (Number(r.multiDmg) || 0) * prof.multiHitRate * weights.multi +
+          (Number(r.critRate) || 0) * 1.25 +
+          (Number(r.critDmg) || 0) * 0.75 +
+          ((Number(r.pursuitRate) || 0) +
+            (Number(r.basicPursuitRate) || 0) * prof.basicAtkShare +
+            (Number(r.procDmg) || 0) * 0.85 +
+            (Number(r.addDmg) || 0)) *
+            1.1 +
+          ((Number(r.cdr) || 0) * prof.cdSensitivity +
+            (Number(r.castSpd) || 0) * prof.castSensitivity +
+            (Number(r.speed) || 0) * 0.65)) *
         (Number(r.uptime) || 1);
-      if ((r.tags || []).includes('覺醒套') || (r.tags || []).includes('覺醒')) s += 4.5;
-      if ((r.tags || []).includes('侵蝕套') || (r.tags || []).includes('侵蝕核心')) s += 4.5;
+      if (awEst > 0) {
+        s +=
+          ((Number(ab.atk) || 0) +
+            (Number(ab.dmg) || 0) +
+            (Number(ab.skillDmg) || 0) * 1.1 +
+            (Number(ab.heavyDmg) || 0) * prof.heavyRate +
+            (Number(ab.multiDmg) || 0) * prof.multiHitRate +
+            (Number(ab.critRate) || 0) * 1.25 +
+            (Number(ab.critDmg) || 0) * 0.75 +
+            (Number(ab.pursuitRate) || 0) * 1.15 +
+            (Number(ab.procDmg) || 0) * 0.85 +
+            (Number(ab.cdr) || 0) * prof.cdSensitivity +
+            (Number(ab.castSpd) || 0) * prof.castSensitivity) *
+          awEst;
+      }
+      if (r.awakenCdReduce) s += 18;
+      if (r.awakenDouble) s += 10;
+      if ((r.tags || []).includes('侵蝕套') || (r.tags || []).includes('侵蝕核心')) s += 7;
       return s;
     };
 
@@ -1805,6 +2153,9 @@
     setSeasonFilter,
     setSubTab,
     updateBaseParam,
+    setCombatMode,
+    applyCritStatPreset,
+    calcBuildStats,
     clearCurrentCharRunes,
     openRunePicker,
     togglePickerCrossSeason,
