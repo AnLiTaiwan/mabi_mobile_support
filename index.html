@@ -756,34 +756,6 @@
     let invNonZeroOnly = false;
     let invGridTarget = 'shared'; // 'shared' | charId
 
-    const DEFAULT_STARTER_SHARED_INV = {
-      i_ingot_alloy: 81,
-      i_ingot_special: 100,
-      i_silver: 26,
-      i_ingot_steel: 100,
-      i_ingot_iron: 13,
-      i_ingot_meteor: 5,
-      i_magic_stone_ore: 79,
-      i_ore_coal: 83,
-      i_ore_cupronickel: 116,
-      i_ore_raw: 12,
-      i_ore_silver: 113,
-      i_ore_copper: 103,
-      i_ore_iron: 4,
-      i_ore_meteor: 123,
-      i_leather_top: 39,
-      i_leather_base: 27,
-      i_leather_plus: 100,
-      i_leather_high: 100,
-      i_leather_high_plus: 100,
-      i_pelt_top: 103,
-      i_pelt_top_plus: 143,
-      i_veggie: 20,
-      i_juice: 30,
-      i_redherb: 150,
-      i_parts: 360,
-    };
-
     // 工具函式委派至 MabiSync
     const escapeHtml = (s) => window.MabiSync.escapeHtml(s);
     const showToast = (msg, tone) => window.MabiSync.showToast(msg, tone);
@@ -800,19 +772,15 @@
         merged.items = window.MabiSync.deepClone(DEFAULT_ITEMS);
       }
 
-      // 新建立的空白存檔（尚未初始化過倉庫）自動載入預設示範庫存
-      if (
-        !merged._dashboardSeeded &&
-        Object.keys(merged.inventory?.shared || {}).length === 0 &&
-        Object.keys(merged.inventory?.chars || {}).length === 0
-      ) {
-        merged.inventory = {
-          shared: { ...DEFAULT_STARTER_SHARED_INV },
-          chars: { [merged.characters[0]?.id || 'c_main']: { i_lifestone: 28 } },
-        };
-        merged._dashboardSeeded = true;
+      if (!merged.inventory || typeof merged.inventory !== 'object') {
+        merged.inventory = { shared: {}, chars: {} };
       } else {
-        merged._dashboardSeeded = true;
+        if (!merged.inventory.shared || typeof merged.inventory.shared !== 'object') {
+          merged.inventory.shared = {};
+        }
+        if (!merged.inventory.chars || typeof merged.inventory.chars !== 'object') {
+          merged.inventory.chars = {};
+        }
       }
 
       if (!merged.lastReset?.dailyKey) {

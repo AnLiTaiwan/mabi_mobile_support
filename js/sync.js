@@ -17,10 +17,7 @@
   const FIREBASE_CDN_BASE = 'https://www.gstatic.com/firebasejs/11.6.1';
 
   const DEFAULT_CHARACTERS = [
-    { id: 'c_main', name: '本尊', tag: '本尊', classId: 'fighter' },
-    { id: 'c_alt1', name: '分身一號', tag: '換物工具人', classId: 'swordmaster' },
-    { id: 'c_alt2', name: '分身二號', tag: '掛採分身', classId: 'icemage' },
-    { id: 'c_alt3', name: '分身三號', tag: '加工備料', classId: 'bard' },
+    { id: 'c_main', name: '本尊', tag: '本尊', classId: 'warrior' },
   ];
 
   // Internal store & runtime state
@@ -103,6 +100,7 @@
   function openModal(id) {
     if (id === 'syncModal') ensureSyncModalMounted();
     if (id === 'confirmModal') ensureConfirmModalMounted();
+    if (id === 'onboardingModal') ensureOnboardingModalMounted();
     const el = document.getElementById(id);
     if (el) el.classList.remove('hidden');
   }
@@ -217,8 +215,9 @@
   function createBaseHubState() {
     const now = new Date();
     return {
-      version: 6,
-      updatedAt: Date.now(),
+      version: 7,
+      updatedAt: 0,
+      onboardingCompleted: false,
       selectedCharId: DEFAULT_CHARACTERS[0].id,
       settings: {
         resetHour: 6,
@@ -245,18 +244,79 @@
       },
       charRuneParams: {},
       charRunes: {},
+      ownedRunes: [],
     };
+  }
+
+  function isUntouchedLegacyDemo(raw) {
+    if (!raw || typeof raw !== 'object') return false;
+    if (raw.onboardingCompleted === true || Number(raw.version || 0) >= 7) return false;
+
+    const chars = Array.isArray(raw.characters) ? raw.characters : [];
+    if (chars.length !== 4) return false;
+    const charSig = chars.map((c) => `${c.id}:${c.name}:${c.tag}:${c.classId || ''}`).join('|');
+    if (
+      charSig !==
+      'c_main:本尊:本尊:fighter|c_alt1:分身一號:換物工具人:swordmaster|c_alt2:分身二號:掛採分身:icemage|c_alt3:分身三號:加工備料:bard'
+    ) {
+      return false;
+    }
+
+    const hasCheckedTasks = Object.values(raw.checks || {}).some(
+      (m) => m && typeof m === 'object' && Object.values(m).some(Boolean)
+    );
+    if (hasCheckedTasks) return false;
+
+    const shared = raw.inventory?.shared || {};
+    const charInv = raw.inventory?.chars || {};
+    const sharedKeys = Object.keys(shared);
+    const charInvKeys = Object.keys(charInv);
+    const isEmptyInv = sharedKeys.length === 0 && charInvKeys.length === 0;
+    const isExactDemoInv =
+      sharedKeys.length === 25 &&
+      shared.i_ingot_alloy === 81 &&
+      shared.i_parts === 360 &&
+      shared.i_redherb === 150 &&
+      charInvKeys.length === 1 &&
+      charInv.c_main?.i_lifestone === 28 &&
+      Object.keys(charInv.c_main || {}).length === 1;
+    if (!isEmptyInv && !isExactDemoInv) return false;
+
+    const cr = raw.charRunes || {};
+    const crKeys = Object.keys(cr);
+    if (crKeys.length === 0) return true;
+    if (crKeys.length === 1 && crKeys[0] === 'c_main') {
+      const mainSlots = cr.c_main || {};
+      if (Object.keys(mainSlots).length === 0) return true;
+      const defaultPreset = (window.MabiRunesData?.RUNE_PRESETS || []).find(
+        (p) => p.classId === 'fighter' && p.season === 'S1'
+      );
+      if (defaultPreset) {
+        const expected = defaultPreset.slots || {};
+        const aKeys = Object.keys(mainSlots).sort();
+        const bKeys = Object.keys(expected).sort();
+        if (
+          aKeys.length === bKeys.length &&
+          aKeys.every((k, i) => k === bKeys[i] && mainSlots[k] === expected[k])
+        ) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   function ensureBaseStateIntegrity(raw) {
     const base = createBaseHubState();
-    if (!raw || typeof raw !== 'object') {
+    if (!raw || typeof raw !== 'object' || isUntouchedLegacyDemo(raw)) {
       return applyNormalizers(base);
     }
 
     const merged = {
       ...base,
       ...raw,
+      onboardingCompleted:
+        raw.onboardingCompleted !== undefined ? Boolean(raw.onboardingCompleted) : true,
       settings: { ...base.settings, ...(raw.settings || {}) },
       lastReset: { ...base.lastReset, ...(raw.lastReset || {}) },
       inventory: {
@@ -278,7 +338,7 @@
         id: c.id || 'c_' + idx,
         name: String(c.name || `角色 ${idx + 1}`),
         tag: String(c.tag || '分身'),
-        classId: String(c.classId || (idx === 0 ? 'fighter' : 'warrior')),
+        classId: String(c.classId || 'warrior'),
       }));
     }
 
@@ -290,8 +350,8 @@
       merged.checks = {};
     }
 
-    if (Number(merged.version || 0) < 6) {
-      merged.version = 6;
+    if (Number(merged.version || 0) < 7) {
+      merged.version = 7;
     }
 
     return applyNormalizers(merged);
@@ -549,12 +609,12 @@
       if (options.silentPull) {
         const remote = await fetchRemoteRecord(syncConfig.syncId);
         if (remote && remote.payload) {
-          if (Number(remote.updatedAt || 0) > Number(state.updatedAt || 0)) {
+          if (!state.onboardingCompleted || Number(remote.updatedAt || 0) > Number(state.updatedAt || 0)) {
             applyIncomingRemotePayload(remote.payload, remote.updatedAt);
-          } else if (Number(state.updatedAt || 0) > Number(remote.updatedAt || 0)) {
+          } else if (state.onboardingCompleted && Number(state.updatedAt || 0) > Number(remote.updatedAt || 0)) {
             await writeRemoteRecord(syncConfig.syncId, state);
           }
-        } else {
+        } else if (state.onboardingCompleted) {
           await writeRemoteRecord(syncConfig.syncId, state);
         }
       }
@@ -627,10 +687,14 @@
     try {
       isApplyingRemote = true;
       const parsed = typeof payloadStr === 'string' ? JSON.parse(payloadStr) : payloadStr;
+      if (parsed && typeof parsed === 'object') {
+        parsed.onboardingCompleted = true;
+      }
       state = ensureBaseStateIntegrity(parsed);
       if (remoteUpdatedAt) state.updatedAt = Number(remoteUpdatedAt);
       persistLocalState();
       applyTheme();
+      closeModal('onboardingModal');
       notifyStateListeners('cloud');
     } catch (err) {
       console.error('[MabiSync] Failed parsing remote payload:', err);
@@ -897,9 +961,9 @@
             </div>
           </div>
 
-          <!-- 3. Local JSON Export / Import Fallback -->
+          <!-- 3. Local JSON Export / Import Fallback & Reset -->
           <div class="space-y-2 pt-1">
-            <div class="text-xs font-extrabold">3. 本機 JSON 備份檔（跨裝置離線保險）</div>
+            <div class="text-xs font-extrabold">3. 本機 JSON 備份檔與資料重置</div>
             <div class="grid grid-cols-2 gap-2">
               <button type="button" onclick="exportJsonBackup()" class="py-2 px-3 text-xs font-bold rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors">
                 ⬇ 匯出 JSON 備份
@@ -908,6 +972,12 @@
                 ⬆ 匯入 JSON 還原
                 <input type="file" accept=".json,application/json" onchange="importJsonBackup(event)" class="hidden" />
               </label>
+            </div>
+            <div class="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+              <span class="text-[11px] text-slate-500 dark:text-slate-400">想清空資料重新設定本尊職業？</span>
+              <button type="button" onclick="MabiSync.resetToCleanStart()" class="px-2.5 py-1.5 text-[11px] font-bold rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-300 transition-colors shrink-0">
+                🧹 重置為全新空白開局
+              </button>
             </div>
           </div>
         </div>
@@ -921,7 +991,7 @@
       modal = document.createElement('div');
       modal.id = 'syncModal';
       modal.className =
-        'hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3';
+        'hidden fixed inset-0 z-[65] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3';
       document.body.appendChild(modal);
     }
     if (!modal.dataset.upgradedByMabiSync) {
@@ -1014,7 +1084,9 @@
       await connectFirebase({ silentPull: false });
       const pulled = await pullFromCloudManual();
       if (syncConfig.autoSync) attachRemoteListener();
-      if (!pulled) {
+      if (pulled) {
+        closeModal('onboardingModal');
+      } else {
         showToast(`已切換至同步代碼 ${cleaned}（雲端尚無存檔，可點擊推送）`, 'amber');
       }
     } else {
@@ -1088,6 +1160,7 @@
 
     const ok = await connectFirebase({ silentPull: true });
     if (ok) {
+      if (state?.onboardingCompleted) closeModal('onboardingModal');
       showToast('Firebase 雲端同步已連線生效！', 'emerald');
     }
   }
@@ -1138,11 +1211,13 @@
     reader.onload = (e) => {
       try {
         const imported = JSON.parse(e.target.result);
+        imported.onboardingCompleted = true;
         state = ensureBaseStateIntegrity(imported);
         saveState({ immediateCloud: true });
         applyTheme();
         notifyStateListeners('import');
         closeModal('syncModal');
+        closeModal('onboardingModal');
         showToast('已成功還原 JSON 備份資料！', 'emerald');
       } catch (err) {
         showToast('JSON 檔案格式不正確，無法還原', 'rose');
@@ -1151,6 +1226,233 @@
       }
     };
     reader.readAsText(file);
+  }
+
+  function resetToCleanStart() {
+    openConfirmModal(
+      '重置為全新空白開局',
+      '確定要清空本機所有角色、日常勾選、倉庫數量與符文配裝，恢復為全新空白開局並重新選擇本尊職業嗎？（建議可先匯出 JSON 備份）',
+      () => {
+        state = applyNormalizers(createBaseHubState());
+        persistLocalState();
+        applyTheme();
+        notifyStateListeners('reset');
+        closeModal('syncModal');
+        openOnboardingModal();
+        showToast('已恢復為全新空白開局！請選擇本尊職業', 'emerald');
+      }
+    );
+  }
+
+  // ===========================================================================
+  // First-Time User Onboarding Flow (Select Main Class -> Redirect to runes.html)
+  // ===========================================================================
+  let onboardingSelectedClassId = null;
+
+  function ensureOnboardingModalMounted() {
+    let modal = document.getElementById('onboardingModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'onboardingModal';
+      modal.className =
+        'hidden fixed inset-0 z-[60] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3';
+      document.body.appendChild(modal);
+    }
+    renderOnboardingModal();
+  }
+
+  function renderOnboardingModal() {
+    const modal = document.getElementById('onboardingModal');
+    if (!modal) return;
+    const Data = window.MabiRunesData;
+    const archetypes = Data?.ARCHETYPES || [
+      { id: 'warrior_group', name: '戰士系', krName: '전사 계열', icon: '⚔️' },
+    ];
+    const classes = Data?.CLASSES || [
+      { id: 'warrior', archetype: 'warrior_group', name: '戰士', krName: '전사', icon: '🛡️' },
+    ];
+    const selectedCls = classes.find((c) => c.id === onboardingSelectedClassId) || null;
+    const currentNameVal =
+      document.getElementById('onboardCharNameInput')?.value ??
+      (state?.characters?.[0]?.name || '本尊');
+
+    const gridHtml = archetypes
+      .map((arch) => {
+        const archClasses = classes.filter((c) => c.archetype === arch.id);
+        return `
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-1">
+              <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">${arch.icon} ${escapeHtml(
+          arch.name
+        )} <span class="text-[11px] font-normal text-slate-400">${escapeHtml(
+          arch.krName || ''
+        )}</span></span>
+              ${
+                arch.armorType
+                  ? `<span class="text-[10px] font-semibold text-slate-400">${escapeHtml(arch.armorType)}</span>`
+                  : ''
+              }
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              ${archClasses
+                .map((cls) => {
+                  const isSel = cls.id === onboardingSelectedClassId;
+                  const seasonBadgeCls =
+                    cls.introSeason === 'S2'
+                      ? 'bg-sky-500/15 text-sky-600 dark:text-sky-300 border-sky-500/35'
+                      : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35';
+                  return `
+                    <button type="button" data-onboard-class="${cls.id}" onclick="MabiSync.selectOnboardingClass('${
+                    cls.id
+                  }')" class="text-left p-2.5 rounded-xl border transition-all ${
+                    isSel
+                      ? 'border-emerald-500 bg-emerald-500/15 ring-2 ring-emerald-500/30 shadow-sm'
+                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 hover:border-emerald-500/60'
+                  }">
+                      <div class="flex items-center justify-between gap-1">
+                        <span class="text-base leading-none">${cls.icon}</span>
+                        <div class="flex items-center gap-1">
+                          ${
+                            cls.seasonBadge
+                              ? `<span class="text-[9px] font-extrabold px-1 py-0.5 rounded border ${seasonBadgeCls}">${cls.introSeason}</span>`
+                              : ''
+                          }
+                          ${
+                            isSel
+                              ? '<span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-600 text-white">✓ 已選</span>'
+                              : ''
+                          }
+                        </div>
+                      </div>
+                      <div class="mt-1.5 text-xs sm:text-sm font-extrabold truncate">${escapeHtml(cls.name)}</div>
+                      <div class="text-[10px] text-slate-400 truncate">${escapeHtml(cls.krName || '')}</div>
+                    </button>
+                  `;
+                })
+                .join('')}
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    modal.innerHTML = `
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl max-h-[92vh] flex flex-col shadow-2xl">
+        <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3 shrink-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white font-extrabold text-sm shadow-sm shrink-0">
+            M
+          </div>
+          <div class="min-w-0">
+            <h2 class="text-sm sm:text-base font-extrabold">✨ 歡迎使用《瑪奇Mobile》分身管家 &amp; 符文計算機</h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">已為您準備好乾淨空白開局！請先選擇您的本尊職業以開啟專屬符文配裝。</p>
+          </div>
+        </div>
+
+        <div class="p-4 sm:p-5 overflow-y-auto space-y-4">
+          <!-- Step 1: Character Name -->
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+            <label for="onboardCharNameInput" class="text-xs font-extrabold text-slate-700 dark:text-slate-200 shrink-0">
+              1. 本尊角色名稱
+            </label>
+            <input type="text" id="onboardCharNameInput" value="${escapeHtml(
+              currentNameVal
+            )}" placeholder="輸入角色暱稱（預設：本尊）" class="flex-1 px-3 py-1.5 text-xs sm:text-sm font-bold rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+
+          <!-- Step 2: 21 Classes Grid -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">2. 選擇本尊主修職業（6 大系全 21 職）</span>
+              <span class="text-[11px] text-slate-400">之後隨時可新增分身或切換職業</span>
+            </div>
+            <div class="space-y-3.5">
+              ${gridHtml}
+            </div>
+          </div>
+        </div>
+
+        <div class="px-4 sm:px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 rounded-b-2xl flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0">
+          <button type="button" onclick="MabiSync.openSyncModal()" class="text-left text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:underline">
+            ☁️ 已有他機同步代碼或 JSON 備份？點此直接匯入還原
+          </button>
+          <button type="button" id="btnCompleteOnboarding" onclick="MabiSync.completeOnboarding()" ${
+            selectedCls ? '' : 'disabled'
+          } class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all shrink-0 ${
+      selectedCls
+        ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-md cursor-pointer'
+        : 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+    }">
+            ${
+              selectedCls
+                ? `🚀 以「${escapeHtml(selectedCls.name)}」開始 → 前往符文配裝`
+                : '👆 請先點選上方任一職業'
+            }
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function openOnboardingModal() {
+    onboardingSelectedClassId = null;
+    ensureOnboardingModalMounted();
+    const el = document.getElementById('onboardingModal');
+    if (el) el.classList.remove('hidden');
+  }
+
+  function selectOnboardingClass(classId) {
+    onboardingSelectedClassId = classId;
+    renderOnboardingModal();
+  }
+
+  function completeOnboarding() {
+    if (!onboardingSelectedClassId) {
+      showToast('請先選擇您的本尊職業', 'amber');
+      return;
+    }
+    const rawName = document.getElementById('onboardCharNameInput')?.value || '';
+    const charName = rawName.trim() || '本尊';
+    const cls = window.MabiRunesData?.findClassById(onboardingSelectedClassId);
+
+    state.characters = [
+      {
+        id: 'c_main',
+        name: charName,
+        tag: '本尊',
+        classId: onboardingSelectedClassId,
+      },
+    ];
+    state.selectedCharId = 'c_main';
+    state.charRunes = {};
+    state.charClassRunes = {};
+    state.charRuneParams = {};
+    if (cls?.defaultWeights) {
+      state.charRuneParams.c_main = {
+        baseCritRate: 25,
+        baseCritDmg: 150,
+        multiWeight: cls.defaultWeights.multi,
+        burstWeight: cls.defaultWeights.burst,
+      };
+    }
+    state.onboardingCompleted = true;
+    saveState({ immediateCloud: true });
+
+    closeModal('onboardingModal');
+
+    // Redirect to runes.html (on https://an-li.tw/mabi_mobile_support/ -> https://an-li.tw/mabi_mobile_support/runes.html)
+    const path = window.location.pathname || '';
+    const isAlreadyOnRunesPage =
+      path.endsWith('/runes.html') ||
+      path.endsWith('\\runes.html') ||
+      path.endsWith('runes.html') ||
+      Boolean(document.getElementById('runeCharStrip'));
+
+    if (!isAlreadyOnRunesPage) {
+      window.location.href = './runes.html';
+    } else {
+      notifyStateListeners('onboarding');
+      showToast(`歡迎！已設定本尊「${charName}（${cls ? cls.name : onboardingSelectedClassId}）」`, 'emerald');
+    }
   }
 
   // ===========================================================================
@@ -1191,6 +1493,10 @@
       console.info(`[MabiSync] Seamlessly migrated state from ${migratedFrom} -> ${STORAGE_KEY}`);
     }
 
+    if (!state.onboardingCompleted) {
+      openOnboardingModal();
+    }
+
     // Cross-tab live synchronization when index.html and runes.html are open together
     if (!window.__mabiSyncStorageBound) {
       window.__mabiSyncStorageBound = true;
@@ -1201,6 +1507,7 @@
             if (Number(incoming?.updatedAt || 0) !== Number(state?.updatedAt || 0)) {
               state = ensureBaseStateIntegrity(incoming);
               applyTheme();
+              if (state.onboardingCompleted) closeModal('onboardingModal');
               notifyStateListeners('storage');
             }
           } catch (_) {}
@@ -1268,6 +1575,10 @@
     pullFromCloudManual,
     exportJsonBackup,
     importJsonBackup,
+    resetToCleanStart,
+    openOnboardingModal,
+    selectOnboardingClass,
+    completeOnboarding,
     getSyncConfig: () => syncConfig,
     getSyncStatus: () => ({ status: syncStatus, message: syncMessage }),
   };
