@@ -476,8 +476,47 @@
       merged.migratedTasksV2_202612 = true;
     }
 
-    if (Number(merged.version || 0) < 9) {
-      merged.version = 9;
+    // One-time task update (2026-12 v3): add multi-count weekly tasks 黑色坑洞 (13次) & 召喚結界 (7次)
+    if (!merged.migratedTasksV3_BlackHoleBarrier && Array.isArray(merged.tasks)) {
+      const existingBlackHole = merged.tasks.find(
+        (t) => t && (t.id === 't_w9' || String(t.title || '').includes('黑色坑洞'))
+      );
+      if (!existingBlackHole) {
+        merged.tasks.push({
+          id: 't_w9',
+          type: 'weekly',
+          title: '黑色坑洞',
+          maxCount: 13,
+          npc: '各狩獵場隨機出現（除狼之森林外）',
+          content: '每週共 13 次探險獎勵（符文／寶石／裝備戰利品）',
+          note: '亦可開啟無主的黑色坑洞戰利品扣次，每週一 06:00 重置',
+        });
+      } else if (!existingBlackHole.maxCount || Number(existingBlackHole.maxCount) < 2) {
+        existingBlackHole.maxCount = 13;
+      }
+
+      const existingBarrier = merged.tasks.find(
+        (t) => t && (t.id === 't_w10' || String(t.title || '').includes('召喚結界'))
+      );
+      if (!existingBarrier) {
+        merged.tasks.push({
+          id: 't_w10',
+          type: 'weekly',
+          title: '召喚結界',
+          maxCount: 7,
+          npc: '各狩獵場每整點出現（不祥的召喚結界）',
+          content: '每週共 7 次首領戰利品（符文／寶石等）',
+          note: '亦可開啟無主的召喚結界戰利品扣次，每週一 06:00 重置',
+        });
+      } else if (!existingBarrier.maxCount || Number(existingBarrier.maxCount) < 2) {
+        existingBarrier.maxCount = 7;
+      }
+
+      merged.migratedTasksV3_BlackHoleBarrier = true;
+    }
+
+    if (Number(merged.version || 0) < 10) {
+      merged.version = 10;
     }
 
     return applyNormalizers(merged);

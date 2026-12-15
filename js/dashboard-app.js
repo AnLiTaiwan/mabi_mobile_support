@@ -41,6 +41,7 @@
     if (!Array.isArray(merged.tasks)) {
       merged.tasks = window.MabiSync.deepClone(DEFAULT_TASKS);
       merged.migratedTasksV2_202612 = true;
+      merged.migratedTasksV3_BlackHoleBarrier = true;
     }
     if (!Array.isArray(merged.items) || merged.items.length === 0) {
       merged.items = window.MabiSync.deepClone(DEFAULT_ITEMS);
@@ -247,16 +248,82 @@
   // ===========================================================================
   // 4. View 1 & View 2: Single-Char Focus List & All-Char Overview Matrix
   // ===========================================================================
-  function isTaskChecked(charId, taskId) {
-    return Boolean(state.checks?.[charId]?.[taskId]);
+  function findTaskById(taskId) {
+    return state?.tasks?.find((t) => t && t.id === taskId) || null;
+  }
+
+  function getTaskMaxCount(taskOrId) {
+    const t = typeof taskOrId === 'object' ? taskOrId : findTaskById(taskOrId);
+    const n = Math.floor(Number(t?.maxCount) || 1);
+    return Math.max(1, Math.min(99, n));
+  }
+
+  function getTaskCount(charId, taskOrId) {
+    const t = typeof taskOrId === 'object' ? taskOrId : findTaskById(taskOrId);
+    if (!t) return 0;
+    const max = getTaskMaxCount(t);
+    const raw = state?.checks?.[charId]?.[t.id];
+    if (raw === true) return max;
+    if (typeof raw === 'number' && Number.isFinite(raw)) {
+      return Math.max(0, Math.min(max, Math.floor(raw)));
+    }
+    return 0;
+  }
+
+  function isTaskChecked(charId, taskOrId) {
+    const t = typeof taskOrId === 'object' ? taskOrId : findTaskById(taskOrId);
+    if (!t) return Boolean(state?.checks?.[charId]?.[taskOrId]);
+    return getTaskCount(charId, t) >= getTaskMaxCount(t);
+  }
+
+  function setTaskCount(charId, taskId, nextVal) {
+    const t = findTaskById(taskId);
+    if (!t) return;
+    const max = getTaskMaxCount(t);
+    const clamped = Math.max(0, Math.min(max, Math.floor(Number(nextVal) || 0)));
+    if (!state.checks[charId]) state.checks[charId] = {};
+    if (clamped <= 0) {
+      delete state.checks[charId][taskId];
+    } else if (max <= 1) {
+      state.checks[charId][taskId] = true;
+    } else {
+      state.checks[charId][taskId] = clamped;
+    }
+    saveState();
+    renderAll();
+  }
+
+  function adjustTaskCount(charId, taskId, delta) {
+    const t = findTaskById(taskId);
+    if (!t) return;
+    const cur = getTaskCount(charId, t);
+    setTaskCount(charId, taskId, cur + Number(delta || 0));
   }
 
   function toggleCheck(charId, taskId) {
-    if (!state.checks[charId]) state.checks[charId] = {};
-    if (state.checks[charId][taskId]) delete state.checks[charId][taskId];
-    else state.checks[charId][taskId] = true;
-    saveState();
-    renderAll();
+    const t = findTaskById(taskId);
+    if (!t) {
+      if (!state.checks[charId]) state.checks[charId] = {};
+      if (state.checks[charId][taskId]) delete state.checks[charId][taskId];
+      else state.checks[charId][taskId] = true;
+      saveState();
+      renderAll();
+      return;
+    }
+    const max = getTaskMaxCount(t);
+    const cur = getTaskCount(charId, t);
+    setTaskCount(charId, taskId, cur >= max ? 0 : max);
+  }
+
+  function handleTaskRowClick(charId, taskId) {
+    const t = findTaskById(taskId);
+    const max = getTaskMaxCount(t);
+    if (max > 1) {
+      const cur = getTaskCount(charId, t);
+      if (cur < max) setTaskCount(charId, taskId, cur + 1);
+      return;
+    }
+    toggleCheck(charId, taskId);
   }
 
   function setTaskTypeFilter(filter) {
@@ -275,7 +342,8 @@
     if (!state.checks[cid]) state.checks[cid] = {};
     const visibleTasks = state.tasks.filter((t) => taskTypeFilter === 'all' || t.type === taskTypeFilter);
     visibleTasks.forEach((t) => {
-      if (checked) state.checks[cid][t.id] = true;
+      const max = getTaskMaxCount(t);
+      if (checked) state.checks[cid][t.id] = max > 1 ? max : true;
       else delete state.checks[cid][t.id];
     });
     saveState();
@@ -289,13 +357,23 @@
   function calcCharProgress(charId) {
     const dailyTasks = state.tasks.filter((t) => t.type === 'daily');
     const weeklyTasks = state.tasks.filter((t) => t.type === 'weekly');
-    const dailyDone = dailyTasks.filter((t) => isTaskChecked(charId, t.id)).length;
-    const weeklyDone = weeklyTasks.filter((t) => isTaskChecked(charId, t.id)).length;
+    const dailyDone = dailyTasks.filter((t) => isTaskChecked(charId, t)).length;
+    const weeklyDone = weeklyTasks.filter((t) => isTaskChecked(charId, t)).length;
+    const dailyRatioSum = dailyTasks.reduce(
+      (acc, t) => acc + getTaskCount(charId, t) / getTaskMaxCount(t),
+      0
+    );
+    const weeklyRatioSum = weeklyTasks.reduce(
+      (acc, t) => acc + getTaskCount(charId, t) / getTaskMaxCount(t),
+      0
+    );
     return {
       dailyDone,
       dailyTotal: dailyTasks.length,
+      dailyPct: dailyTasks.length ? Math.round((dailyRatioSum / dailyTasks.length) * 100) : 100,
       weeklyDone,
       weeklyTotal: weeklyTasks.length,
+      weeklyPct: weeklyTasks.length ? Math.round((weeklyRatioSum / weeklyTasks.length) * 100) : 100,
     };
   }
 
@@ -322,8 +400,8 @@
           const isSelected = c.id === state.selectedCharId;
           const cls = window.MabiRunesData?.findClassById(c.classId || 'warrior');
           const p = calcCharProgress(c.id);
-          const dPct = p.dailyTotal ? Math.round((p.dailyDone / p.dailyTotal) * 100) : 100;
-          const wPct = p.weeklyTotal ? Math.round((p.weeklyDone / p.weeklyTotal) * 100) : 100;
+          const dPct = p.dailyPct;
+          const wPct = p.weeklyPct;
           return `
             <button type="button" aria-pressed="${isSelected}" onclick="selectCharacter('${c.id}')" class="snap-start shrink-0 w-44 sm:w-48 text-left p-2.5 px-card ${
               isSelected ? 'px-card-active' : ''
@@ -365,7 +443,7 @@
     const cid = state.selectedCharId;
     const filtered = state.tasks.filter((t) => {
       if (taskTypeFilter !== 'all' && t.type !== taskTypeFilter) return false;
-      if (state.settings.hideCompleted && isTaskChecked(cid, t.id)) return false;
+      if (state.settings.hideCompleted && isTaskChecked(cid, t)) return false;
       return true;
     });
 
@@ -385,30 +463,61 @@
 
     listEl.innerHTML = filtered
       .map((t) => {
-        const done = isTaskChecked(cid, t.id);
+        const max = getTaskMaxCount(t);
+        const count = getTaskCount(cid, t);
+        const done = count >= max;
+        const isMulti = max > 1;
+        const pct = Math.round((count / max) * 100);
         const isDaily = t.type === 'daily';
         const badgeCls = isDaily ? 'px-badge px-tone-primary' : 'px-badge px-tone-gold';
         const weekdayBadgeHtml = isWeekdayDungeonTask(t)
           ? `<span class="text-[11px] px-1.5 py-0.5 shrink-0 px-badge px-tone-teal">${escapeHtml(todayDungeon.fullLabel)}</span>`
           : '';
+        const countBadgeHtml = isMulti
+          ? `<span class="text-[11px] px-1.5 py-0.5 shrink-0 font-mono px-badge ${
+              done ? 'px-tone-primary' : count > 0 ? 'px-tone-gold' : 'px-tone-info'
+            }">${count} / ${max} 次</span>`
+          : '';
+        const multiControlsHtml = isMulti
+          ? `
+            <div class="mt-2 space-y-1.5" onclick="event.stopPropagation()">
+              <div class="px-gauge-track px-gauge-track-sm">
+                <div class="px-gauge-fill ${done ? 'bg-mana' : 'bg-gold'}" style="width:${pct}%"></div>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="adjustTaskCount('${cid}', '${t.id}', -1)" ${count <= 0 ? 'disabled' : ''} aria-label="減少 ${escapeHtml(t.title)} 1 次" class="px-btn px-btn-neutral px-2.5 py-1 text-xs font-mono font-extrabold">−1</button>
+                <button type="button" onclick="adjustTaskCount('${cid}', '${t.id}', 1)" ${done ? 'disabled' : ''} aria-label="新增 ${escapeHtml(t.title)} 1 次" class="px-btn px-btn-primary px-3 py-1 text-xs font-mono font-extrabold">+1 次</button>
+                <span class="text-xs font-mono font-bold ${done ? 'text-mana-ink' : count > 0 ? 'text-gold-ink' : 'text-ink-muted'} px-1">${
+                  done ? `已完成 (${count}/${max})` : `已累積 ${count} / ${max} 次`
+                }</span>
+                <button type="button" onclick="setTaskCount('${cid}', '${t.id}', ${done ? 0 : max})" class="px-btn ${
+                  done ? 'px-btn-neutral' : 'px-btn-gold-soft'
+                } px-2 py-1 text-[11px] font-bold ml-auto">${done ? '↺ 歸零' : `✓ 全滿(${max})`}</button>
+              </div>
+            </div>
+          `
+          : '';
+
         return `
-          <div role="checkbox" tabindex="0" aria-checked="${done}" onclick="toggleCheck('${cid}', '${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleCheck('${cid}','${t.id}');}" class="cursor-pointer select-none p-3 sm:p-3.5 flex items-start gap-3 ${
+          <div role="checkbox" tabindex="0" aria-checked="${done ? 'true' : isMulti && count > 0 ? 'mixed' : 'false'}" onclick="handleTaskRowClick('${cid}', '${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleTaskRowClick('${cid}','${t.id}');}" class="cursor-pointer select-none p-3 sm:p-3.5 flex items-start gap-3 ${
             done ? 'px-card-muted opacity-75' : 'px-card'
           }">
-            <div class="mt-0.5 w-6 h-6 border-2 border-line-strong flex items-center justify-center shrink-0 ${
-              done ? 'bg-mana-btn text-white' : 'bg-field'
+            <div onclick="event.stopPropagation(); toggleCheck('${cid}', '${t.id}')" title="${done ? '點擊歸零' : '點擊直接全滿'}" class="mt-0.5 w-6 h-6 border-2 border-line-strong flex items-center justify-center shrink-0 ${
+              done ? 'bg-mana-btn text-white' : count > 0 ? 'bg-gold/20 text-gold-ink' : 'bg-field'
             }">
-              ${done ? '<span class="text-xs font-extrabold">✓</span>' : ''}
+              ${done ? '<span class="text-xs font-extrabold">✓</span>' : isMulti && count > 0 ? `<span class="text-[10px] font-mono font-extrabold">${count}</span>` : ''}
             </div>
             <div class="flex-1 min-w-0">
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="text-[10px] px-1.5 py-0.5 shrink-0 ${badgeCls}">${isDaily ? '每日' : '每週'}</span>
                 <span class="text-sm font-extrabold ${done ? 'line-through text-ink-muted' : 'text-ink'}">${escapeHtml(t.title)}</span>
+                ${countBadgeHtml}
                 ${weekdayBadgeHtml}
               </div>
               ${t.npc ? `<div class="text-xs text-ink-sub mt-1">📍 ${escapeHtml(t.npc)}</div>` : ''}
               ${t.content ? `<div class="text-xs text-ink mt-0.5">${escapeHtml(t.content)}</div>` : ''}
               ${t.note ? `<div class="text-[11px] text-ink-muted mt-1">💡 ${escapeHtml(t.note)}</div>` : ''}
+              ${multiControlsHtml}
             </div>
             <button type="button" onclick="event.stopPropagation(); openTaskModalAndEdit('${t.id}')" aria-label="編輯任務 ${escapeHtml(t.title)}" class="px-btn px-btn-neutral px-2 py-1 text-xs shrink-0" title="編輯任務">
               ✎
@@ -432,7 +541,7 @@
           .map((c) => {
             const p = calcCharProgress(c.id);
             return `
-              <th class="px-2.5 py-2 text-center min-w-[92px]">
+              <th class="px-2.5 py-2 text-center min-w-[108px]">
                 <div class="font-extrabold text-ink truncate">${escapeHtml(c.name)}</div>
                 <div class="text-[10px] font-mono text-ink-muted mt-0.5">日${p.dailyDone}/${p.dailyTotal}・週${p.weeklyDone}/${p.weeklyTotal}</div>
               </th>
@@ -452,24 +561,44 @@
 
     bodyEl.innerHTML = filtered
       .map((t) => {
+        const max = getTaskMaxCount(t);
+        const isMulti = max > 1;
         const isDaily = t.type === 'daily';
         const badgeCls = isDaily ? 'px-badge px-tone-primary' : 'px-badge px-tone-gold';
         const weekdayBadgeHtml = isWeekdayDungeonTask(t)
           ? `<div class="mt-0.5"><span class="text-[10px] px-1.5 py-0.5 px-badge px-tone-teal">${escapeHtml(todayDungeon.fullLabel)}</span></div>`
           : '';
+        const multiMaxBadgeHtml = isMulti
+          ? `<span class="text-[10px] px-1 shrink-0 font-mono px-badge px-tone-info">共${max}次</span>`
+          : '';
         return `
           <tr class="px-table-row">
             <td class="sticky left-0 z-10 px-table-sticky px-3 py-2.5">
-              <div class="flex items-center gap-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
                 <span class="text-[10px] px-1.5 shrink-0 ${badgeCls}">${isDaily ? '日' : '週'}</span>
                 <span class="text-xs font-bold leading-snug">${escapeHtml(t.title)}</span>
+                ${multiMaxBadgeHtml}
               </div>
               ${weekdayBadgeHtml}
               ${t.npc ? `<div class="text-[10px] text-ink-muted truncate mt-0.5">${escapeHtml(t.npc)}</div>` : ''}
             </td>
             ${state.characters
               .map((c) => {
-                const done = isTaskChecked(c.id, t.id);
+                const count = getTaskCount(c.id, t);
+                const done = count >= max;
+                if (isMulti) {
+                  return `
+                    <td class="px-1.5 py-2 text-center">
+                      <div class="inline-flex items-center gap-0.5">
+                        <button type="button" aria-label="減少 ${escapeHtml(c.name)} ${escapeHtml(t.title)} 1 次" onclick="adjustTaskCount('${c.id}', '${t.id}', -1)" ${count <= 0 ? 'disabled' : ''} class="px-btn px-btn-neutral w-6 h-8 text-xs font-mono font-extrabold">−</button>
+                        <span class="inline-flex items-center justify-center px-1.5 h-8 min-w-[46px] text-[11px] font-mono font-extrabold ${
+                          done ? 'px-badge px-tone-primary' : count > 0 ? 'px-badge px-tone-gold' : 'px-slot text-ink-muted'
+                        }">${done ? `✓${count}` : `${count}/${max}`}</span>
+                        <button type="button" aria-label="新增 ${escapeHtml(c.name)} ${escapeHtml(t.title)} 1 次" onclick="adjustTaskCount('${c.id}', '${t.id}', 1)" ${done ? 'disabled' : ''} class="px-btn px-btn-primary w-6 h-8 text-xs font-mono font-extrabold">+</button>
+                      </div>
+                    </td>
+                  `;
+                }
                 return `
                   <td class="px-2 py-2 text-center">
                     <button type="button" aria-label="${escapeHtml(c.name)} ${escapeHtml(t.title)}" aria-pressed="${done}" onclick="toggleCheck('${c.id}', '${t.id}')" class="px-btn ${
@@ -914,6 +1043,8 @@
     document.getElementById('editTaskId').value = '';
     document.getElementById('taskTitleInput').value = '';
     document.getElementById('taskTypeInput').value = 'daily';
+    const maxInput = document.getElementById('taskMaxCountInput');
+    if (maxInput) maxInput.value = '1';
     document.getElementById('taskNpcInput').value = '';
     document.getElementById('taskContentInput').value = '';
     document.getElementById('taskNoteInput').value = '';
@@ -927,6 +1058,8 @@
     document.getElementById('editTaskId').value = t.id;
     document.getElementById('taskTitleInput').value = t.title;
     document.getElementById('taskTypeInput').value = t.type;
+    const maxInput = document.getElementById('taskMaxCountInput');
+    if (maxInput) maxInput.value = String(getTaskMaxCount(t));
     document.getElementById('taskNpcInput').value = t.npc || '';
     document.getElementById('taskContentInput').value = t.content || '';
     document.getElementById('taskNoteInput').value = t.note || '';
@@ -938,17 +1071,36 @@
     const id = document.getElementById('editTaskId').value;
     const title = document.getElementById('taskTitleInput').value.trim();
     const type = document.getElementById('taskTypeInput').value;
+    const rawMax = Number(document.getElementById('taskMaxCountInput')?.value || 1);
+    const maxCount = Math.max(1, Math.min(99, Math.floor(rawMax || 1)));
     const npc = document.getElementById('taskNpcInput').value.trim();
     const content = document.getElementById('taskContentInput').value.trim();
     const note = document.getElementById('taskNoteInput').value.trim();
     if (!title) return showToast('請輸入任務名稱', 'rose');
 
+    const payload = maxCount > 1
+      ? { id: id || 't_' + Date.now(), type, title, maxCount, npc, content, note }
+      : { id: id || 't_' + Date.now(), type, title, npc, content, note };
+
     if (id) {
       const idx = state.tasks.findIndex((x) => x.id === id);
-      if (idx !== -1) state.tasks[idx] = { id, type, title, npc, content, note };
+      if (idx !== -1) state.tasks[idx] = payload;
+      // Clamp any existing character counts if maxCount changed
+      Object.keys(state.checks || {}).forEach((cid) => {
+        if (!state.checks[cid] || state.checks[cid][id] === undefined) return;
+        const cur = state.checks[cid][id];
+        if (maxCount <= 1) {
+          if (cur) state.checks[cid][id] = true;
+          else delete state.checks[cid][id];
+        } else if (cur === true) {
+          state.checks[cid][id] = maxCount;
+        } else if (typeof cur === 'number' && cur > maxCount) {
+          state.checks[cid][id] = maxCount;
+        }
+      });
       showToast('已更新任務內容', 'emerald');
     } else {
-      state.tasks.push({ id: 't_' + Date.now(), type, title, npc, content, note });
+      state.tasks.push(payload);
       showToast(`已新增任務「${title}」`, 'emerald');
     }
     saveState();
@@ -987,8 +1139,12 @@
     const todayDungeon = getTodayWeekdayDungeonInfo(state.settings);
     document.getElementById('taskModalList').innerHTML = state.tasks
       .map((t, idx) => {
+        const max = getTaskMaxCount(t);
         const isDaily = t.type === 'daily';
         const badgeCls = isDaily ? 'px-badge px-tone-primary' : 'px-badge px-tone-gold';
+        const multiBadgeHtml = max > 1
+          ? `<span class="text-[10px] px-1.5 shrink-0 font-mono px-badge px-tone-info">共 ${max} 次</span>`
+          : '';
         const weekdayBadgeHtml = isWeekdayDungeonTask(t)
           ? `<span class="text-[10px] px-1.5 shrink-0 px-badge px-tone-teal">${escapeHtml(todayDungeon.fullLabel)}</span>`
           : '';
@@ -998,6 +1154,7 @@
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="text-[10px] px-1.5 shrink-0 ${badgeCls}">${isDaily ? '每日' : '每週'}</span>
                 <span class="font-bold truncate">${escapeHtml(t.title)}</span>
+                ${multiBadgeHtml}
                 ${weekdayBadgeHtml}
               </div>
               ${t.npc ? `<div class="text-[11px] text-ink-muted truncate mt-0.5">${escapeHtml(t.npc)}</div>` : ''}
@@ -1299,6 +1456,11 @@
     toggleHideCompleted,
     checkAllForSelectedChar,
     toggleCheck,
+    getTaskMaxCount,
+    getTaskCount,
+    setTaskCount,
+    adjustTaskCount,
+    handleTaskRowClick,
     openCharModal,
     addCharacter,
     updateCharacter,

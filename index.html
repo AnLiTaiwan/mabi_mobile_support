@@ -263,12 +263,13 @@
             <button type="button" id="btnCancelTaskEdit" onclick="resetTaskForm()" class="hidden text-xs font-bold text-ink-muted hover:underline">取消編輯</button>
           </div>
           <input type="hidden" id="editTaskId" />
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
             <input type="text" id="taskTitleInput" placeholder="任務名稱（必填）" class="sm:col-span-2 px-3 py-1.5 text-xs sm:text-sm px-input" />
             <select id="taskTypeInput" aria-label="任務重置週期" class="px-3 py-1.5 text-xs sm:text-sm px-input">
               <option value="daily">每日重置</option>
               <option value="weekly">每週重置</option>
             </select>
+            <input type="number" id="taskMaxCountInput" min="1" max="99" value="1" aria-label="目標完成次數" placeholder="次數(預設1)" title="目標完成次數（預設 1 次，如黑色坑洞 13 次、召喚結界 7 次）" class="px-3 py-1.5 text-xs sm:text-sm font-mono px-input" />
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <input type="text" id="taskNpcInput" placeholder="NPC 與地圖位置（選填）" class="px-3 py-1.5 text-xs px-input" />
