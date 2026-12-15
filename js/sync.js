@@ -399,8 +399,85 @@
       merged.removedOfflineCraftTaskV1 = true;
     }
 
-    if (Number(merged.version || 0) < 8) {
-      merged.version = 8;
+    // One-time task update (2026-12): add daily 週幾地下城, rename t_w6 to 深淵, add 團隊副本 & 會員兼職
+    if (!merged.migratedTasksV2_202612 && Array.isArray(merged.tasks)) {
+      const hasWeekdayDungeon = merged.tasks.some(
+        (t) => t && (t.id === 't_d_weekday' || String(t.title || '').includes('週幾地下城'))
+      );
+      if (!hasWeekdayDungeon) {
+        const weekdayTask = {
+          id: 't_d_weekday',
+          type: 'daily',
+          title: '週幾地下城',
+          npc: '選單 → 兼職 → 週幾地下城（Lv.32+）',
+          content: '一四：閃耀洞穴(金幣)｜二五：璀璨宅邸(寶石)｜三六：燦爛遺跡(再燃燒催化劑)｜日：三選一',
+          note: '每日限入場 1 次（06:00 換日），可用金幣額外領最多 3 次戰利品',
+        };
+        let lastDailyIdx = -1;
+        merged.tasks.forEach((t, i) => {
+          if (t && t.type === 'daily') lastDailyIdx = i;
+        });
+        if (lastDailyIdx >= 0) {
+          merged.tasks.splice(lastDailyIdx + 1, 0, weekdayTask);
+        } else {
+          merged.tasks.unshift(weekdayTask);
+        }
+      }
+
+      const legacyAbyss = merged.tasks.find(
+        (t) => t && (t.id === 't_w6' || String(t.title || '').includes('高獎勵週常'))
+      );
+      if (legacyAbyss) {
+        if (String(legacyAbyss.title || '').includes('高獎勵週常')) {
+          legacyAbyss.title = '深淵';
+          if (!legacyAbyss.npc || legacyAbyss.npc === '每週副本入口') {
+            legacyAbyss.npc = '選單 → 深淵（Lv.65+）';
+          }
+          if (!legacyAbyss.content || legacyAbyss.content === '賺金幣、零件與分身自用魔力石') {
+            legacyAbyss.content = '每週 3 次通關戰利品＋領每週結算獎勵（化石袋／特殊貨幣）';
+          }
+          if (!legacyAbyss.note || legacyAbyss.note === '依各分身戰力挑打得過的難度') {
+            legacyAbyss.note = '每週一 06:00 重置，依各分身戰力挑戰最高難度';
+          }
+        }
+      } else if (!merged.tasks.some((t) => t && String(t.title || '').trim() === '深淵')) {
+        merged.tasks.push({
+          id: 't_w6',
+          type: 'weekly',
+          title: '深淵',
+          npc: '選單 → 深淵（Lv.65+）',
+          content: '每週 3 次通關戰利品＋領每週結算獎勵（化石袋／特殊貨幣）',
+          note: '每週一 06:00 重置，依各分身戰力挑戰最高難度',
+        });
+      }
+
+      if (!merged.tasks.some((t) => t && (t.id === 't_w7' || String(t.title || '').trim() === '團隊副本'))) {
+        merged.tasks.push({
+          id: 't_w7',
+          type: 'weekly',
+          title: '團隊副本',
+          npc: '選單 → 團隊副本',
+          content: '格里斯貝恩／塔巴勒塔斯（每角色每週 1 次通關戰利品）',
+          note: '各難度共用每週 1 次獎勵次數，每週一 06:00 重置',
+        });
+      }
+
+      if (!merged.tasks.some((t) => t && (t.id === 't_w8' || String(t.title || '').trim() === '會員兼職'))) {
+        merged.tasks.push({
+          id: 't_w8',
+          type: 'weekly',
+          title: '會員兼職',
+          npc: '選單 → 兼職（生活會員專屬）',
+          content: '每角色每週 1 次 → 會員兼職謝禮箱（金塊／金幣）',
+          note: '謝禮箱可存入公用保管箱集中給本尊，每週一 06:00 重置',
+        });
+      }
+
+      merged.migratedTasksV2_202612 = true;
+    }
+
+    if (Number(merged.version || 0) < 9) {
+      merged.version = 9;
     }
 
     return applyNormalizers(merged);
