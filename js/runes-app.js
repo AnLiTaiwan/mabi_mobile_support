@@ -18,7 +18,11 @@
   let presetShowAllSeasons = false;
   let presetSortMode = 'default';    // 'default' | 'owned' | 'mult'
   let top3IncludeCrossSeason = true; // Default ON: allow S0 carryovers (e.g. 絢爛, 狂戰士面甲) in S1 Top 3
-  let ownedViewFilter = 'all';       // 'all' | 'owned' | 'pinned'
+  let ownedViewFilter = 'all';       // 'all' | 'owned' | 'unowned' | 'pinned'
+  let ownedSeasonFilter = 'ALL';     // 'ALL' | 'S0_S1' | 'S0' | 'S1' | 'S2' (default ALL: cross-season!)
+  let ownedSlotFilter = 'all';       // 'all' | 'weapon' | 'emblem' | 'armor' | 'accessory'
+  let ownedRarityFilter = 'all';     // 'all' | 'mythic' | 'legendary' | 'unique'
+  let ownedTagFilter = 'all';        // 'all' | '覺醒系' | '缺陷永恆' | '團本' | '侵蝕夜祝' | '追擊連擊'
   const top3CacheByChar = {};        // In-memory per-character Top 3 result cache
 
   // ===========================================================================
@@ -1821,8 +1825,134 @@
   }
 
   function setOwnedViewFilter(mode) {
-    ownedViewFilter = mode === 'owned' || mode === 'pinned' ? mode : 'all';
+    ownedViewFilter =
+      mode === 'owned' || mode === 'unowned' || mode === 'pinned' ? mode : 'all';
     renderTop3Tab(false);
+  }
+
+  function setOwnedSeasonFilter(seasonMode) {
+    const valid = ['ALL', 'S0_S1', 'S0', 'S1', 'S2'];
+    ownedSeasonFilter = valid.includes(seasonMode) ? seasonMode : 'ALL';
+    renderTop3Tab(false);
+  }
+
+  function setOwnedAttrFilter(kind, val) {
+    if (kind === 'slot') ownedSlotFilter = val || 'all';
+    else if (kind === 'rarity') ownedRarityFilter = val || 'all';
+    else if (kind === 'tag') ownedTagFilter = val || 'all';
+    renderTop3Tab(false);
+  }
+
+  function resetOwnedFilters() {
+    ownedSeasonFilter = 'ALL';
+    ownedViewFilter = 'all';
+    ownedSlotFilter = 'all';
+    ownedRarityFilter = 'all';
+    ownedTagFilter = 'all';
+    const searchEl = document.getElementById('ownedRuneSearch');
+    if (searchEl) searchEl.value = '';
+    const slotEl = document.getElementById('ownedSlotFilter');
+    if (slotEl) slotEl.value = 'all';
+    const rarEl = document.getElementById('ownedRarityFilter');
+    if (rarEl) rarEl.value = 'all';
+    const tagEl = document.getElementById('ownedTagFilter');
+    if (tagEl) tagEl.value = 'all';
+    renderTop3Tab(false);
+  }
+
+  function matchesRuneTagFilter(r, tagFilter) {
+    if (!tagFilter || tagFilter === 'all') return true;
+    const tags = r.tags || [];
+    if (tagFilter === '覺醒系') {
+      return tags.includes('覺醒') || tags.includes('覺醒套');
+    }
+    if (tagFilter === '缺陷永恆') {
+      return tags.includes('缺陷') || tags.includes('永恆');
+    }
+    if (tagFilter === '侵蝕夜祝') {
+      return (
+        tags.includes('侵蝕套') ||
+        tags.includes('侵蝕核心') ||
+        tags.includes('夜之祝福')
+      );
+    }
+    if (tagFilter === '團本') {
+      return tags.includes('團本');
+    }
+    if (tagFilter === '追擊連擊') {
+      const st = r.stats || {};
+      const desc = String(r.desc || '');
+      return (
+        tags.some((t) => t.includes('追擊') || t.includes('連擊') || t.includes('多段')) ||
+        Number(st.addHitRate || 0) > 0 ||
+        Number(st.addDmg || 0) > 0 ||
+        Number(st.multiDmg || 0) > 0 ||
+        desc.includes('追加打擊') ||
+        desc.includes('追擊') ||
+        desc.includes('連擊')
+      );
+    }
+    return true;
+  }
+
+  function getOwnedChecklistSeasonPriority() {
+    if (seasonFilter === 'S2') return { S2: 0, S1: 1, S0: 2 };
+    if (seasonFilter === 'S0') return { S0: 0, S1: 1, S2: 2 };
+    return { S1: 0, S0: 1, S2: 2 };
+  }
+
+  function getFilteredOwnedChecklistPool(char, cls) {
+    const ownedSet = getCharOwnedSet(char?.id);
+    const pinnedSet = getCharPinnedSet(char?.id);
+    const kw = (document.getElementById('ownedRuneSearch')?.value || '').trim().toLowerCase();
+    const seasonRank = getOwnedChecklistSeasonPriority();
+    const rarityRank = { mythic: 0, legendary: 1, unique: 2 };
+
+    // Full cross-season base pool applicable to this character's active class
+    const classApplicable = Data.OFFICIAL_RUNES.filter(
+      (r) => r.slot !== 'accessory' || r.classId === cls.id
+    );
+
+    const filtered = classApplicable.filter((r) => {
+      if (ownedSeasonFilter === 'S0_S1') {
+        if (r.season !== 'S0' && r.season !== 'S1') return false;
+      } else if (ownedSeasonFilter !== 'ALL' && r.season !== ownedSeasonFilter) {
+        return false;
+      }
+      if (ownedSlotFilter !== 'all' && r.slot !== ownedSlotFilter) return false;
+      if (ownedRarityFilter !== 'all' && r.rarity !== ownedRarityFilter) return false;
+      if (!matchesRuneTagFilter(r, ownedTagFilter)) return false;
+
+      if (ownedViewFilter === 'owned' && !ownedSet.has(r.id)) return false;
+      if (ownedViewFilter === 'unowned' && ownedSet.has(r.id)) return false;
+      if (ownedViewFilter === 'pinned' && !pinnedSet.has(r.id)) return false;
+
+      if (
+        kw &&
+        !r.name.toLowerCase().includes(kw) &&
+        !(r.shortName || '').toLowerCase().includes(kw) &&
+        !(r.krName || '').toLowerCase().includes(kw) &&
+        !(r.desc || '').toLowerCase().includes(kw) &&
+        !String(r.season || '').toLowerCase().includes(kw) &&
+        !(r.tags || []).some((t) => t.toLowerCase().includes(kw)) &&
+        !formatRuneStatsBrief(r).toLowerCase().includes(kw)
+      ) {
+        return false;
+      }
+      return true;
+    });
+
+    const sorted = filtered
+      .map((r, idx) => ({ r, idx }))
+      .sort(
+        (a, b) =>
+          (seasonRank[a.r.season] ?? 9) - (seasonRank[b.r.season] ?? 9) ||
+          (rarityRank[a.r.rarity] ?? 9) - (rarityRank[b.r.rarity] ?? 9) ||
+          a.idx - b.idx
+      )
+      .map((x) => x.r);
+
+    return { classApplicable, filtered: sorted };
   }
 
   function updateWeightSlider(kind, val) {
@@ -1986,22 +2116,49 @@
     const char = getActiveChar();
     const cls = getActiveClass();
     if (!char) return;
+    const { filtered } = getFilteredOwnedChecklistPool(char, cls);
+    if (filtered.length === 0) {
+      Sync.showToast('目前篩選範圍內沒有可操作的符文', 'slate');
+      return;
+    }
     const set = getCharOwnedSet(char.id);
-    Data.OFFICIAL_RUNES.forEach((r) => {
-      if (seasonFilter !== 'ALL' && r.season !== seasonFilter) return;
-      if (r.slot === 'accessory' && r.classId !== cls.id) return;
-      if (flag) set.add(r.id);
-      else set.delete(r.id);
-    });
-    setCharOwnedSet(char.id, set);
-    Sync.saveState();
-    renderCharacterAndClassBar();
-    renderTop3Tab(false);
-    Sync.showToast(
-      flag
-        ? `已全選「${char.name}」在 ${seasonFilter === 'ALL' ? '全賽季' : seasonFilter} 的可用符文`
-        : `已清空「${char.name}」在 ${seasonFilter === 'ALL' ? '全賽季' : seasonFilter} 的持有標記`,
-      'slate'
+    if (flag) {
+      let added = 0;
+      filtered.forEach((r) => {
+        if (!set.has(r.id)) {
+          set.add(r.id);
+          added++;
+        }
+      });
+      setCharOwnedSet(char.id, set);
+      Sync.saveState();
+      renderCharacterAndClassBar();
+      renderTop3Tab(false);
+      Sync.showToast(
+        `已全選目前篩選範圍共 ${filtered.length} 顆符文（新增 ${added} 顆）`,
+        'emerald'
+      );
+      return;
+    }
+
+    const toRemove = filtered.filter((r) => set.has(r.id));
+    if (toRemove.length === 0) {
+      Sync.showToast('目前篩選範圍內尚無已持有的符文', 'slate');
+      return;
+    }
+
+    Sync.openConfirmModal(
+      '清空篩選持有標記',
+      `確定要移除「${char.name}」在目前篩選範圍內的 ${toRemove.length} 顆持有符文標記嗎？`,
+      () => {
+        const latestSet = getCharOwnedSet(char.id);
+        toRemove.forEach((r) => latestSet.delete(r.id));
+        setCharOwnedSet(char.id, latestSet);
+        Sync.saveState();
+        renderCharacterAndClassBar();
+        renderTop3Tab(false);
+        Sync.showToast(`已移除「${char.name}」在篩選範圍內的 ${toRemove.length} 顆持有標記`, 'slate');
+      }
     );
   }
 
@@ -2405,106 +2562,173 @@
     // Render cached Top 3 results for this specific character
     renderTop3ResultsArea();
 
-    // Owned view filter buttons
-    ['all', 'owned', 'pinned'].forEach((mode) => {
+    // Owned season filter buttons (default ALL = full cross-season S0+S1+S2)
+    ['ALL', 'S0_S1', 'S0', 'S1', 'S2'].forEach((sMode) => {
+      const btn = document.getElementById(`btnOwnedSeason_${sMode}`);
+      if (btn) {
+        const isAct = ownedSeasonFilter === sMode;
+        btn.className = `px-btn ${
+          isAct ? 'px-btn-primary' : 'px-btn-neutral'
+        } px-2 py-1 text-xs font-bold`;
+        btn.setAttribute('aria-pressed', String(isAct));
+      }
+    });
+
+    const kw = (document.getElementById('ownedRuneSearch')?.value || '').trim();
+    const { classApplicable, filtered: filteredPool } = getFilteredOwnedChecklistPool(char, cls);
+    const ownedApplicableCount = classApplicable.filter((r) => ownedSet.has(r.id)).length;
+    const pinnedApplicableCount = classApplicable.filter(
+      (r) => ownedSet.has(r.id) && pinnedSet.has(r.id)
+    ).length;
+
+    // Owned status filter buttons with live counts
+    const viewLabels = {
+      all: '全部',
+      owned: `✓ 已持有 (${ownedApplicableCount})`,
+      unowned: '未持有',
+      pinned: `🔒 必帶 (${pinnedApplicableCount})`,
+    };
+    ['all', 'owned', 'unowned', 'pinned'].forEach((mode) => {
       const btn = document.getElementById(`btnOwnedView_${mode}`);
       if (btn) {
         const isAct = ownedViewFilter === mode;
         btn.className = `px-btn ${
           isAct ? 'px-btn-primary' : 'px-btn-neutral'
-        } px-2.5 py-1 text-xs font-bold`;
+        } px-2 py-1 text-xs font-bold`;
         btn.setAttribute('aria-pressed', String(isAct));
+        btn.textContent = viewLabels[mode];
       }
     });
 
-    const kw = (document.getElementById('ownedRuneSearch')?.value || '').trim().toLowerCase();
+    // Sync select dropdown values & reset button visibility
+    const slotSel = document.getElementById('ownedSlotFilter');
+    if (slotSel && slotSel.value !== ownedSlotFilter) slotSel.value = ownedSlotFilter;
+    const rarSel = document.getElementById('ownedRarityFilter');
+    if (rarSel && rarSel.value !== ownedRarityFilter) rarSel.value = ownedRarityFilter;
+    const tagSel = document.getElementById('ownedTagFilter');
+    if (tagSel && tagSel.value !== ownedTagFilter) tagSel.value = ownedTagFilter;
 
-    // Checklist Pool: Current season universal + active class accessories (+ cross-season owned runes when enabled)
-    const seasonPool = Data.OFFICIAL_RUNES.filter((r) => {
-      if (r.slot === 'accessory' && r.classId !== cls.id) return false;
-      const inCurSeason = seasonFilter === 'ALL' || r.season === seasonFilter;
-      const isCrossOwned = top3IncludeCrossSeason && ownedSet.has(r.id);
-      if (!inCurSeason && !isCrossOwned) return false;
-      if (ownedViewFilter === 'owned' && !ownedSet.has(r.id)) return false;
-      if (ownedViewFilter === 'pinned' && !pinnedSet.has(r.id)) return false;
-      if (
-        kw &&
-        !r.name.toLowerCase().includes(kw) &&
-        !(r.shortName || '').toLowerCase().includes(kw) &&
-        !(r.krName || '').toLowerCase().includes(kw) &&
-        !(r.tags || []).some((t) => t.toLowerCase().includes(kw)) &&
-        !formatRuneStatsBrief(r).toLowerCase().includes(kw)
-      ) {
-        return false;
-      }
-      return true;
-    });
+    const isFiltered =
+      ownedSeasonFilter !== 'ALL' ||
+      ownedViewFilter !== 'all' ||
+      ownedSlotFilter !== 'all' ||
+      ownedRarityFilter !== 'all' ||
+      ownedTagFilter !== 'all' ||
+      kw.length > 0;
 
-    const groups = [
+    const resetBtn = document.getElementById('btnResetOwnedFilters');
+    if (resetBtn) {
+      resetBtn.classList.toggle('hidden', !isFiltered);
+    }
+
+    const filterBadgeEl = document.getElementById('ownedFilterSummaryBadge');
+    if (filterBadgeEl) {
+      filterBadgeEl.className = `text-[11px] font-mono px-2 py-0.5 px-badge ${
+        isFiltered ? 'px-tone-info' : 'px-tone-neutral'
+      }`;
+      filterBadgeEl.textContent = `顯示 ${filteredPool.length} / 跨季全庫 ${classApplicable.length} 枚`;
+    }
+
+    const allGroups = [
       { type: 'weapon', label: '武器符文' },
       { type: 'emblem', label: '紋章／徽章符文' },
       { type: 'armor', label: '防具符文' },
       { type: 'accessory', label: `${cls.icon} ${cls.name}專屬飾品符文` },
     ];
+    const visibleGroups =
+      ownedSlotFilter === 'all'
+        ? allGroups
+        : allGroups.filter((g) => g.type === ownedSlotFilter);
+
+    const showMultiSeasonTag =
+      ownedSeasonFilter === 'ALL' || ownedSeasonFilter === 'S0_S1';
 
     const checklistEl = document.getElementById('ownedRuneChecklist');
     if (checklistEl) {
-      checklistEl.innerHTML = groups
-        .map((g) => {
-          const items = seasonPool.filter((r) => r.slot === g.type);
-          const ownedInGroup = items.filter((i) => ownedSet.has(i.id)).length;
-          return `
-            <div>
-              <div class="text-xs font-extrabold text-ink-sub mb-1.5">${Sync.escapeHtml(
-                g.label
-              )} <span class="font-mono text-[11px] text-ink-muted">(本角持有 ${ownedInGroup} / 顯示 ${
-            items.length
-          })</span></div>
-              <div class="flex flex-wrap gap-1.5">
-                ${
-                  items.length === 0
-                    ? `<span class="text-[11px] text-ink-muted">無符合篩選的項目</span>`
-                    : items
-                        .map((r) => {
-                          const checked = ownedSet.has(r.id);
-                          const isPinned = checked && pinnedSet.has(r.id);
-                          const rs = rarityStyle(r.rarity);
-                          const showSeasonTag =
-                            seasonFilter === 'ALL' || r.season !== seasonFilter;
-                          const labelText = `${showSeasonTag ? `[${r.season}] ` : ''}${Sync.escapeHtml(
-                            r.shortName || r.name
-                          )}`;
-                          if (!checked) {
+      if (filteredPool.length === 0) {
+        checklistEl.innerHTML = `
+          <div class="py-6 text-center space-y-2">
+            <div class="text-xs text-ink-muted">找不到符合目前篩選條件的符文</div>
+            ${
+              isFiltered
+                ? `<button type="button" onclick="RunesApp.resetOwnedFilters()" class="px-btn px-btn-neutral px-3 py-1 text-xs font-bold text-mana-ink">↺ 重置所有篩選條件</button>`
+                : ''
+            }
+          </div>
+        `;
+      } else {
+        checklistEl.innerHTML = visibleGroups
+          .map((g) => {
+            const items = filteredPool.filter((r) => r.slot === g.type);
+            const ownedInGroup = items.filter((i) => ownedSet.has(i.id)).length;
+            return `
+              <div>
+                <div class="text-xs font-extrabold text-ink-sub mb-1.5">${Sync.escapeHtml(
+                  g.label
+                )} <span class="font-mono text-[11px] text-ink-muted">(本角持有 ${ownedInGroup} / 顯示 ${
+              items.length
+            })</span></div>
+                <div class="flex flex-wrap gap-1.5">
+                  ${
+                    items.length === 0
+                      ? `<span class="text-[11px] text-ink-muted">無符合篩選的項目</span>`
+                      : items
+                          .map((r) => {
+                            const checked = ownedSet.has(r.id);
+                            const isPinned = checked && pinnedSet.has(r.id);
+                            const rs = rarityStyle(r.rarity);
+                            const shortTitle = Sync.escapeHtml(r.shortName || r.name);
+                            const seasonTone =
+                              r.season === 'S1'
+                                ? 'text-mana-ink'
+                                : r.season === 'S2'
+                                ? 'text-crystal-ink'
+                                : 'text-gold-ink';
+                            const unownedLabelHtml = showMultiSeasonTag
+                              ? `<span class="font-mono text-[10px] font-bold ${seasonTone} mr-0.5">${r.season}</span>${shortTitle}`
+                              : shortTitle;
+                            const ownedLabelHtml = showMultiSeasonTag
+                              ? `✓ [${r.season}] ${shortTitle}`
+                              : `✓ ${shortTitle}`;
+                            const tipText = Sync.escapeHtml(
+                              `[${r.season} ★${r.star}・${rs.label}] ${r.name}${
+                                r.krName ? ' (' + r.krName + ')' : ''
+                              }｜${formatRuneStatsBrief(r)}`
+                            );
+                            if (!checked) {
+                              return `
+                                <button type="button" aria-pressed="false" onclick="RunesApp.toggleOwnedRune('${r.id}')" class="px-2.5 py-1 text-xs px-btn px-btn-neutral text-ink-muted font-normal" title="${tipText}（點擊標記持有）">
+                                  ${unownedLabelHtml}
+                                </button>
+                              `;
+                            }
                             return `
-                              <button type="button" aria-pressed="false" onclick="RunesApp.toggleOwnedRune('${r.id}')" class="px-2.5 py-1 text-xs px-btn px-btn-neutral text-ink-muted font-normal">
-                                ${labelText}
-                              </button>
+                              <span class="inline-flex items-stretch shadow-px-sm">
+                                <button type="button" aria-pressed="true" onclick="RunesApp.toggleOwnedRune('${r.id}')" class="px-2 py-1 text-xs font-bold ${rs.badge}" title="${tipText}（已持有，點擊取消）">
+                                  ${ownedLabelHtml}
+                                </button>
+                                <button type="button" aria-pressed="${isPinned}" aria-label="鎖定必帶 ${shortTitle}" onclick="RunesApp.togglePinnedRune('${r.id}')" class="px-1.5 py-1 text-[11px] font-bold border-y-2 border-r-2 border-line-strong ${
+                              isPinned
+                                ? 'bg-gold-btn text-gold-on'
+                                : 'bg-elevated text-ink-muted hover:text-ink'
+                            }" title="${
+                              isPinned
+                                ? '已鎖定為 Top 3 必帶（點擊解除）'
+                                : '點擊鎖定為 Top 3 必帶符文'
+                            }">
+                                  🔒
+                                </button>
+                              </span>
                             `;
-                          }
-                          return `
-                            <span class="inline-flex items-stretch shadow-px-sm">
-                              <button type="button" aria-pressed="true" onclick="RunesApp.toggleOwnedRune('${r.id}')" class="px-2 py-1 text-xs font-bold ${rs.badge}" title="已持有（點擊取消持有）">
-                                ✓ ${labelText}
-                              </button>
-                              <button type="button" aria-pressed="${isPinned}" aria-label="鎖定必帶 ${Sync.escapeHtml(
-                            r.shortName || r.name
-                          )}" onclick="RunesApp.togglePinnedRune('${r.id}')" class="px-1.5 py-1 text-[11px] font-bold border-y-2 border-r-2 border-line-strong ${
-                            isPinned
-                              ? 'bg-gold-btn text-gold-on'
-                              : 'bg-elevated text-ink-muted hover:text-ink'
-                          }" title="${isPinned ? '已鎖定為 Top 3 必帶（點擊解除）' : '點擊鎖定為 Top 3 必帶符文'}">
-                                🔒
-                              </button>
-                            </span>
-                          `;
-                        })
-                        .join('')
-                }
+                          })
+                          .join('')
+                  }
+                </div>
               </div>
-            </div>
-          `;
-        })
-        .join('');
+            `;
+          })
+          .join('');
+      }
     }
   }
 
@@ -2823,6 +3047,9 @@
     applyComputedCombo,
     toggleTop3CrossSeason,
     setOwnedViewFilter,
+    setOwnedSeasonFilter,
+    setOwnedAttrFilter,
+    resetOwnedFilters,
     updateWeightSlider,
     resetWeightsToClassDefault,
     toggleOwnedRune,
