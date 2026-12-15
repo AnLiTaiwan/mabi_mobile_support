@@ -94,12 +94,8 @@
 
     <!-- ==================== 視圖一：單角專注模式 ==================== -->
     <section id="viewSingle" class="space-y-2.5">
-      <!-- 精簡角色卡片橫向列（支援滑鼠滾輪橫捲、可見捲軸與左右箭頭） -->
-      <div class="flex items-center gap-1.5">
-        <button type="button" id="btnDashCharPrev" onclick="scrollStripBy('charCardStrip', -240)" aria-label="向左捲動角色列" class="hidden px-btn px-btn-neutral px-2 py-2 text-xs font-mono shrink-0" title="向左捲動角色列">◀</button>
-        <div id="charCardStrip" class="flex gap-2 overflow-x-auto pb-1.5 snap-x px-hscroll flex-1 min-w-0"></div>
-        <button type="button" id="btnDashCharNext" onclick="scrollStripBy('charCardStrip', 240)" aria-label="向右捲動角色列" class="hidden px-btn px-btn-neutral px-2 py-2 text-xs font-mono shrink-0" title="向右捲動角色列">▶</button>
-      </div>
+      <!-- 獨立 100% 全寬角色卡片橫向列（支援滑鼠滾輪橫捲與細捲軸） -->
+      <div id="charCardStrip" class="flex gap-2 overflow-x-auto pb-1 snap-x px-hscroll"></div>
 
       <!-- 單角控制列：篩選、隱藏已完成、一鍵全勾 -->
       <div class="px-window p-2.5 flex flex-wrap items-center justify-between gap-2">
