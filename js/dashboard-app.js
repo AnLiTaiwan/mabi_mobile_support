@@ -45,6 +45,7 @@
       merged.migratedTasksV4_Emulsifier = true;
       merged.migratedTasksV5_SplitBlackHole = true;
       merged.migratedTasksV6_CraftingWeekly = true;
+      merged.migratedTasksV7_NpcFormatAndCleanup = true;
     }
     if (!Array.isArray(merged.items) || merged.items.length === 0) {
       merged.items = window.MabiSync.deepClone(DEFAULT_ITEMS);

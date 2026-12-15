@@ -666,8 +666,92 @@
       merged.migratedTasksV6_CraftingWeekly = true;
     }
 
-    if (Number(merged.version || 0) < 13) {
-      merged.version = 13;
+    // One-time task update (2026-12 v7): rename t_w4 to 每週手工藝布告欄卷軸, remove t_w5 (料理看板任務), and standardize NPC subtitles to 地點/NPC
+    if (!merged.migratedTasksV7_NpcFormatAndCleanup && Array.isArray(merged.tasks)) {
+      merged.tasks = merged.tasks.filter(
+        (t) =>
+          t &&
+          t.id !== 't_w5' &&
+          !String(t.title || '').includes('料理看板任務')
+      );
+      Object.keys(merged.checks || {}).forEach((cid) => {
+        if (merged.checks[cid] && typeof merged.checks[cid] === 'object') {
+          delete merged.checks[cid].t_w5;
+        }
+      });
+
+      const legacyNpcUpdates = {
+        t_d1: {
+          oldNpcs: ['杜加德走廊・艾爾文'],
+          newNpc: '杜加德走廊/艾爾文',
+        },
+        t_d2: {
+          oldNpcs: ['杜巴頓・潔米'],
+          newNpc: '杜巴頓/潔米',
+        },
+        t_d3: {
+          oldNpcs: ['萊爾特丘陵・休馬斯'],
+          newNpc: '萊爾特丘陵/休馬斯',
+        },
+        t_d4: {
+          oldNpcs: ['各城鎮食材／雜貨商店'],
+          newNpc: '堤爾克那/凱琳、杜巴頓/格麗娜、杜巴頓/瓦爾特、庫漢/康納、班克爾/珍妮佛',
+        },
+        t_w1: {
+          oldNpcs: ['庫漢・基利安'],
+          newNpc: '庫漢/基利安',
+        },
+        t_w2: {
+          oldNpcs: ['艾明馬夏商店'],
+          newNpc: '艾明馬夏/安格妮絲',
+        },
+        t_w11: {
+          oldNpcs: ['史帝華的魔法教室／麗莎的魔法教室'],
+          newNpc: '杜巴頓/史帝華、堤爾克那/麗莎',
+        },
+        t_w12: {
+          oldNpcs: ['堤爾克那／杜巴頓／艾明馬夏雜貨店'],
+          newNpc: '堤爾克那/麥爾坎、杜巴頓/瓦爾特、艾明馬夏/黛蓮',
+        },
+        t_w3: {
+          oldNpcs: ['班克爾・艾頓'],
+          newNpc: '班克爾/艾頓',
+        },
+        t_w4: {
+          oldNpcs: ['堤爾克那任務佈告欄'],
+          newNpc: '堤爾克那/任務佈告欄',
+        },
+        t_w13: {
+          oldNpcs: ['庫漢／艾明馬夏任務佈告欄'],
+          newNpc: '庫漢/任務佈告欄、艾明馬夏/任務佈告欄',
+        },
+        t_w14: {
+          oldNpcs: ['杜巴頓任務佈告欄'],
+          newNpc: '杜巴頓/任務佈告欄',
+        },
+      };
+
+      merged.tasks.forEach((t) => {
+        if (!t) return;
+        if (
+          t.id === 't_w4' &&
+          (!t.title ||
+            t.title === '堤爾克那每週佈告欄卷軸' ||
+            t.title === '每週手工藝佈告欄卷軸')
+        ) {
+          t.title = '每週手工藝布告欄卷軸';
+        }
+        const npcSpec = legacyNpcUpdates[t.id];
+        if (npcSpec && (!t.npc || npcSpec.oldNpcs.includes(t.npc))) {
+          t.npc = npcSpec.newNpc;
+        }
+      });
+
+      merged.migratedTasksV7_NpcFormatAndCleanup = true;
+    }
+
+    if (Number(merged.version || 0) < 14) {
+      merged.version = 14;
     }
 
     return applyNormalizers(merged);
