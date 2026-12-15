@@ -896,6 +896,33 @@ html .px-row-item:hover {
   background-color: rgb(var(--c-surface-elevated) / 0.65);
 }
 
+/* Visible Slim 16-Bit Horizontal Scrollbar (Firefox + Chromium/Safari) for Character Strips */
+.px-hscroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--c-primary)) rgb(var(--c-surface-alt));
+  -webkit-overflow-scrolling: touch;
+}
+
+.px-hscroll::-webkit-scrollbar {
+  height: 7px;
+  display: block;
+}
+
+.px-hscroll::-webkit-scrollbar-track {
+  background: rgb(var(--c-surface-alt));
+  border: 1px solid rgb(var(--c-border));
+}
+
+.px-hscroll::-webkit-scrollbar-thumb {
+  background: rgb(var(--c-primary-btn));
+  border: 1px solid rgb(var(--c-border-strong));
+  border-radius: 0;
+}
+
+.px-hscroll::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--c-primary));
+}
+
 /* Hide Scrollbar on Compact Horizontal Pill Strips while Keeping Touch/Wheel Scroll */
 .no-scrollbar::-webkit-scrollbar {
   display: none;

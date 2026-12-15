@@ -76,9 +76,13 @@
 
     <!-- 二合一緊湊狀態台：角色快速切換 + 當前職業/養成提示 + 賽季與四大子分頁 -->
     <section class="px-window p-2.5 sm:p-3 space-y-2" aria-label="角色、職業與子功能切換">
-      <!-- 第一排：角色膠囊列（左） + 當前職業切換與養成提示（右） -->
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div id="runeCharStrip" class="flex items-center gap-1.5 overflow-x-auto pb-0.5 snap-x no-scrollbar flex-1 min-w-[200px]"></div>
+      <!-- 第一排：角色膠囊列（左，支援滾輪橫捲、可見捲軸與左右箭頭） + 當前職業切換與養成提示（右） -->
+      <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1 min-w-0 flex-1 w-full sm:w-auto">
+          <button type="button" id="btnCharScrollPrev" onclick="scrollStripBy('runeCharStrip', -220)" aria-label="向左捲動角色列" class="hidden px-btn px-btn-neutral px-1.5 py-1 text-xs font-mono shrink-0" title="向左捲動角色列">◀</button>
+          <div id="runeCharStrip" class="flex items-center gap-1.5 overflow-x-auto pb-1.5 snap-x px-hscroll flex-1 min-w-0"></div>
+          <button type="button" id="btnCharScrollNext" onclick="scrollStripBy('runeCharStrip', 220)" aria-label="向右捲動角色列" class="hidden px-btn px-btn-neutral px-1.5 py-1 text-xs font-mono shrink-0" title="向右捲動角色列">▶</button>
+        </div>
         <div id="activeClassSummary" class="flex items-center gap-1.5 shrink-0"></div>
       </div>
 
@@ -100,7 +104,7 @@
         <div class="grid grid-cols-4 sm:inline-flex p-1 gap-1 px-nav-tray w-full sm:w-auto" role="tablist" aria-label="符文子功能切換">
           <button type="button" role="tab" onclick="RunesApp.setSubTab('builder')" id="btnSub_builder" class="px-2 sm:px-3 py-1 text-xs font-extrabold px-nav-tab truncate">⚔️ 配裝</button>
           <button type="button" role="tab" onclick="RunesApp.setSubTab('presets')" id="btnSub_presets" class="px-2 sm:px-3 py-1 text-xs font-extrabold px-nav-tab truncate">🔥 範本</button>
-          <button type="button" role="tab" onclick="RunesApp.setSubTab('top3')" id="btnSub_top3" class="px-2 sm:px-3 py-1 text-xs font-extrabold px-nav-tab truncate">🎒 持有&amp;Top3</button>
+          <button type="button" role="tab" onclick="RunesApp.setSubTab('top3')" id="btnSub_top3" class="px-2 sm:px-3 py-1 text-xs font-extrabold px-nav-tab truncate">🎒 持有推薦</button>
           <button type="button" role="tab" onclick="RunesApp.setSubTab('codex')" id="btnSub_codex" class="px-2 sm:px-3 py-1 text-xs font-extrabold px-nav-tab truncate">📖 圖鑑</button>
         </div>
       </div>
@@ -256,7 +260,7 @@
       <div class="px-window p-3 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2 min-w-0">
-            <h2 id="top3CharHeader" class="text-sm font-extrabold">🎒 角色持有 &amp; Top 3 推薦</h2>
+            <h2 id="top3CharHeader" class="text-sm font-extrabold">🎒 角色持有推薦</h2>
             <span id="top3CharStatsBadge" class="text-[11px] font-mono font-bold px-2 py-0.5 px-badge px-tone-primary">持有 0</span>
           </div>
           <button type="button" id="btnRunTop3" onclick="RunesApp.runBestCombinationSearch()" class="px-btn px-btn-gold px-3.5 py-1.5 text-xs sm:text-sm font-extrabold shrink-0">

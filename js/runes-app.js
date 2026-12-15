@@ -901,6 +901,11 @@
           `;
         })
         .join('');
+      Sync.syncStripArrows?.('runeCharStrip', 'btnCharScrollPrev', 'btnCharScrollNext');
+      setTimeout(() => {
+        Sync.syncStripArrows?.('runeCharStrip', 'btnCharScrollPrev', 'btnCharScrollNext');
+        Sync.ensureActiveChildVisible?.('runeCharStrip');
+      }, 0);
     }
 
     // 2. Compact Class Switcher + On-Demand Build Guide Trigger
@@ -2338,7 +2343,7 @@
 
     const headerEl = document.getElementById('top3CharHeader');
     if (headerEl) {
-      headerEl.textContent = `🎒 【${char.name}】持有 & Top 3（${cls.icon} ${cls.name}）`;
+      headerEl.textContent = `🎒 【${char.name}】持有推薦（${cls.icon} ${cls.name}）`;
     }
     const badgeEl = document.getElementById('top3CharStatsBadge');
     if (badgeEl) {
