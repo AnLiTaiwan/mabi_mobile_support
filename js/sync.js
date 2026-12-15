@@ -601,8 +601,73 @@
       merged.migratedTasksV5_SplitBlackHole = true;
     }
 
-    if (Number(merged.version || 0) < 12) {
-      merged.version = 12;
+    // One-time task update (2026-12 v6): add weekly rawhide shop sweep + Light Armor & Blacksmithing bulletin scrolls
+    if (!merged.migratedTasksV6_CraftingWeekly && Array.isArray(merged.tasks)) {
+      const hasRawhideSweep = merged.tasks.some(
+        (t) => t && (t.id === 't_w12' || String(t.title || '').includes('買滿生皮'))
+      );
+      if (!hasRawhideSweep) {
+        const rawhideTask = {
+          id: 't_w12',
+          type: 'weekly',
+          title: '三城鎮雜貨店買滿生皮 (90張)',
+          npc: '堤爾克那／杜巴頓／艾明馬夏雜貨店',
+          content: '各城鎮每週限購 30 張生皮（單角共 90 張 → 可製 27 張皮革+）',
+          note: '生皮丟公用保管箱集中加工，供應輕甲與鍛造衝等',
+        };
+        const afterEmulsifierIdx = merged.tasks.findIndex((t) => t && t.id === 't_w11');
+        const afterEmainIdx = merged.tasks.findIndex((t) => t && t.id === 't_w2');
+        const insertShopIdx = afterEmulsifierIdx >= 0 ? afterEmulsifierIdx : afterEmainIdx;
+        if (insertShopIdx >= 0) {
+          merged.tasks.splice(insertShopIdx + 1, 0, rawhideTask);
+        } else {
+          merged.tasks.push(rawhideTask);
+        }
+      }
+
+      const newScrollTasks = [];
+      if (
+        !merged.tasks.some(
+          (t) => t && (t.id === 't_w13' || String(t.title || '').includes('輕甲製作佈告欄'))
+        )
+      ) {
+        newScrollTasks.push({
+          id: 't_w13',
+          type: 'weekly',
+          title: '每週輕甲製作佈告欄卷軸',
+          npc: '庫漢／艾明馬夏任務佈告欄',
+          content: '庫漢：厚皮甲靴×2(3張)｜艾明馬夏：皮甲靴S×2(3張)',
+          note: '單角共耗皮革+×12、高級皮革×18、鋼錠×18；材料放公用倉由分身各自做完回報',
+        });
+      }
+      if (
+        !merged.tasks.some(
+          (t) => t && (t.id === 't_w14' || String(t.title || '').includes('鍛造技術佈告欄'))
+        )
+      ) {
+        newScrollTasks.push({
+          id: 't_w14',
+          type: 'weekly',
+          title: '每週鍛造技術佈告欄卷軸',
+          npc: '杜巴頓任務佈告欄',
+          content: '杜巴頓：新月佩劍×2(3張)',
+          note: '單角 6 把共耗鋼錠×12、皮革+×12；記得由接卷軸的分身自己製作回報（成品不可入公用倉）',
+        });
+      }
+      if (newScrollTasks.length > 0) {
+        const afterTirScrollIdx = merged.tasks.findIndex((t) => t && t.id === 't_w4');
+        if (afterTirScrollIdx >= 0) {
+          merged.tasks.splice(afterTirScrollIdx + 1, 0, ...newScrollTasks);
+        } else {
+          merged.tasks.push(...newScrollTasks);
+        }
+      }
+
+      merged.migratedTasksV6_CraftingWeekly = true;
+    }
+
+    if (Number(merged.version || 0) < 13) {
+      merged.version = 13;
     }
 
     return applyNormalizers(merged);
