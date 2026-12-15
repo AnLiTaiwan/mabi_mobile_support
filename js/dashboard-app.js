@@ -40,6 +40,7 @@
     const now = new Date();
     if (!Array.isArray(merged.tasks)) {
       merged.tasks = window.MabiSync.deepClone(DEFAULT_TASKS);
+      merged.migratedTasksV2_202612 = true;
     }
     if (!Array.isArray(merged.items) || merged.items.length === 0) {
       merged.items = window.MabiSync.deepClone(DEFAULT_ITEMS);
@@ -108,6 +109,29 @@
     target.setDate(target.getDate() + diff);
     if (target <= now) target.setDate(target.getDate() + 7);
     return target;
+  }
+
+  const WEEKDAY_DUNGEON_SCHEDULE = {
+    0: { dayName: '週日', dungeon: '自選地下城', reward: '🌟 三選一自選獎勵', fullLabel: '今日（週日）：🌟 三選一自選獎勵' },
+    1: { dayName: '週一', dungeon: '閃耀洞穴', reward: '🪙 金幣', fullLabel: '今日（週一）：閃耀洞穴・🪙 金幣' },
+    2: { dayName: '週二', dungeon: '璀璨宅邸', reward: '💎 寶石', fullLabel: '今日（週二）：璀璨宅邸・💎 寶石' },
+    3: { dayName: '週三', dungeon: '燦爛遺跡', reward: '🧪 再燃燒催化劑', fullLabel: '今日（週三）：燦爛遺跡・🧪 再燃燒催化劑' },
+    4: { dayName: '週四', dungeon: '閃耀洞穴', reward: '🪙 金幣', fullLabel: '今日（週四）：閃耀洞穴・🪙 金幣' },
+    5: { dayName: '週五', dungeon: '璀璨宅邸', reward: '💎 寶石', fullLabel: '今日（週五）：璀璨宅邸・💎 寶石' },
+    6: { dayName: '週六', dungeon: '燦爛遺跡', reward: '🧪 再燃燒催化劑', fullLabel: '今日（週六）：燦爛遺跡・🧪 再燃燒催化劑' },
+  };
+
+  function getTodayWeekdayDungeonInfo(settings, now = new Date()) {
+    const h = Number(settings?.resetHour ?? 6);
+    const m = Number(settings?.resetMinute ?? 0);
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0, 0);
+    if (now < d) d.setDate(d.getDate() - 1);
+    const dayIdx = d.getDay();
+    return { dayIdx, ...(WEEKDAY_DUNGEON_SCHEDULE[dayIdx] || WEEKDAY_DUNGEON_SCHEDULE[0]) };
+  }
+
+  function isWeekdayDungeonTask(task) {
+    return Boolean(task && String(task.title || '').includes('週幾地下城'));
   }
 
   function clearChecksByType(type) {
@@ -357,11 +381,16 @@
       return;
     }
 
+    const todayDungeon = getTodayWeekdayDungeonInfo(state.settings);
+
     listEl.innerHTML = filtered
       .map((t) => {
         const done = isTaskChecked(cid, t.id);
         const isDaily = t.type === 'daily';
         const badgeCls = isDaily ? 'px-badge px-tone-primary' : 'px-badge px-tone-gold';
+        const weekdayBadgeHtml = isWeekdayDungeonTask(t)
+          ? `<span class="text-[11px] px-1.5 py-0.5 shrink-0 px-badge px-tone-teal">${escapeHtml(todayDungeon.fullLabel)}</span>`
+          : '';
         return `
           <div role="checkbox" tabindex="0" aria-checked="${done}" onclick="toggleCheck('${cid}', '${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleCheck('${cid}','${t.id}');}" class="cursor-pointer select-none p-3 sm:p-3.5 flex items-start gap-3 ${
             done ? 'px-card-muted opacity-75' : 'px-card'
@@ -375,6 +404,7 @@
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="text-[10px] px-1.5 py-0.5 shrink-0 ${badgeCls}">${isDaily ? '每日' : '每週'}</span>
                 <span class="text-sm font-extrabold ${done ? 'line-through text-ink-muted' : 'text-ink'}">${escapeHtml(t.title)}</span>
+                ${weekdayBadgeHtml}
               </div>
               ${t.npc ? `<div class="text-xs text-ink-sub mt-1">📍 ${escapeHtml(t.npc)}</div>` : ''}
               ${t.content ? `<div class="text-xs text-ink mt-0.5">${escapeHtml(t.content)}</div>` : ''}
@@ -418,10 +448,15 @@
       return;
     }
 
+    const todayDungeon = getTodayWeekdayDungeonInfo(state.settings);
+
     bodyEl.innerHTML = filtered
       .map((t) => {
         const isDaily = t.type === 'daily';
         const badgeCls = isDaily ? 'px-badge px-tone-primary' : 'px-badge px-tone-gold';
+        const weekdayBadgeHtml = isWeekdayDungeonTask(t)
+          ? `<div class="mt-0.5"><span class="text-[10px] px-1.5 py-0.5 px-badge px-tone-teal">${escapeHtml(todayDungeon.fullLabel)}</span></div>`
+          : '';
         return `
           <tr class="px-table-row">
             <td class="sticky left-0 z-10 px-table-sticky px-3 py-2.5">
@@ -429,6 +464,7 @@
                 <span class="text-[10px] px-1.5 shrink-0 ${badgeCls}">${isDaily ? '日' : '週'}</span>
                 <span class="text-xs font-bold leading-snug">${escapeHtml(t.title)}</span>
               </div>
+              ${weekdayBadgeHtml}
               ${t.npc ? `<div class="text-[10px] text-ink-muted truncate mt-0.5">${escapeHtml(t.npc)}</div>` : ''}
             </td>
             ${state.characters
@@ -948,16 +984,21 @@
   }
 
   function renderTaskModalList() {
+    const todayDungeon = getTodayWeekdayDungeonInfo(state.settings);
     document.getElementById('taskModalList').innerHTML = state.tasks
       .map((t, idx) => {
         const isDaily = t.type === 'daily';
         const badgeCls = isDaily ? 'px-badge px-tone-primary' : 'px-badge px-tone-gold';
+        const weekdayBadgeHtml = isWeekdayDungeonTask(t)
+          ? `<span class="text-[10px] px-1.5 shrink-0 px-badge px-tone-teal">${escapeHtml(todayDungeon.fullLabel)}</span>`
+          : '';
         return `
           <div class="p-2.5 px-slot flex items-center justify-between gap-2 text-xs">
             <div class="min-w-0">
-              <div class="flex items-center gap-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
                 <span class="text-[10px] px-1.5 shrink-0 ${badgeCls}">${isDaily ? '每日' : '每週'}</span>
                 <span class="font-bold truncate">${escapeHtml(t.title)}</span>
+                ${weekdayBadgeHtml}
               </div>
               ${t.npc ? `<div class="text-[11px] text-ink-muted truncate mt-0.5">${escapeHtml(t.npc)}</div>` : ''}
             </div>
@@ -1291,6 +1332,7 @@
     saveItemForm,
     confirmDeleteItem,
     renderItemModalList,
+    getTodayWeekdayDungeonInfo,
   };
 
   window.DashboardApp = DashboardApp;
