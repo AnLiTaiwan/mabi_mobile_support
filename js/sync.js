@@ -515,8 +515,32 @@
       merged.migratedTasksV3_BlackHoleBarrier = true;
     }
 
-    if (Number(merged.version || 0) < 10) {
-      merged.version = 10;
+    // One-time task update (2026-12 v4): add weekly 採買強化秘藥乳化劑 (t_w11)
+    if (!merged.migratedTasksV4_Emulsifier && Array.isArray(merged.tasks)) {
+      const hasEmulsifier = merged.tasks.some(
+        (t) => t && (t.id === 't_w11' || String(t.title || '').includes('強化秘藥乳化劑'))
+      );
+      if (!hasEmulsifier) {
+        const emulsifierTask = {
+          id: 't_w11',
+          type: 'weekly',
+          title: '採買強化秘藥乳化劑',
+          npc: '史帝華的魔法教室／麗莎的魔法教室',
+          content: '每週限購強化秘藥乳化劑（製作混合強化秘藥材料）',
+          note: '可使用公用保管箱！各分身買滿丟公用倉集中給本尊',
+        };
+        const afterShopIdx = merged.tasks.findIndex((t) => t && t.id === 't_w2');
+        if (afterShopIdx >= 0) {
+          merged.tasks.splice(afterShopIdx + 1, 0, emulsifierTask);
+        } else {
+          merged.tasks.push(emulsifierTask);
+        }
+      }
+      merged.migratedTasksV4_Emulsifier = true;
+    }
+
+    if (Number(merged.version || 0) < 11) {
+      merged.version = 11;
     }
 
     return applyNormalizers(merged);
