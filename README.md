@@ -8,6 +8,7 @@
 - **8-Bit / 16-Bit 復古像素語意設計系統 (`css/theme.css` + `js/theme-config.js` + `fonts/Cubic_11.woff2`)**：
   - 採用台灣開源點陣字體 **俐方體 11 號 (`Cubic 11`)** 作為標題與主導覽點陣視覺，搭配高易讀 `Chakra Petch` + `Noto Sans TC` 內文與 `JetBrains Mono` 等寬數值，消除小字號繁體中文筆畫沾黏並拉開舒適字距。
   - 支援 **深色模式（16-Bit 午夜地城 HUD，預設）** 與 **淺色模式（16-Bit 羊皮紙卡匣護眼模式）** 一鍵切換，全站採用統一語意色彩與銳利像素邊框代幣，通過 WCAG AA/AAA 對比度與鍵盤焦點無障礙驗證。
+  - **高訊噪比漸進式揭露（Progressive Disclosure）版面**：單排頂部 HUD 導覽＋手機版底部單手拇指導覽列（Bottom Bar）、二合一角色／職業狀態台（養成提示按需展開）、低頻參數摺疊匣與去框化清爽清單，最適合手機與窄版副螢幕邊玩邊查。
 - **零建置、隨開即用**：
   - 純 Vanilla HTML5 + Tailwind CSS + Vanilla JS 模組化架構，支援直接雙擊 `index.html` / `runes.html` (`file:///`) 本機離線使用，亦可直接部署至 GitHub Pages。
 - **乾淨空白開局 & 首次新手引導 (`js/sync.js`)**：
