@@ -284,6 +284,7 @@ html .hidden {
 
 @media (min-width: 640px) {
   html .hidden.sm\:inline { display: inline !important; }
+  html .hidden.sm\:inline-block { display: inline-block !important; }
   html .hidden.sm\:inline-flex { display: inline-flex !important; }
   html .hidden.sm\:flex { display: flex !important; }
   html .hidden.sm\:grid { display: grid !important; }
@@ -294,6 +295,7 @@ html .hidden {
 
 @media (min-width: 768px) {
   html .hidden.md\:inline { display: inline !important; }
+  html .hidden.md\:inline-block { display: inline-block !important; }
   html .hidden.md\:inline-flex { display: inline-flex !important; }
   html .hidden.md\:flex { display: flex !important; }
   html .hidden.md\:grid { display: grid !important; }
@@ -304,6 +306,7 @@ html .hidden {
 
 @media (min-width: 1024px) {
   html .hidden.lg\:inline { display: inline !important; }
+  html .hidden.lg\:inline-block { display: inline-block !important; }
   html .hidden.lg\:inline-flex { display: inline-flex !important; }
   html .hidden.lg\:flex { display: flex !important; }
   html .hidden.lg\:grid { display: grid !important; }
@@ -896,26 +899,24 @@ html .px-row-item:hover {
   background-color: rgb(var(--c-surface-elevated) / 0.65);
 }
 
-/* Visible Slim 16-Bit Horizontal Scrollbar (Firefox + Chromium/Safari) for Character Strips */
+/* Subtle Slim 16-Bit Horizontal Scrollbar (Firefox + Chromium/Safari) for Character Strips */
 .px-hscroll {
   scrollbar-width: thin;
-  scrollbar-color: rgb(var(--c-primary)) rgb(var(--c-surface-alt));
+  scrollbar-color: rgb(var(--c-border-strong) / 0.65) transparent;
   -webkit-overflow-scrolling: touch;
 }
 
 .px-hscroll::-webkit-scrollbar {
-  height: 7px;
+  height: 6px;
   display: block;
 }
 
 .px-hscroll::-webkit-scrollbar-track {
-  background: rgb(var(--c-surface-alt));
-  border: 1px solid rgb(var(--c-border));
+  background: transparent;
 }
 
 .px-hscroll::-webkit-scrollbar-thumb {
-  background: rgb(var(--c-primary-btn));
-  border: 1px solid rgb(var(--c-border-strong));
+  background: rgb(var(--c-border-strong) / 0.65);
   border-radius: 0;
 }
 

@@ -74,31 +74,27 @@
   <!-- ===================================================================== -->
   <main class="max-w-6xl mx-auto px-3 sm:px-4 py-3 pb-24 sm:pb-12 space-y-2.5">
 
-    <!-- 二合一緊湊狀態台：角色快速切換 + 當前職業/養成提示 + 賽季與四大子分頁 -->
-    <section class="px-window p-2.5 sm:p-3 space-y-2" aria-label="角色、職業與子功能切換">
-      <!-- 第一排：角色膠囊列（左，支援滾輪橫捲、可見捲軸與左右箭頭） + 當前職業切換與養成提示（右） -->
-      <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
-        <div class="flex items-center gap-1 min-w-0 flex-1 w-full sm:w-auto">
-          <button type="button" id="btnCharScrollPrev" onclick="scrollStripBy('runeCharStrip', -220)" aria-label="向左捲動角色列" class="hidden px-btn px-btn-neutral px-1.5 py-1 text-xs font-mono shrink-0" title="向左捲動角色列">◀</button>
-          <div id="runeCharStrip" class="flex items-center gap-1.5 overflow-x-auto pb-1.5 snap-x px-hscroll flex-1 min-w-0"></div>
-          <button type="button" id="btnCharScrollNext" onclick="scrollStripBy('runeCharStrip', 220)" aria-label="向右捲動角色列" class="hidden px-btn px-btn-neutral px-1.5 py-1 text-xs font-mono shrink-0" title="向右捲動角色列">▶</button>
-        </div>
-        <div id="activeClassSummary" class="flex items-center gap-1.5 shrink-0"></div>
-      </div>
+    <!-- 1. 獨立 100% 全寬角色切換列（與首頁體驗一致，支援滑鼠滾輪橫捲與細捲軸） -->
+    <section aria-label="角色切換列">
+      <div id="runeCharStrip" class="flex items-center gap-2 overflow-x-auto pb-1 snap-x px-hscroll"></div>
+    </section>
 
-      <!-- 按需展開的職業養成提示（預設收合，不佔常駐高度） -->
-      <div id="classGuideDrawer" class="hidden px-2.5 py-2 px-slot text-[11px] text-ink-sub"></div>
+    <!-- 2. 當前角色情境工具台：左側「職業切換＋養成｜賽季版本」・右側「四大子分頁」 -->
+    <section class="px-window p-2.5 space-y-2" aria-label="職業、賽季與子功能切換">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+          <!-- 當前角色職業切換與養成按鈕 -->
+          <div id="activeClassSummary" class="flex items-center gap-1.5 shrink-0"></div>
 
-      <!-- 新職業賽季自動提示橫幅 -->
-      <div id="classSeasonNotice" class="hidden px-2.5 py-1.5 px-badge px-tone-info w-full text-xs flex items-center justify-between gap-2"></div>
+          <span class="hidden sm:inline-block h-5 w-[2px] bg-line shrink-0" aria-hidden="true"></span>
 
-      <!-- 第二排：精簡賽季膠囊 & 四大子功能切換 -->
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t-2 border-line">
-        <div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
-          <button type="button" onclick="RunesApp.setSeasonFilter('ALL')" data-season="ALL" class="rune-season-btn px-2 py-1 text-xs font-bold shrink-0">全部</button>
-          <button type="button" onclick="RunesApp.setSeasonFilter('S0')" data-season="S0" class="rune-season-btn px-2 py-1 text-xs font-bold shrink-0">S0 ★6</button>
-          <button type="button" onclick="RunesApp.setSeasonFilter('S1')" data-season="S1" class="rune-season-btn px-2 py-1 text-xs font-bold shrink-0">S1 ★8</button>
-          <button type="button" onclick="RunesApp.setSeasonFilter('S2')" data-season="S2" class="rune-season-btn px-2 py-1 text-xs font-bold shrink-0">S2 ★10</button>
+          <!-- 精簡賽季膠囊 -->
+          <div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
+            <button type="button" onclick="RunesApp.setSeasonFilter('ALL')" data-season="ALL" class="rune-season-btn px-2 py-1 text-xs font-bold shrink-0">全部</button>
+            <button type="button" onclick="RunesApp.setSeasonFilter('S0')" data-season="S0" class="rune-season-btn px-2 py-1 text-xs font-bold shrink-0">S0 ★6</button>
+            <button type="button" onclick="RunesApp.setSeasonFilter('S1')" data-season="S1" class="rune-season-btn px-2 py-1 text-xs font-bold shrink-0">S1 ★8</button>
+            <button type="button" onclick="RunesApp.setSeasonFilter('S2')" data-season="S2" class="rune-season-btn px-2 py-1 text-xs font-bold shrink-0">S2 ★10</button>
+          </div>
         </div>
 
         <div class="grid grid-cols-4 sm:inline-flex p-1 gap-1 px-nav-tray w-full sm:w-auto" role="tablist" aria-label="符文子功能切換">
@@ -108,6 +104,12 @@
           <button type="button" role="tab" onclick="RunesApp.setSubTab('codex')" id="btnSub_codex" class="px-2 sm:px-3 py-1 text-xs font-extrabold px-nav-tab truncate">📖 圖鑑</button>
         </div>
       </div>
+
+      <!-- 按需展開的職業養成提示（預設收合，不佔常駐高度） -->
+      <div id="classGuideDrawer" class="hidden px-2.5 py-2 px-slot text-[11px] text-ink-sub"></div>
+
+      <!-- 新職業賽季自動提示橫幅 -->
+      <div id="classSeasonNotice" class="hidden px-2.5 py-1.5 px-badge px-tone-info w-full text-xs flex items-center justify-between gap-2"></div>
     </section>
 
     <!-- =================================================================== -->

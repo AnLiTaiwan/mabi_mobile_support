@@ -901,26 +901,24 @@
           `;
         })
         .join('');
-      Sync.syncStripArrows?.('runeCharStrip', 'btnCharScrollPrev', 'btnCharScrollNext');
       setTimeout(() => {
-        Sync.syncStripArrows?.('runeCharStrip', 'btnCharScrollPrev', 'btnCharScrollNext');
         Sync.ensureActiveChildVisible?.('runeCharStrip');
       }, 0);
     }
 
-    // 2. Compact Class Switcher + On-Demand Build Guide Trigger
+    // 2. Active Class Switcher (Leftmost Anchor) + On-Demand Build Guide Trigger
     const clsSummaryEl = document.getElementById('activeClassSummary');
     if (clsSummaryEl) {
       clsSummaryEl.innerHTML = `
-        <button type="button" aria-expanded="${showClassGuide}" onclick="RunesApp.toggleClassGuide()" class="px-btn ${
-          showClassGuide ? 'px-btn-info' : 'px-btn-neutral'
-        } px-2 py-1.5 text-xs font-bold" title="檢視本職定位、推薦改造與星光稜晶">
-          💡 <span class="hidden sm:inline">養成</span>
-        </button>
-        <button type="button" onclick="RunesApp.openClassPickerModal()" class="px-btn px-btn-primary px-2.5 py-1.5 text-xs font-bold flex items-center gap-1" title="切換 21 職業">
+        <button type="button" onclick="RunesApp.openClassPickerModal()" class="px-btn px-btn-primary px-2.5 py-1 text-xs font-bold flex items-center gap-1" title="切換此角色的職業（21 職）">
           <span>${activeCls.icon}</span>
           <span>${Sync.escapeHtml(activeCls.name)}</span>
           <span class="text-[10px] opacity-85">▾</span>
+        </button>
+        <button type="button" aria-expanded="${showClassGuide}" onclick="RunesApp.toggleClassGuide()" class="px-btn ${
+          showClassGuide ? 'px-btn-info' : 'px-btn-neutral'
+        } px-2 py-1 text-xs font-bold" title="檢視本職定位、推薦改造與星光稜晶">
+          💡 <span>養成</span>
         </button>
       `;
     }
