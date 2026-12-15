@@ -63,6 +63,17 @@
       merged.lastReset.weeklyKey = getCurrentResetPeriodKey('weekly', merged.settings, now);
     }
 
+    // Smart warehouse filter default: auto-enable non-zero view once user has recorded stock
+    if (typeof merged.settings?.invNonZeroOnly === 'boolean') {
+      invNonZeroOnly = merged.settings.invNonZeroOnly;
+    } else {
+      const hasSharedStock = Object.values(merged.inventory.shared || {}).some((v) => Number(v) > 0);
+      const hasCharStock = Object.values(merged.inventory.chars || {}).some((m) =>
+        Object.values(m || {}).some((v) => Number(v) > 0)
+      );
+      invNonZeroOnly = hasSharedStock || hasCharStock;
+    }
+
     return merged;
   }
 
@@ -80,7 +91,7 @@
     const targetDay = Number(settings.weeklyDay ?? 1);
     const diff = (d.getDay() - targetDay + 7) % 7;
     d.setDate(d.getDate() - diff);
-    if (now < d) d.setDate(d.getDate() - 7);
+    if (now < d) d.setDate(targetDay === d.getDay() ? d.getDate() - 7 : d.getDate() - 7);
     return `W_${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}_${h}:${m}`;
   }
 
@@ -158,11 +169,14 @@
     const wDiff = nextWeekly - now;
     const wDays = Math.floor(wDiff / 86400000);
     const wRem = wDiff % 86400000;
+    const wHours = Math.floor(wRem / 3600000);
 
     const dEl = document.getElementById('dailyCountdown');
     const wEl = document.getElementById('weeklyCountdown');
+    const wShortEl = document.getElementById('weeklyCountdownShort');
     if (dEl) dEl.textContent = fmtHMS(dDiff);
     if (wEl) wEl.textContent = `${wDays}天 ${fmtHMS(wRem)}`;
+    if (wShortEl) wShortEl.textContent = `·週${wDays}天${wHours}h`;
   }
 
   // ===========================================================================
@@ -178,22 +192,20 @@
       return;
     }
     activeMainTab = tab;
-    const tabs = [
-      { key: 'single', btn: 'tabSingle', view: 'viewSingle' },
-      { key: 'matrix', btn: 'tabMatrix', view: 'viewMatrix' },
-      { key: 'inventory', btn: 'tabInventory', view: 'viewInventory' },
+    const views = [
+      { key: 'single', view: 'viewSingle' },
+      { key: 'matrix', view: 'viewMatrix' },
+      { key: 'inventory', view: 'viewInventory' },
     ];
-    tabs.forEach((t) => {
+    views.forEach((t) => {
       const isAct = t.key === tab;
-      const btnEl = document.getElementById(t.btn);
       const viewEl = document.getElementById(t.view);
-      if (btnEl) {
-        btnEl.className = `py-1.5 px-2 text-xs sm:text-sm font-bold px-nav-tab truncate ${
-          isAct ? 'px-nav-tab-active' : ''
-        }`;
-        btnEl.setAttribute('aria-selected', String(isAct));
-      }
       if (viewEl) viewEl.classList.toggle('hidden', !isAct);
+    });
+    document.querySelectorAll('.main-nav-tab').forEach((btnEl) => {
+      const isAct = btnEl.getAttribute('data-main-tab') === tab;
+      btnEl.classList.toggle('px-nav-tab-active', isAct);
+      btnEl.setAttribute('aria-selected', String(isAct));
     });
     if (updateHash && window.history?.replaceState) {
       window.history.replaceState(null, '', `#${tab}`);
@@ -278,7 +290,7 @@
     const chkHide = document.getElementById('chkHideCompleted');
     if (chkHide) chkHide.checked = Boolean(state.settings.hideCompleted);
 
-    // Character progress cards strip
+    // Compact Character progress cards strip (side-by-side daily & weekly mini-gauges)
     const stripEl = document.getElementById('charCardStrip');
     if (stripEl) {
       stripEl.innerHTML = state.characters
@@ -289,18 +301,17 @@
           const dPct = p.dailyTotal ? Math.round((p.dailyDone / p.dailyTotal) * 100) : 100;
           const wPct = p.weeklyTotal ? Math.round((p.weeklyDone / p.weeklyTotal) * 100) : 100;
           return `
-            <button type="button" aria-pressed="${isSelected}" onclick="selectCharacter('${c.id}')" class="snap-start shrink-0 w-44 sm:w-52 text-left p-3 px-card ${
+            <button type="button" aria-pressed="${isSelected}" onclick="selectCharacter('${c.id}')" class="snap-start shrink-0 w-44 sm:w-48 text-left p-2.5 px-card ${
               isSelected ? 'px-card-active' : ''
             }">
-              <div class="flex items-center justify-between gap-1.5">
-                <span class="text-sm font-extrabold truncate">${isSelected ? '▶ ' : ''}${escapeHtml(c.name)}</span>
-                <span class="text-[10px] font-bold px-1.5 py-0.5 px-badge px-tone-neutral shrink-0">${escapeHtml(c.tag)}</span>
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs sm:text-sm font-extrabold truncate">${isSelected ? '▶ ' : ''}${escapeHtml(c.name)}</span>
+                <span class="text-[10px] font-bold text-ink-sub truncate shrink-0">${cls ? `${cls.icon} ${escapeHtml(cls.name)}` : escapeHtml(c.tag)}</span>
               </div>
-              ${cls ? `<div class="text-[11px] font-bold text-ink-sub mt-0.5 truncate">${cls.icon} ${escapeHtml(cls.name)}</div>` : ''}
-              <div class="mt-2 space-y-1.5">
+              <div class="mt-1.5 grid grid-cols-2 gap-1.5">
                 <div>
                   <div class="flex justify-between text-[10px] font-bold mb-0.5">
-                    <span class="text-mana-ink">每日</span>
+                    <span class="text-mana-ink">日</span>
                     <span class="font-mono">${p.dailyDone}/${p.dailyTotal}</span>
                   </div>
                   <div class="px-gauge-track px-gauge-track-sm">
@@ -309,7 +320,7 @@
                 </div>
                 <div>
                   <div class="flex justify-between text-[10px] font-bold mb-0.5">
-                    <span class="text-gold-ink">每週</span>
+                    <span class="text-gold-ink">週</span>
                     <span class="font-mono">${p.weeklyDone}/${p.weeklyTotal}</span>
                   </div>
                   <div class="px-gauge-track px-gauge-track-sm">
@@ -483,6 +494,10 @@
 
   function toggleInvNonZeroOnly(flag) {
     invNonZeroOnly = Boolean(flag);
+    if (state?.settings) {
+      state.settings.invNonZeroOnly = invNonZeroOnly;
+      saveState();
+    }
     renderInventoryView();
   }
 
@@ -520,35 +535,46 @@
     const count = getItemCount(locKey, item.id);
     const isLow = locKey === 'shared' && item.lowStockAlert > 0 && count < item.lowStockAlert;
     return `
-      <div class="p-2.5 flex flex-wrap items-center justify-between gap-2 ${
-        isLow ? 'px-badge px-tone-warn w-full' : 'px-slot'
+      <div class="px-2 py-2 flex flex-wrap items-center justify-between gap-2 ${
+        isLow ? 'px-badge px-tone-warn w-full my-1' : 'px-row-item'
       }">
         <div class="flex items-center gap-2 min-w-0 flex-1">
-          <span class="text-lg shrink-0">${escapeHtml(item.icon || '📦')}</span>
-          <div class="min-w-0">
-            <div class="text-xs font-extrabold text-ink truncate flex items-center gap-1">
-              <span>${escapeHtml(item.name)}</span>
-              ${item.bound ? '<span class="text-[10px] px-1 px-badge px-tone-danger">🔒</span>' : ''}
-              ${isLow ? `<span class="text-[10px] px-1 px-badge px-tone-warn">低於 ${item.lowStockAlert}</span>` : ''}
-            </div>
-            <div class="text-[10px] text-ink-muted truncate">${escapeHtml(item.category || '其他')}</div>
+          <span class="text-base shrink-0">${escapeHtml(item.icon || '📦')}</span>
+          <div class="min-w-0 flex items-center gap-1.5 flex-wrap">
+            <span class="text-xs font-extrabold text-ink truncate">${escapeHtml(item.name)}</span>
+            ${item.bound ? '<span class="text-[10px] px-1 px-badge px-tone-danger" title="角色綁定">🔒</span>' : ''}
+            ${isLow ? `<span class="text-[10px] px-1 px-badge px-tone-warn">低於 ${item.lowStockAlert}</span>` : ''}
           </div>
         </div>
 
         <div class="flex items-center gap-1 shrink-0">
-          <button type="button" onclick="adjustItemCount('${locKey}', '${item.id}', -10)" class="px-btn px-btn-neutral px-1.5 py-1 text-[11px]">-10</button>
-          <button type="button" onclick="adjustItemCount('${locKey}', '${item.id}', -1)" class="px-btn px-btn-neutral w-6 py-1 text-xs">-</button>
-          <input type="number" min="0" aria-label="${escapeHtml(item.name)} 數量" value="${count}" onchange="setItemCount('${locKey}', '${item.id}', this.value)" class="w-14 text-center py-1 text-xs font-mono font-extrabold px-input" />
-          <button type="button" onclick="adjustItemCount('${locKey}', '${item.id}', 1)" class="px-btn px-btn-neutral w-6 py-1 text-xs">+</button>
-          <button type="button" onclick="adjustItemCount('${locKey}', '${item.id}', 10)" class="px-btn px-btn-neutral px-1.5 py-1 text-[11px]">+10</button>
-          <button type="button" onclick="openTransferModal('${item.id}', '${locKey}')" aria-label="轉移 ${escapeHtml(item.name)}" class="px-btn px-btn-info-soft px-2 py-1 text-xs" title="快速轉移">🔁</button>
+          <button type="button" onclick="adjustItemCount('${locKey}', '${item.id}', -10)" class="px-btn px-btn-neutral px-1.5 py-0.5 text-[11px]">-10</button>
+          <button type="button" onclick="adjustItemCount('${locKey}', '${item.id}', -1)" class="px-btn px-btn-neutral w-6 py-0.5 text-xs">-</button>
+          <input type="number" min="0" aria-label="${escapeHtml(item.name)} 數量" value="${count}" onchange="setItemCount('${locKey}', '${item.id}', this.value)" class="w-13 sm:w-14 text-center py-0.5 text-xs font-mono font-extrabold px-input" />
+          <button type="button" onclick="adjustItemCount('${locKey}', '${item.id}', 1)" class="px-btn px-btn-neutral w-6 py-0.5 text-xs">+</button>
+          <button type="button" onclick="adjustItemCount('${locKey}', '${item.id}', 10)" class="px-btn px-btn-neutral px-1.5 py-0.5 text-[11px]">+10</button>
+          <button type="button" onclick="openTransferModal('${item.id}', '${locKey}')" aria-label="轉移 ${escapeHtml(item.name)}" class="px-btn px-btn-info-soft px-1.5 py-0.5 text-xs" title="快速轉移">🔁</button>
         </div>
       </div>
     `;
   }
 
+  function renderInventoryEmptyHint(label) {
+    if (invNonZeroOnly) {
+      return `
+        <div class="text-center py-7 text-xs text-ink-muted space-y-2">
+          <div>目前「只看有庫存」開啟中，${label}尚無 &gt;0 的符合項目</div>
+          <button type="button" onclick="toggleInvNonZeroOnly(false)" class="px-btn px-btn-neutral px-3 py-1 text-xs font-bold">
+            顯示全部 ${state.items.length} 項材料以開始登錄
+          </button>
+        </div>
+      `;
+    }
+    return `<div class="text-center py-7 text-xs text-ink-muted">找不到符合條件的${label}物品</div>`;
+  }
+
   function renderInventoryView() {
-    const subBase = 'px-2.5 sm:px-3 py-1.5 text-xs font-bold px-nav-tab';
+    const subBase = 'px-2.5 py-1 text-xs font-bold px-nav-tab';
     document.getElementById('btnInvCompare').className = `${subBase} ${invSubView === 'compare' ? 'px-nav-tab-active' : ''}`;
     document.getElementById('btnInvGrid').className = `${subBase} ${invSubView === 'grid' ? 'px-nav-tab-active' : ''}`;
     document.getElementById('btnInvOverview').className = `${subBase} ${invSubView === 'overview' ? 'px-nav-tab-active' : ''}`;
@@ -561,22 +587,22 @@
     ).length;
     const lowBadge = document.getElementById('sharedLowStockCount');
     if (lowCount > 0) {
-      lowBadge.textContent = `⚠️ ${lowCount} 項低庫存`;
+      lowBadge.textContent = `⚠️ ${lowCount} 低庫存`;
       lowBadge.classList.remove('hidden');
     } else {
       lowBadge.classList.add('hidden');
     }
 
-    // Category filter chips
+    // Single-row horizontal scrollable category pills
     const catBar = document.getElementById('invCategoryBar');
-    const allCats = [{ key: 'all', icon: '🗂️', label: '全部分類' }, ...ITEM_CATEGORIES];
+    const allCats = [{ key: 'all', icon: '🗂️', label: '全部' }, ...ITEM_CATEGORIES];
     catBar.innerHTML = allCats
       .map((c) => {
         const isAct = invCategory === c.key;
         return `
           <button type="button" aria-pressed="${isAct}" onclick="setInvCategory('${c.key}')" class="px-btn ${
             isAct ? 'px-btn-primary' : 'px-btn-neutral'
-          } px-2.5 py-1 text-[11px]">
+          } px-2.5 py-1 text-[11px] shrink-0">
             ${c.icon} ${c.label}
           </button>
         `;
@@ -585,7 +611,7 @@
 
     const sharedItems = getFilteredItemsForInventory(invNonZeroOnly ? 'shared' : null);
     const allMatched = getFilteredItemsForInventory(null);
-    document.getElementById('invStatsSummary').textContent = `符合 ${allMatched.length} / 總計 ${state.items.length} 項`;
+    document.getElementById('invStatsSummary').textContent = `${allMatched.length} / ${state.items.length} 項`;
 
     document.getElementById('invCompareContainer').classList.toggle('hidden', invSubView !== 'compare');
     document.getElementById('invGridContainer').classList.toggle('hidden', invSubView !== 'grid');
@@ -603,14 +629,14 @@
       const sharedListEl = document.getElementById('sharedStorageList');
       sharedListEl.innerHTML =
         sharedItems.length === 0
-          ? `<div class="text-center py-8 text-xs text-ink-muted">找不到符合條件的公用保管箱物品</div>`
+          ? renderInventoryEmptyHint('公用保管箱')
           : sharedItems.map((item) => renderInventoryItemRow(item, 'shared')).join('');
 
       const charItems = getFilteredItemsForInventory(invNonZeroOnly ? state.selectedCharId : null);
       const charListEl = document.getElementById('charBackpackList');
       charListEl.innerHTML =
         charItems.length === 0
-          ? `<div class="text-center py-8 text-xs text-ink-muted">找不到符合條件的角色背包物品</div>`
+          ? renderInventoryEmptyHint('角色背包')
           : charItems.map((item) => renderInventoryItemRow(item, state.selectedCharId)).join('');
     } else if (invSubView === 'grid') {
       if (invGridTarget !== 'shared' && !state.characters.some((c) => c.id === invGridTarget)) {

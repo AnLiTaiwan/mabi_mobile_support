@@ -282,6 +282,44 @@ html .hidden {
   display: none !important;
 }
 
+@media (min-width: 640px) {
+  html .hidden.sm\:inline { display: inline !important; }
+  html .hidden.sm\:inline-flex { display: inline-flex !important; }
+  html .hidden.sm\:flex { display: flex !important; }
+  html .hidden.sm\:grid { display: grid !important; }
+  html .hidden.sm\:block { display: block !important; }
+  html .sm\:hidden,
+  html .hidden.sm\:hidden { display: none !important; }
+}
+
+@media (min-width: 768px) {
+  html .hidden.md\:inline { display: inline !important; }
+  html .hidden.md\:inline-flex { display: inline-flex !important; }
+  html .hidden.md\:flex { display: flex !important; }
+  html .hidden.md\:grid { display: grid !important; }
+  html .hidden.md\:block { display: block !important; }
+  html .md\:hidden,
+  html .hidden.md\:hidden { display: none !important; }
+}
+
+@media (min-width: 1024px) {
+  html .hidden.lg\:inline { display: inline !important; }
+  html .hidden.lg\:inline-flex { display: inline-flex !important; }
+  html .hidden.lg\:flex { display: flex !important; }
+  html .hidden.lg\:grid { display: grid !important; }
+  html .hidden.lg\:block { display: block !important; }
+  html .lg\:hidden,
+  html .hidden.lg\:hidden { display: none !important; }
+}
+
+@media (min-width: 1280px) {
+  html .hidden.xl\:inline { display: inline !important; }
+  html .hidden.xl\:inline-flex { display: inline-flex !important; }
+  html .hidden.xl\:flex { display: flex !important; }
+  html .xl\:hidden,
+  html .hidden.xl\:hidden { display: none !important; }
+}
+
 /* Sticky Top HUD Cartridge Header */
 html .px-hud-header {
   background-color: rgb(var(--c-surface));
@@ -799,3 +837,72 @@ input[type="range"].px-range::-moz-range-thumb {
   box-shadow: 4px 4px 0 0 rgb(var(--c-shadow));
   font-family: var(--font-sans);
 }
+
+/* ============================================================================
+   Progressive Disclosure Drawers, De-Boxed Rows & Mobile Bottom Navigation
+   ============================================================================ */
+
+/* Fixed Mobile Thumb-Zone Bottom Tab Bar (< 640px) */
+html .px-bottom-nav {
+  background-color: rgb(var(--c-surface));
+  border-top: var(--border-thick) solid rgb(var(--c-border-strong));
+  box-shadow:
+    inset 0 2px 0 0 rgb(var(--c-bevel-light) / 0.25),
+    0 -4px 0 0 rgb(var(--c-shadow) / 0.65);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html .px-bottom-nav .px-nav-tab {
+  font-family: var(--font-display);
+  font-weight: 400 !important;
+  letter-spacing: var(--tracking-pixel);
+}
+
+/* Collapsible Progressive-Disclosure RPG Drawer (<details class="px-drawer">) */
+details.px-drawer > summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+details.px-drawer > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.px-drawer > summary .px-drawer-chevron::before {
+  content: '▸ 展開';
+}
+
+details.px-drawer[open] > summary .px-drawer-chevron::before {
+  content: '▾ 收合';
+}
+
+details.px-drawer[open] > summary {
+  border-bottom: 1.5px solid rgb(var(--c-border) / 0.75);
+}
+
+/* De-Boxed Clean List Row (reduces nested border fatigue inside .px-window) */
+html .px-row-item {
+  background-color: rgb(var(--c-surface-alt) / 0.55);
+  border-bottom: 1.5px solid rgb(var(--c-border) / 0.6);
+  transition: background-color var(--step-fast) var(--step-ease);
+}
+
+html .px-row-item:last-child {
+  border-bottom: none;
+}
+
+html .px-row-item:hover {
+  background-color: rgb(var(--c-surface-elevated) / 0.65);
+}
+
+/* Hide Scrollbar on Compact Horizontal Pill Strips while Keeping Touch/Wheel Scroll */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
