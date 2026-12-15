@@ -9,13 +9,17 @@
   const Sync = window.MabiSync;
 
   // UI View State
-  let activeSubTab = 'builder'; // 'builder' | 'recommend' | 'codex'
+  let activeSubTab = 'builder'; // 'builder' | 'presets' | 'top3' | 'codex'
   let seasonFilter = 'S1';      // 'ALL' | 'S0' | 'S1' | 'S2'
   let pickerCrossSeason = false;
   let currentPickSlotKey = null;
   let activeArchetypeFilter = 'all'; // For class switcher modal/drawer or codex
   let codexClassFilter = 'current';  // 'current' | 'all' | classId
   let presetShowAllSeasons = false;
+  let presetSortMode = 'default';    // 'default' | 'owned' | 'mult'
+  let top3IncludeCrossSeason = true; // Default ON: allow S0 carryovers (e.g. 絢爛, 狂戰士面甲) in S1 Top 3
+  let ownedViewFilter = 'all';       // 'all' | 'owned' | 'pinned'
+  const top3CacheByChar = {};        // In-memory per-character Top 3 result cache
 
   // ===========================================================================
   // 1. State Normalization & Character Loadout Helpers
@@ -30,11 +34,23 @@
     if (!st.charRuneParams || typeof st.charRuneParams !== 'object') {
       st.charRuneParams = {};
     }
+    if (!st.charOwnedRunes || typeof st.charOwnedRunes !== 'object') {
+      st.charOwnedRunes = {};
+    }
+    if (!st.charPinnedRunes || typeof st.charPinnedRunes !== 'object') {
+      st.charPinnedRunes = {};
+    }
 
-    // Ensure every character has a valid classId
+    // Ensure every character has a valid classId & initialized owned/pinned arrays
     st.characters.forEach((c) => {
       if (!c.classId || !validClassIds.has(c.classId)) {
         c.classId = 'warrior';
+      }
+      if (!Array.isArray(st.charOwnedRunes[c.id])) {
+        st.charOwnedRunes[c.id] = [];
+      }
+      if (!Array.isArray(st.charPinnedRunes[c.id])) {
+        st.charPinnedRunes[c.id] = [];
       }
     });
 
@@ -56,14 +72,67 @@
       });
     });
 
-    // Owned runes: clean blank start (empty array) unless user explicitly selected owned runes
-    if (!Array.isArray(st.ownedRunes)) {
+    // Seamless one-time migration from legacy global ownedRunes -> active character's charOwnedRunes
+    if (Array.isArray(st.ownedRunes) && st.ownedRunes.length > 0 && !st.charOwnedMigrated) {
+      const targetCid = st.selectedCharId || st.characters[0]?.id;
+      if (targetCid) {
+        const mergedSet = new Set([
+          ...(st.charOwnedRunes[targetCid] || []),
+          ...st.ownedRunes.filter((id) => validRuneIds.has(id)),
+        ]);
+        st.charOwnedRunes[targetCid] = Array.from(mergedSet);
+      }
       st.ownedRunes = [];
-    } else {
-      st.ownedRunes = st.ownedRunes.filter((id) => validRuneIds.has(id));
+      st.charOwnedMigrated = true;
+    } else if (!Array.isArray(st.ownedRunes)) {
+      st.ownedRunes = [];
     }
 
+    // Sanitize per-character owned & pinned runes (pinned must always be a subset of owned)
+    Object.keys(st.charOwnedRunes).forEach((cid) => {
+      const arr = Array.isArray(st.charOwnedRunes[cid]) ? st.charOwnedRunes[cid] : [];
+      const cleanOwned = Array.from(new Set(arr.filter((id) => validRuneIds.has(id))));
+      st.charOwnedRunes[cid] = cleanOwned;
+      const ownedLookup = new Set(cleanOwned);
+      const pinArr = Array.isArray(st.charPinnedRunes[cid]) ? st.charPinnedRunes[cid] : [];
+      st.charPinnedRunes[cid] = Array.from(
+        new Set(pinArr.filter((id) => validRuneIds.has(id) && ownedLookup.has(id)))
+      );
+    });
+
     return st;
+  }
+
+  function getCharOwnedSet(charId) {
+    const st = getState();
+    const cid = charId || getActiveChar()?.id;
+    return new Set(st?.charOwnedRunes?.[cid] || []);
+  }
+
+  function setCharOwnedSet(charId, set) {
+    const st = getState();
+    if (!st.charOwnedRunes) st.charOwnedRunes = {};
+    if (!st.charPinnedRunes) st.charPinnedRunes = {};
+    const clean = Array.from(set);
+    st.charOwnedRunes[charId] = clean;
+    const lookup = new Set(clean);
+    if (Array.isArray(st.charPinnedRunes[charId])) {
+      st.charPinnedRunes[charId] = st.charPinnedRunes[charId].filter((id) => lookup.has(id));
+    }
+    delete top3CacheByChar[charId];
+  }
+
+  function getCharPinnedSet(charId) {
+    const st = getState();
+    const cid = charId || getActiveChar()?.id;
+    return new Set(st?.charPinnedRunes?.[cid] || []);
+  }
+
+  function setCharPinnedSet(charId, set) {
+    const st = getState();
+    if (!st.charPinnedRunes) st.charPinnedRunes = {};
+    st.charPinnedRunes[charId] = Array.from(set);
+    delete top3CacheByChar[charId];
   }
 
   function getState() {
@@ -775,6 +844,7 @@
     if (!st.charRuneParams[char.id]) st.charRuneParams[char.id] = {};
     st.charRuneParams[char.id].multiWeight = cls.defaultWeights.multi;
     st.charRuneParams[char.id].burstWeight = cls.defaultWeights.burst;
+    delete top3CacheByChar[char.id];
 
     Sync.saveState();
     Sync.closeModal('classPickerModal');
@@ -784,11 +854,12 @@
 
   function setSeasonFilter(season) {
     seasonFilter = season;
+    Object.keys(top3CacheByChar).forEach((k) => delete top3CacheByChar[k]);
     renderAll();
   }
 
   function setSubTab(tab) {
-    activeSubTab = tab;
+    activeSubTab = tab === 'recommend' ? 'presets' : tab;
     renderAll();
   }
 
@@ -810,8 +881,9 @@
           const cls = Data.findClassById(c.classId);
           const slots = getCharSlots(c.id);
           const stats = calcBuildStats(slots, { char: c, classId: cls.id });
+          const ownedCount = getCharOwnedSet(c.id).size;
           return `
-            <button type="button" aria-pressed="${isSel}" onclick="RunesApp.selectCharacter('${c.id}')" class="snap-start shrink-0 min-w-[164px] sm:min-w-[184px] text-left p-2.5 px-card ${
+            <button type="button" aria-pressed="${isSel}" onclick="RunesApp.selectCharacter('${c.id}')" class="snap-start shrink-0 min-w-[172px] sm:min-w-[196px] text-left p-2.5 px-card ${
               isSel ? 'px-card-active' : ''
             }">
               <div class="flex items-center justify-between gap-1.5">
@@ -820,7 +892,7 @@
               </div>
               <div class="mt-1.5 flex items-center justify-between gap-1 text-[11px]">
                 <span class="font-bold text-ink-sub truncate">${cls.icon} ${Sync.escapeHtml(cls.name)}</span>
-                <span class="text-[10px] text-ink-muted font-mono shrink-0">${stats.equippedCount}/10</span>
+                <span class="text-[10px] text-ink-muted font-mono shrink-0">${stats.equippedCount}/10・持有${ownedCount}</span>
               </div>
             </button>
           `;
@@ -893,13 +965,13 @@
       }
     }
 
-    // 4. Sub-Tab Buttons
-    ['builder', 'recommend', 'codex'].forEach((key) => {
+    // 4. 4 Dedicated Sub-Tab Buttons
+    ['builder', 'presets', 'top3', 'codex'].forEach((key) => {
       const isAct = activeSubTab === key;
       const btn = document.getElementById(`btnSub_${key}`);
       const panel = document.getElementById(`panel_${key}`);
       if (btn) {
-        btn.className = `px-3 py-1.5 text-xs font-bold px-nav-tab ${
+        btn.className = `px-2.5 sm:px-3 py-1.5 text-xs font-extrabold px-nav-tab ${
           isAct ? 'px-nav-tab-active' : ''
         }`;
         btn.setAttribute('aria-selected', String(isAct));
@@ -1301,6 +1373,7 @@
     st.charRuneParams[char.id].formulaMigrated = true;
     st.runeParams[key] = num;
     st.runeParams.formulaMigrated = true;
+    delete top3CacheByChar[char.id];
     Sync.saveState();
     renderAll();
   }
@@ -1312,6 +1385,7 @@
     if (!st.charRuneParams[char.id]) st.charRuneParams[char.id] = {};
     st.charRuneParams[char.id].combatMode = nextMode;
     st.runeParams.combatMode = nextMode;
+    delete top3CacheByChar[char.id];
     Sync.saveState();
     renderAll();
   }
@@ -1327,6 +1401,7 @@
     st.runeParams.baseCritRate = panel.critRate;
     st.runeParams.baseCritDmg = panel.critDmg;
     st.runeParams.formulaMigrated = true;
+    delete top3CacheByChar[char.id];
     Sync.saveState();
     renderAll();
     Sync.showToast(
@@ -1529,7 +1604,7 @@
   }
 
   // ===========================================================================
-  // 9. Sub-Tab B: 1-Click Class Meta Presets & Owned-Rune Top 3 Solver
+  // 9A. Sub-Tab B: 1-Click Class Meta Presets (With Per-Char Completion & Diff)
   // ===========================================================================
   function applyPreset(presetId) {
     const preset = Data.RUNE_PRESETS.find((p) => p.id === presetId);
@@ -1539,19 +1614,167 @@
     if (preset.classId && char.classId !== preset.classId) {
       char.classId = preset.classId;
     }
+    // Equip into simulation panel ONLY; never mutate charOwnedRunes
     st.charRunes[char.id] = { ...preset.slots };
     saveCurrentCharSlotsSnapshot(char.id, char.classId, preset.slots);
     Sync.saveState();
     activeSubTab = 'builder';
     renderAll();
-    Sync.showToast(`已套用流派範本「${preset.title}」`, 'emerald');
+    Sync.showToast(`已套用流派範本「${preset.title}」（未變更角色持有清單）`, 'emerald');
   }
 
+  function setPresetSortMode(mode) {
+    presetSortMode = mode === 'owned' || mode === 'mult' ? mode : 'default';
+    renderPresetsTab();
+  }
+
+  function togglePresetShowAllSeasons(flag) {
+    presetShowAllSeasons = Boolean(flag);
+    renderPresetsTab();
+  }
+
+  function renderPresetsTab() {
+    const char = getActiveChar();
+    const cls = getActiveClass();
+    const params = getCharParams(char.id);
+    const ownedSet = getCharOwnedSet(char.id);
+
+    const presetHeaderEl = document.getElementById('presetClassHeader');
+    if (presetHeaderEl) {
+      presetHeaderEl.textContent = `🔥 ${cls.icon} ${cls.name} 熱門流派推薦範本`;
+    }
+    const hintEl = document.getElementById('presetCharOwnerHint');
+    if (hintEl) {
+      hintEl.textContent = `目前比對角色：【${char.name}】（已登錄持有 ${ownedSet.size} 枚符文）｜套用範本僅載入至配裝面板試算，不會汙染真實持有清單`;
+    }
+    const sortSel = document.getElementById('presetSortSelect');
+    if (sortSel) sortSel.value = presetSortMode;
+    const chkAllSeasons = document.getElementById('chkPresetAllSeasons');
+    if (chkAllSeasons) chkAllSeasons.checked = presetShowAllSeasons;
+
+    const classPresets = Data.RUNE_PRESETS.filter(
+      (p) =>
+        p.classId === cls.id &&
+        (presetShowAllSeasons || seasonFilter === 'ALL' || p.season === seasonFilter)
+    ).map((p, origIdx) => {
+      const stCalc = calcBuildStats(p.slots, { char, classId: cls.id, params });
+      const slotEntries = Data.SLOT_DEFS.map((d) => ({
+        def: d,
+        rune: p.slots[d.key] ? Data.findRuneById(p.slots[d.key]) : null,
+      })).filter((e) => e.rune);
+      const totalSlots = slotEntries.length || 10;
+      const ownedCount = slotEntries.filter((e) => ownedSet.has(e.rune.id)).length;
+      const missingNames = slotEntries
+        .filter((e) => !ownedSet.has(e.rune.id))
+        .map((e) => e.rune.shortName || e.rune.name);
+      return { preset: p, origIdx, stCalc, slotEntries, totalSlots, ownedCount, missingNames };
+    });
+
+    if (presetSortMode === 'owned') {
+      classPresets.sort(
+        (a, b) =>
+          b.ownedCount - a.ownedCount ||
+          b.stCalc.totalMultiplier - a.stCalc.totalMultiplier ||
+          a.origIdx - b.origIdx
+      );
+    } else if (presetSortMode === 'mult') {
+      classPresets.sort(
+        (a, b) => b.stCalc.totalMultiplier - a.stCalc.totalMultiplier || a.origIdx - b.origIdx
+      );
+    }
+
+    const presetGrid = document.getElementById('runePresetGrid');
+    if (!presetGrid) return;
+
+    if (classPresets.length === 0) {
+      presetGrid.innerHTML = `
+        <div class="col-span-full p-6 text-center text-xs text-ink-muted px-socket-empty">
+          ${Sync.escapeHtml(cls.name)} 在 ${seasonFilter} 賽季無獨立範本（可勾選右上角「顯示跨賽季範本 (S0~S2)」檢視全賽季配裝）。
+        </div>
+      `;
+      return;
+    }
+
+    presetGrid.innerHTML = classPresets
+      .map(({ preset: p, stCalc, slotEntries, totalSlots, ownedCount, missingNames }) => {
+        const isComplete = ownedCount >= totalSlots && totalSlots > 0;
+        const compBadgeCls = isComplete
+          ? 'px-badge px-tone-primary'
+          : ownedCount >= 7
+          ? 'px-badge px-tone-gold'
+          : 'px-badge px-tone-neutral';
+        const compLabel = isComplete
+          ? `✓ 本角已湊齊 ${ownedCount}/${totalSlots}`
+          : `本角已湊齊 ${ownedCount}/${totalSlots}`;
+
+        const slotChipsHtml = slotEntries
+          .map(({ rune }) => {
+            const hasIt = ownedSet.has(rune.id);
+            const name = Sync.escapeHtml(rune.shortName || rune.name);
+            return hasIt
+              ? `<span class="inline-block px-1.5 py-0.5 text-[11px] font-bold px-badge px-tone-primary">✓ ${name}</span>`
+              : `<span class="inline-block px-1.5 py-0.5 text-[11px] text-ink-muted border border-line bg-panel">${name}</span>`;
+          })
+          .join(' ');
+
+        const missingHtml = isComplete
+          ? `<div class="text-[11px] font-bold text-mana-ink mt-1.5">🎉 【${Sync.escapeHtml(
+              char.name
+            )}】已湊齊此流派全部符文，可直接畢業成型！</div>`
+          : `<div class="text-[11px] text-ink-muted mt-1.5 leading-relaxed">缺 ${
+              missingNames.length
+            } 顆：<span class="text-ruby-ink font-semibold">${Sync.escapeHtml(
+              missingNames.join('、')
+            )}</span></div>`;
+
+        return `
+          <div class="p-3.5 px-slot flex flex-col justify-between gap-2.5">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                  <span class="text-[10px] font-mono px-1.5 py-0.5 shrink-0 ${seasonBadgeStyle(
+                    p.season
+                  )}">${p.season}</span>
+                  <h3 class="text-xs sm:text-sm font-extrabold">${Sync.escapeHtml(p.title)}</h3>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span class="text-[10px] font-mono font-bold px-2 py-0.5 ${compBadgeCls}">${compLabel}</span>
+                  <span class="font-mono text-xs font-extrabold px-2 py-0.5 px-badge px-tone-primary">${stCalc.totalMultiplier.toFixed(
+                    2
+                  )}x</span>
+                </div>
+              </div>
+              <p class="text-[11px] text-ink-sub mt-1 leading-relaxed">${Sync.escapeHtml(p.desc)}</p>
+              <div class="mt-2 p-2 bg-panel border-2 border-line flex flex-wrap gap-1">
+                ${slotChipsHtml}
+              </div>
+              ${missingHtml}
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t-2 border-line gap-2">
+              <span class="text-[10px] font-mono text-ink-muted truncate">攻+${stCalc.atkSum.toFixed(
+                0
+              )}%・傷+${stCalc.dmgSum.toFixed(0)}%・暴率${stCalc.effCR.toFixed(
+          0
+        )}%・追+${stCalc.effPursuitRate.toFixed(0)}%</span>
+              <button type="button" onclick="RunesApp.applyPreset('${p.id}')" class="px-btn px-btn-primary px-3 py-1.5 text-xs font-extrabold shrink-0">
+                一鍵套用試算
+              </button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  // ===========================================================================
+  // 9B. Sub-Tab C: Per-Character Owned Runes, Pinned Must-Equip & Top 3 Solver
+  // ===========================================================================
   function applyComputedCombo(idx) {
-    const combo = window.__mabiTop3Combos?.[idx];
+    const char = getActiveChar();
+    const combo =
+      top3CacheByChar[char.id]?.results?.[idx]?.slotMap || window.__mabiTop3Combos?.[idx];
     if (!combo) return;
     const st = getState();
-    const char = getActiveChar();
     st.charRunes[char.id] = { ...combo };
     saveCurrentCharSlotsSnapshot(char.id, char.classId, combo);
     Sync.saveState();
@@ -1560,9 +1783,16 @@
     Sync.showToast(`已將最佳 TOP ${idx + 1} 組合套用至「${char.name}」！`, 'emerald');
   }
 
-  function togglePresetShowAllSeasons(flag) {
-    presetShowAllSeasons = Boolean(flag);
-    renderRecommendTab();
+  function toggleTop3CrossSeason(flag) {
+    top3IncludeCrossSeason = Boolean(flag);
+    const char = getActiveChar();
+    if (char) delete top3CacheByChar[char.id];
+    renderTop3Tab(false);
+  }
+
+  function setOwnedViewFilter(mode) {
+    ownedViewFilter = mode === 'owned' || mode === 'pinned' ? mode : 'all';
+    renderTop3Tab(false);
   }
 
   function updateWeightSlider(kind, val) {
@@ -1572,6 +1802,7 @@
     const num = Number(val) || 1.0;
     if (kind === 'multi') st.charRuneParams[char.id].multiWeight = num;
     else st.charRuneParams[char.id].burstWeight = num;
+    delete top3CacheByChar[char.id];
     Sync.saveState();
     const mLbl = document.getElementById('weightMultiLabel');
     const bLbl = document.getElementById('weightBurstLabel');
@@ -1586,39 +1817,160 @@
     if (!st.charRuneParams[char.id]) st.charRuneParams[char.id] = {};
     st.charRuneParams[char.id].multiWeight = cls.defaultWeights.multi;
     st.charRuneParams[char.id].burstWeight = cls.defaultWeights.burst;
+    delete top3CacheByChar[char.id];
     Sync.saveState();
-    renderRecommendTab();
+    renderTop3Tab(false);
     Sync.showToast(`已套用「${cls.name}」推薦輸出權重`, 'teal');
   }
 
   function toggleOwnedRune(runeId, rerenderCodex = false) {
-    const st = getState();
-    const set = new Set(st.ownedRunes || []);
+    const char = getActiveChar();
+    if (!char) return;
+    const set = getCharOwnedSet(char.id);
     if (set.has(runeId)) set.delete(runeId);
     else set.add(runeId);
-    st.ownedRunes = Array.from(set);
+    setCharOwnedSet(char.id, set);
     Sync.saveState();
+    renderCharacterAndClassBar();
     if (rerenderCodex) renderCodexTab();
-    else renderRecommendTab();
+    else renderTop3Tab(false);
+  }
+
+  function togglePinnedRune(runeId) {
+    const char = getActiveChar();
+    const cls = getActiveClass();
+    const r = Data.findRuneById(runeId);
+    if (!char || !r) return;
+
+    if (r.slot === 'accessory' && r.classId && r.classId !== cls.id) {
+      Sync.showToast(`此飾品非「${cls.name}」專屬，無法鎖定為本職必帶`, 'rose');
+      return;
+    }
+
+    const ownedSet = getCharOwnedSet(char.id);
+    if (!ownedSet.has(runeId)) {
+      ownedSet.add(runeId);
+      setCharOwnedSet(char.id, ownedSet);
+    }
+
+    const pinnedSet = getCharPinnedSet(char.id);
+    if (pinnedSet.has(runeId)) {
+      pinnedSet.delete(runeId);
+      setCharPinnedSet(char.id, pinnedSet);
+      Sync.saveState();
+      renderCharacterAndClassBar();
+      renderTop3Tab(false);
+      return;
+    }
+
+    // Slot-cap & raid-conflict guardrails for active pins on this character/class
+    const activePinnedRunes = Array.from(pinnedSet)
+      .map((id) => Data.findRuneById(id))
+      .filter(
+        (pr) =>
+          pr &&
+          (pr.slot !== 'accessory' || pr.classId === cls.id) &&
+          (top3IncludeCrossSeason || seasonFilter === 'ALL' || pr.season === seasonFilter)
+      );
+
+    if (r.slot === 'weapon') {
+      activePinnedRunes
+        .filter((pr) => pr.slot === 'weapon')
+        .forEach((pr) => pinnedSet.delete(pr.id));
+    } else if (r.slot === 'emblem') {
+      activePinnedRunes
+        .filter((pr) => pr.slot === 'emblem')
+        .forEach((pr) => pinnedSet.delete(pr.id));
+    } else if (r.slot === 'armor') {
+      if (r.raidExclusiveGroup) {
+        activePinnedRunes
+          .filter((pr) => pr.slot === 'armor' && pr.raidExclusiveGroup === r.raidExclusiveGroup)
+          .forEach((pr) => pinnedSet.delete(pr.id));
+      }
+      const curArmors = Array.from(pinnedSet)
+        .map((id) => Data.findRuneById(id))
+        .filter(
+          (pr) =>
+            pr &&
+            pr.slot === 'armor' &&
+            (top3IncludeCrossSeason || seasonFilter === 'ALL' || pr.season === seasonFilter)
+        );
+      if (curArmors.length >= 5) {
+        Sync.showToast('防具最多僅能鎖定 5 顆必帶符文，請先取消其中一顆', 'rose');
+        return;
+      }
+    } else if (r.slot === 'accessory') {
+      const curAccs = activePinnedRunes.filter((pr) => pr.slot === 'accessory');
+      if (curAccs.length >= 3) {
+        Sync.showToast('飾品最多僅能鎖定 3 顆必帶符文，請先取消其中一顆', 'rose');
+        return;
+      }
+    }
+
+    pinnedSet.add(runeId);
+    setCharPinnedSet(char.id, pinnedSet);
+    Sync.saveState();
+    renderCharacterAndClassBar();
+    renderTop3Tab(false);
+    Sync.showToast(`已將「${r.shortName || r.name}」設為 ${char.name} 的 🔒 必帶符文`, 'teal');
+  }
+
+  function clearAllPinnedRunes() {
+    const char = getActiveChar();
+    if (!char) return;
+    setCharPinnedSet(char.id, new Set());
+    Sync.saveState();
+    renderTop3Tab(false);
+    Sync.showToast(`已清空「${char.name}」的必帶鎖定條件`, 'slate');
+  }
+
+  function importEquippedToOwned() {
+    const char = getActiveChar();
+    if (!char) return;
+    const slots = getCharSlots(char.id);
+    const ownedSet = getCharOwnedSet(char.id);
+    let added = 0;
+    Object.values(slots).forEach((rid) => {
+      if (rid && Data.findRuneById(rid) && !ownedSet.has(rid)) {
+        ownedSet.add(rid);
+        added++;
+      }
+    });
+    setCharOwnedSet(char.id, ownedSet);
+    Sync.saveState();
+    renderCharacterAndClassBar();
+    renderTop3Tab(false);
+    if (added > 0) {
+      Sync.showToast(`已將「${char.name}」目前穿戴的 ${added} 顆符文匯入持有清單！`, 'emerald');
+    } else {
+      Sync.showToast(`「${char.name}」目前穿戴的符文皆已在持有清單中`, 'teal');
+    }
   }
 
   function selectAllVisibleOwnedRunes(flag) {
-    const st = getState();
+    const char = getActiveChar();
     const cls = getActiveClass();
-    const set = new Set(st.ownedRunes || []);
+    if (!char) return;
+    const set = getCharOwnedSet(char.id);
     Data.OFFICIAL_RUNES.forEach((r) => {
       if (seasonFilter !== 'ALL' && r.season !== seasonFilter) return;
       if (r.slot === 'accessory' && r.classId !== cls.id) return;
       if (flag) set.add(r.id);
       else set.delete(r.id);
     });
-    st.ownedRunes = Array.from(set);
+    setCharOwnedSet(char.id, set);
     Sync.saveState();
-    renderRecommendTab();
+    renderCharacterAndClassBar();
+    renderTop3Tab(false);
+    Sync.showToast(
+      flag
+        ? `已全選「${char.name}」在 ${seasonFilter === 'ALL' ? '全賽季' : seasonFilter} 的可用符文`
+        : `已清空「${char.name}」在 ${seasonFilter === 'ALL' ? '全賽季' : seasonFilter} 的持有標記`,
+      'slate'
+    );
   }
 
   function runBestCombinationSearch() {
-    const st = getState();
     const char = getActiveChar();
     const cls = getActiveClass();
     const params = getCharParams(char.id);
@@ -1626,13 +1978,16 @@
       multi: params.multiWeight,
       burst: params.burstWeight,
     };
-    const ownedSet = new Set(st.ownedRunes || []);
-    const currentTotal = calcBuildStats(getCharSlots(char.id), { char, classId: cls.id, params }).totalMultiplier;
+    const ownedSet = getCharOwnedSet(char.id);
+    const pinnedSet = getCharPinnedSet(char.id);
 
     const pool = Data.OFFICIAL_RUNES.filter((r) => {
-      if (seasonFilter !== 'ALL' && r.season !== seasonFilter) return false;
+      if (!ownedSet.has(r.id)) return false;
       if (r.slot === 'accessory' && r.classId !== cls.id) return false;
-      return ownedSet.has(r.id);
+      if (!top3IncludeCrossSeason && seasonFilter !== 'ALL' && r.season !== seasonFilter) {
+        return false;
+      }
+      return true;
     });
 
     const byType = {
@@ -1642,13 +1997,56 @@
       accessory: pool.filter((r) => r.slot === 'accessory'),
     };
 
-    const prof = cls.profile || { heavyRate: 0.6, multiHitRate: 0.7, basicAtkShare: 0.15, cdSensitivity: 0.72, castSensitivity: 0.52 };
+    // Extract active pinned must-equip runes within this character's pool
+    const pinnedWeapons = byType.weapon.filter((r) => pinnedSet.has(r.id)).slice(0, 1);
+    const pinnedEmblems = byType.emblem.filter((r) => pinnedSet.has(r.id)).slice(0, 1);
+    const pinnedArmors = [];
+    const seenPinRaidGrp = new Set();
+    byType.armor
+      .filter((r) => pinnedSet.has(r.id))
+      .forEach((r) => {
+        if (pinnedArmors.length >= 5) return;
+        if (r.raidExclusiveGroup) {
+          if (seenPinRaidGrp.has(r.raidExclusiveGroup)) return;
+          seenPinRaidGrp.add(r.raidExclusiveGroup);
+        }
+        pinnedArmors.push(r);
+      });
+    const pinnedAccs = byType.accessory.filter((r) => pinnedSet.has(r.id)).slice(0, 3);
+
+    // Synergy context awareness in candidate pre-scoring so partner runes are never pruned
+    const innate = new Set(cls.innateStatuses || []);
+    const poolHasAwakenEmblem = byType.emblem.some((r) => (r.tags || []).includes('覺醒'));
+    const poolHasIce =
+      innate.has('ice') ||
+      pool.some((r) => (r.inflicts || []).includes('ice') || r.synergyKey === 'ice_trigger');
+    const poolHasFire =
+      innate.has('fire') ||
+      pool.some((r) => (r.inflicts || []).includes('fire') || r.synergyKey === 'fire_trigger');
+    const poolHasBleed =
+      innate.has('bleed') ||
+      pool.some((r) => (r.inflicts || []).includes('bleed') || r.synergyKey === 'bleed_trigger');
+    const poolHasMental =
+      innate.has('mental') ||
+      pool.some((r) => (r.inflicts || []).includes('mental') || r.synergyKey === 'mental_trigger');
+    const poolHasDefect = pool.some((r) => (r.tags || []).includes('缺陷') || r.hasDefect);
+
+    const prof = cls.profile || {
+      heavyRate: 0.6,
+      multiHitRate: 0.7,
+      basicAtkShare: 0.15,
+      cdSensitivity: 0.72,
+      castSensitivity: 0.52,
+    };
     const scoreSingle = (r) => {
       const ab = r.awakenBonus || {};
       const awEst = r.awakenDur ? Math.min(0.65, r.awakenDur / 68) : 0;
       let s =
         ((Number(r.atk) || 0) +
-          ((Number(r.dmg) || 0) + (Number(r.skillDmg) || 0) * 1.12 + (Number(r.finalDmg) || 0) * 1.35) * 0.95 +
+          ((Number(r.dmg) || 0) +
+            (Number(r.skillDmg) || 0) * 1.12 +
+            (Number(r.finalDmg) || 0) * 1.35) *
+            0.95 +
           ((Number(r.vulnDmg) || 0) + (Number(r.armorBreakDmg) || 0)) * 1.15 +
           (Number(r.heavyDmg) || 0) * prof.heavyRate * weights.burst +
           (Number(r.multiDmg) || 0) * prof.multiHitRate * weights.multi +
@@ -1678,9 +2076,15 @@
             (Number(ab.castSpd) || 0) * prof.castSensitivity) *
           awEst;
       }
-      if (r.awakenCdReduce) s += 18;
-      if (r.awakenDouble) s += 10;
-      if ((r.tags || []).includes('侵蝕套') || (r.tags || []).includes('侵蝕核心')) s += 7;
+      if (r.awakenCdReduce) s += poolHasAwakenEmblem ? 24 : 12;
+      if (r.awakenDouble) s += poolHasAwakenEmblem ? 22 : 8;
+      if (r.synergyKey === 'snow_mountain' && poolHasIce) s += 19;
+      if (r.synergyKey === 'wildfire' && poolHasFire) s += 17;
+      if (r.synergyKey === 'incision_bleed' && poolHasBleed) s += 22;
+      if (r.synergyKey === 'phantom_mental' && poolHasMental) s += 18;
+      if ((r.clearsDefects || (r.tags || []).includes('永恆')) && poolHasDefect) s += 18;
+      if (r.synergyKey === 'celestial_gemini') s += 18;
+      if ((r.tags || []).includes('侵蝕套') || (r.tags || []).includes('侵蝕核心')) s += 9;
       return s;
     };
 
@@ -1688,7 +2092,7 @@
       const res = [];
       const n = arr.length;
       const limit = Math.min(k, n);
-      if (limit === 0) return [[]];
+      if (limit <= 0) return [[]];
       const dfs = (start, path) => {
         if (path.length === limit) {
           res.push([...path]);
@@ -1698,34 +2102,54 @@
           path.push(arr[i].id);
           dfs(i + 1, path);
           path.pop();
-          if (res.length > 300) return;
+          if (res.length > 350) return;
         }
       };
       dfs(0, []);
       return res;
     };
 
-    const weapons = byType.weapon.length
+    const weapons = pinnedWeapons.length
+      ? pinnedWeapons
+      : byType.weapon.length
       ? [...byType.weapon].sort((a, b) => scoreSingle(b) - scoreSingle(a)).slice(0, 6)
       : [null];
-    const emblems = byType.emblem.length
+    const emblems = pinnedEmblems.length
+      ? pinnedEmblems
+      : byType.emblem.length
       ? [...byType.emblem].sort((a, b) => scoreSingle(b) - scoreSingle(a)).slice(0, 5)
       : [null];
-    const armorsTop = [...byType.armor].sort((a, b) => scoreSingle(b) - scoreSingle(a)).slice(0, 11);
-    const accsTop = [...byType.accessory].sort((a, b) => scoreSingle(b) - scoreSingle(a)).slice(0, 6);
 
-    const armorCombos = pickK(armorsTop, 5).filter((list) => {
-      const seenRaidGroups = new Set();
-      for (const id of list) {
-        const grp = Data.findRuneById(id)?.raidExclusiveGroup;
-        if (grp) {
-          if (seenRaidGroups.has(grp)) return false;
-          seenRaidGroups.add(grp);
+    const pinnedArmorIds = new Set(pinnedArmors.map((r) => r.id));
+    const remArmorsTop = byType.armor
+      .filter((r) => !pinnedArmorIds.has(r.id))
+      .sort((a, b) => scoreSingle(b) - scoreSingle(a))
+      .slice(0, 11);
+    const armorNeed = Math.max(0, 5 - pinnedArmors.length);
+    const armorCombos = pickK(remArmorsTop, armorNeed)
+      .map((picked) => [...pinnedArmors.map((r) => r.id), ...picked])
+      .filter((list) => {
+        const seenRaidGroups = new Set();
+        for (const id of list) {
+          const grp = Data.findRuneById(id)?.raidExclusiveGroup;
+          if (grp) {
+            if (seenRaidGroups.has(grp)) return false;
+            seenRaidGroups.add(grp);
+          }
         }
-      }
-      return true;
-    });
-    const accCombos = pickK(accsTop, 3);
+        return true;
+      });
+
+    const pinnedAccIds = new Set(pinnedAccs.map((r) => r.id));
+    const remAccsTop = byType.accessory
+      .filter((r) => !pinnedAccIds.has(r.id))
+      .sort((a, b) => scoreSingle(b) - scoreSingle(a))
+      .slice(0, 6);
+    const accNeed = Math.max(0, 3 - pinnedAccs.length);
+    const accCombos = pickK(remAccsTop, accNeed).map((picked) => [
+      ...pinnedAccs.map((r) => r.id),
+      ...picked,
+    ]);
 
     const topResults = [];
     const seenSigs = new Set();
@@ -1758,30 +2182,79 @@
       }
     }
 
-    const outEl = document.getElementById('top3ResultsArea');
-    if (!outEl) return;
+    const activePinnedIds = new Set(
+      [...pinnedWeapons, ...pinnedEmblems, ...pinnedArmors, ...pinnedAccs].map((r) => r.id)
+    );
 
     if (topResults.length === 0 || topResults[0].stats.equippedCount === 0) {
-      outEl.innerHTML = `<div class="text-center py-6 text-xs text-ruby-ink font-bold">請至少在上方勾選幾顆已持有的符文後再執行計算！</div>`;
+      top3CacheByChar[char.id] = { emptyError: true, results: [], pinnedIds: activePinnedIds };
+      renderTop3ResultsArea();
       return;
     }
 
+    top3CacheByChar[char.id] = {
+      emptyError: false,
+      results: topResults,
+      pinnedIds: activePinnedIds,
+    };
     window.__mabiTop3Combos = topResults.map((x) => x.slotMap);
-    outEl.innerHTML = topResults
+    renderTop3ResultsArea();
+    Sync.showToast(`已依「${char.name}」現有符文算出最佳 Top 3 配裝！`, 'emerald');
+  }
+
+  function renderTop3ResultsArea() {
+    const outEl = document.getElementById('top3ResultsArea');
+    if (!outEl) return;
+    const char = getActiveChar();
+    const cls = getActiveClass();
+    const params = getCharParams(char.id);
+    const cached = top3CacheByChar[char.id];
+
+    if (!cached) {
+      outEl.innerHTML = `<div class="text-center py-5 text-xs text-ink-muted">在下方勾選「<strong class="text-ink">${Sync.escapeHtml(
+        char.name
+      )}</strong>」目前擁有的符文後，點擊右上角「⚡ 依本角現有符文推薦 Top 3」即可算出最高倍率組合</div>`;
+      return;
+    }
+
+    if (cached.emptyError || !cached.results || cached.results.length === 0) {
+      outEl.innerHTML = `<div class="text-center py-6 text-xs text-ruby-ink font-bold">請至少在下方為「${Sync.escapeHtml(
+        char.name
+      )}」勾選幾顆可用符文後再執行計算！</div>`;
+      return;
+    }
+
+    window.__mabiTop3Combos = cached.results.map((x) => x.slotMap);
+    const currentTotal = calcBuildStats(getCharSlots(char.id), {
+      char,
+      classId: cls.id,
+      params,
+    }).totalMultiplier;
+    const pinnedLookup = cached.pinnedIds || getCharPinnedSet(char.id);
+
+    outEl.innerHTML = cached.results
       .map((res, idx) => {
         const deltaVsCur = (res.stats.totalMultiplier / currentTotal - 1) * 100;
         const deltaBadge =
           Math.abs(deltaVsCur) < 0.05
-            ? '<span class="text-[11px] font-mono text-ink-muted">（與目前配裝相當）</span>'
+            ? '<span class="text-[11px] font-mono text-ink-muted">（與目前穿戴相當）</span>'
             : deltaVsCur > 0
-            ? `<span class="text-[11px] font-mono font-bold text-mana-ink">較目前 +${deltaVsCur.toFixed(1)}%</span>`
-            : `<span class="text-[11px] font-mono font-bold text-ruby-ink">較目前 ${deltaVsCur.toFixed(1)}%</span>`;
+            ? `<span class="text-[11px] font-mono font-bold text-mana-ink">較目前 +${deltaVsCur.toFixed(
+                1
+              )}%</span>`
+            : `<span class="text-[11px] font-mono font-bold text-ruby-ink">較目前 ${deltaVsCur.toFixed(
+                1
+              )}%</span>`;
 
         const chips = Data.SLOT_DEFS.map((d) => {
           const r = res.slotMap[d.key] ? Data.findRuneById(res.slotMap[d.key]) : null;
           if (!r) return '';
           const rs = rarityStyle(r.rarity);
-          return `<span class="px-2 py-0.5 text-[11px] font-bold ${rs.badge}">[${d.shortLabel}] ${Sync.escapeHtml(
+          const isPin = pinnedLookup.has(r.id);
+          const showSeason = seasonFilter === 'ALL' || r.season !== seasonFilter;
+          return `<span class="px-2 py-0.5 text-[11px] font-bold ${rs.badge}">${
+            isPin ? '🔒 ' : ''
+          }[${d.shortLabel}] ${showSeason ? `${r.season} ` : ''}${Sync.escapeHtml(
             r.shortName || r.name
           )}</span>`;
         }).join('');
@@ -1798,7 +2271,11 @@
                 )}x</span>
                 ${deltaBadge}
                 <span class="text-[11px] text-ink-sub">
-                  (攻+${res.stats.atkSum.toFixed(0)}%・傷+${res.stats.dmgSum.toFixed(0)}%・暴率${res.stats.effCR.toFixed(0)}%・追+${res.stats.addDmgSum.toFixed(0)}%・速+${res.stats.speedSum.toFixed(0)}%)
+                  (攻+${res.stats.atkSum.toFixed(0)}%・傷+${res.stats.dmgSum.toFixed(
+          0
+        )}%・暴率${res.stats.effCR.toFixed(0)}%・追+${res.stats.effPursuitRate.toFixed(
+          0
+        )}%・冷卻${res.stats.cdrSum >= 0 ? '+' : ''}${res.stats.cdrSum.toFixed(0)}%)
                 </span>
               </div>
               <button type="button" onclick="RunesApp.applyComputedCombo(${idx})" class="px-btn px-btn-primary px-3 py-1.5 text-xs font-extrabold shrink-0">
@@ -1810,83 +2287,42 @@
         `;
       })
       .join('');
-
-    Sync.showToast(`已完成「${cls.name}」最佳 Top 3 配裝計算！`, 'emerald');
   }
 
-  function renderRecommendTab() {
+  function renderTop3Tab() {
     const char = getActiveChar();
     const cls = getActiveClass();
     const params = getCharParams(char.id);
+    const ownedSet = getCharOwnedSet(char.id);
+    const pinnedSet = getCharPinnedSet(char.id);
 
-    // Header & toggles
-    const presetHeaderEl = document.getElementById('presetClassHeader');
-    if (presetHeaderEl) {
-      presetHeaderEl.textContent = `🔥 ${cls.icon} ${cls.name} 熱門流派推薦範本`;
-    }
-    const chkAllSeasons = document.getElementById('chkPresetAllSeasons');
-    if (chkAllSeasons) chkAllSeasons.checked = presetShowAllSeasons;
-
-    // 1. Class Presets Grid
-    const classPresets = Data.RUNE_PRESETS.filter(
-      (p) =>
-        p.classId === cls.id &&
-        (presetShowAllSeasons || seasonFilter === 'ALL' || p.season === seasonFilter)
+    const usablePool = Data.OFFICIAL_RUNES.filter(
+      (r) =>
+        ownedSet.has(r.id) &&
+        (r.slot !== 'accessory' || r.classId === cls.id) &&
+        (top3IncludeCrossSeason || seasonFilter === 'ALL' || r.season === seasonFilter)
     );
+    const activePins = usablePool.filter((r) => pinnedSet.has(r.id));
 
-    const presetGrid = document.getElementById('runePresetGrid');
-    if (presetGrid) {
-      if (classPresets.length === 0) {
-        presetGrid.innerHTML = `
-          <div class="col-span-full p-6 text-center text-xs text-ink-muted px-socket-empty">
-            ${Sync.escapeHtml(cls.name)} 在 ${seasonFilter} 賽季無獨立範本（可勾選右上角「顯示該職業跨賽季範本」檢視全賽季配裝）。
-          </div>
-        `;
-      } else {
-        presetGrid.innerHTML = classPresets
-          .map((p) => {
-            const stCalc = calcBuildStats(p.slots, { char, classId: cls.id, params });
-            const runeNames = Data.SLOT_DEFS.map((d) => {
-              const r = p.slots[d.key] ? Data.findRuneById(p.slots[d.key]) : null;
-              return r ? r.shortName || r.name : null;
-            })
-              .filter(Boolean)
-              .join('・');
-            return `
-              <div class="p-3.5 px-slot flex flex-col justify-between gap-2.5">
-                <div>
-                  <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-1.5 min-w-0">
-                      <span class="text-[10px] font-mono px-1.5 py-0.5 shrink-0 ${seasonBadgeStyle(
-                        p.season
-                      )}">${p.season}</span>
-                      <h3 class="text-xs sm:text-sm font-extrabold truncate">${Sync.escapeHtml(p.title)}</h3>
-                    </div>
-                    <span class="font-mono text-xs font-extrabold px-2 py-0.5 px-badge px-tone-primary shrink-0">${stCalc.totalMultiplier.toFixed(
-                      2
-                    )}x</span>
-                  </div>
-                  <p class="text-[11px] text-ink-sub mt-1 leading-relaxed">${Sync.escapeHtml(
-                    p.desc
-                  )}</p>
-                  <div class="mt-2 text-[11px] text-ink bg-panel p-2 border-2 border-line leading-relaxed">
-                    ${Sync.escapeHtml(runeNames)}
-                  </div>
-                </div>
-                <div class="flex items-center justify-between pt-2 border-t-2 border-line">
-                  <span class="text-[10px] font-mono text-ink-muted">攻+${stCalc.atkSum.toFixed(0)}%・傷+${stCalc.dmgSum.toFixed(0)}%・追+${stCalc.addDmgSum.toFixed(0)}%・速+${stCalc.speedSum.toFixed(0)}%</span>
-                  <button type="button" onclick="RunesApp.applyPreset('${p.id}')" class="px-btn px-btn-primary px-3 py-1.5 text-xs font-extrabold">
-                    一鍵套用
-                  </button>
-                </div>
-              </div>
-            `;
-          })
-          .join('');
-      }
+    const headerEl = document.getElementById('top3CharHeader');
+    if (headerEl) {
+      headerEl.textContent = `🎒 【${char.name}】持有符文 & 最佳 Top 3 推薦（${cls.icon} ${cls.name}）`;
+    }
+    const badgeEl = document.getElementById('top3CharStatsBadge');
+    if (badgeEl) {
+      badgeEl.textContent = `本角總持有 ${ownedSet.size} 枚・本職可用 ${usablePool.length} 枚${
+        activePins.length > 0 ? `・🔒必帶 ${activePins.length}` : ''
+      }`;
+    }
+    const listTitleEl = document.getElementById('ownedChecklistTitle');
+    if (listTitleEl) {
+      listTitleEl.textContent = `📋 【${char.name}】的持有符文清單（點擊符文切換持有｜已持有可點右側 🔒 鎖定必帶）`;
     }
 
-    // 2. Weight Sliders
+    const chkCross = document.getElementById('chkTop3CrossSeason');
+    if (chkCross) chkCross.checked = top3IncludeCrossSeason;
+
+    // Weight Sliders
     const mSlider = document.getElementById('weightMultiSlider');
     const bSlider = document.getElementById('weightBurstSlider');
     const mLabel = document.getElementById('weightMultiLabel');
@@ -1896,13 +2332,73 @@
     if (mLabel) mLabel.textContent = `${params.multiWeight.toFixed(2)}x`;
     if (bLabel) bLabel.textContent = `${params.burstWeight.toFixed(2)}x`;
 
-    // 3. Owned Rune Checklist (Universal + Active Class Accessories)
-    const ownedSet = new Set(getState().ownedRunes || []);
-    const seasonPool = Data.OFFICIAL_RUNES.filter(
-      (r) =>
-        (seasonFilter === 'ALL' || r.season === seasonFilter) &&
-        (r.slot !== 'accessory' || r.classId === cls.id)
-    );
+    // Pinned Runes Status Bar
+    const pinBarEl = document.getElementById('pinnedRunesBar');
+    if (pinBarEl) {
+      if (activePins.length === 0) {
+        pinBarEl.classList.add('hidden');
+        pinBarEl.innerHTML = '';
+      } else {
+        const slotShort = { weapon: '武器', emblem: '徽章', armor: '防具', accessory: '飾品' };
+        const pinChips = activePins
+          .map(
+            (r) => `
+              <button type="button" onclick="RunesApp.togglePinnedRune('${r.id}')" class="px-2 py-0.5 text-[11px] font-bold px-badge px-tone-gold" title="點擊解除必帶鎖定">
+                🔒 [${slotShort[r.slot] || r.slot}] ${
+              r.season !== seasonFilter && seasonFilter !== 'ALL' ? `${r.season} ` : ''
+            }${Sync.escapeHtml(r.shortName || r.name)} ✕
+              </button>
+            `
+          )
+          .join('');
+        pinBarEl.classList.remove('hidden');
+        pinBarEl.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-bold text-gold-ink">🔒 已鎖定 Top 3 必帶符文（演算時固定保留，再自動補齊剩餘最佳格位）：</span>
+            <button type="button" onclick="RunesApp.clearAllPinnedRunes()" class="text-[11px] font-bold text-ruby-ink hover:underline">清空必帶</button>
+          </div>
+          <div class="flex flex-wrap gap-1.5">${pinChips}</div>
+        `;
+      }
+    }
+
+    // Render cached Top 3 results for this specific character
+    renderTop3ResultsArea();
+
+    // Owned view filter buttons
+    ['all', 'owned', 'pinned'].forEach((mode) => {
+      const btn = document.getElementById(`btnOwnedView_${mode}`);
+      if (btn) {
+        const isAct = ownedViewFilter === mode;
+        btn.className = `px-btn ${
+          isAct ? 'px-btn-primary' : 'px-btn-neutral'
+        } px-2.5 py-1 text-xs font-bold`;
+        btn.setAttribute('aria-pressed', String(isAct));
+      }
+    });
+
+    const kw = (document.getElementById('ownedRuneSearch')?.value || '').trim().toLowerCase();
+
+    // Checklist Pool: Current season universal + active class accessories (+ cross-season owned runes when enabled)
+    const seasonPool = Data.OFFICIAL_RUNES.filter((r) => {
+      if (r.slot === 'accessory' && r.classId !== cls.id) return false;
+      const inCurSeason = seasonFilter === 'ALL' || r.season === seasonFilter;
+      const isCrossOwned = top3IncludeCrossSeason && ownedSet.has(r.id);
+      if (!inCurSeason && !isCrossOwned) return false;
+      if (ownedViewFilter === 'owned' && !ownedSet.has(r.id)) return false;
+      if (ownedViewFilter === 'pinned' && !pinnedSet.has(r.id)) return false;
+      if (
+        kw &&
+        !r.name.toLowerCase().includes(kw) &&
+        !(r.shortName || '').toLowerCase().includes(kw) &&
+        !(r.krName || '').toLowerCase().includes(kw) &&
+        !(r.tags || []).some((t) => t.toLowerCase().includes(kw)) &&
+        !formatRuneStatsBrief(r).toLowerCase().includes(kw)
+      ) {
+        return false;
+      }
+      return true;
+    });
 
     const groups = [
       { type: 'weapon', label: '武器符文' },
@@ -1916,31 +2412,50 @@
       checklistEl.innerHTML = groups
         .map((g) => {
           const items = seasonPool.filter((r) => r.slot === g.type);
+          const ownedInGroup = items.filter((i) => ownedSet.has(i.id)).length;
           return `
             <div>
               <div class="text-xs font-extrabold text-ink-sub mb-1.5">${Sync.escapeHtml(
                 g.label
-              )} <span class="font-mono text-[11px] text-ink-muted">(${items.filter((i) => ownedSet.has(i.id)).length}/${
+              )} <span class="font-mono text-[11px] text-ink-muted">(本角持有 ${ownedInGroup} / 顯示 ${
             items.length
           })</span></div>
               <div class="flex flex-wrap gap-1.5">
                 ${
                   items.length === 0
-                    ? `<span class="text-[11px] text-ink-muted">此賽季無對應項目</span>`
+                    ? `<span class="text-[11px] text-ink-muted">無符合篩選的項目</span>`
                     : items
                         .map((r) => {
                           const checked = ownedSet.has(r.id);
+                          const isPinned = checked && pinnedSet.has(r.id);
                           const rs = rarityStyle(r.rarity);
-                          return `
-                            <button type="button" aria-pressed="${checked}" onclick="RunesApp.toggleOwnedRune('${r.id}')" class="px-2.5 py-1 text-xs ${
-                              checked
-                                ? `${rs.badge} shadow-px-sm`
-                                : 'px-btn px-btn-neutral text-ink-muted font-normal'
-                            }">
-                              ${checked ? '✓ ' : ''}${seasonFilter === 'ALL' ? `[${r.season}] ` : ''}${Sync.escapeHtml(
+                          const showSeasonTag =
+                            seasonFilter === 'ALL' || r.season !== seasonFilter;
+                          const labelText = `${showSeasonTag ? `[${r.season}] ` : ''}${Sync.escapeHtml(
                             r.shortName || r.name
-                          )}
-                            </button>
+                          )}`;
+                          if (!checked) {
+                            return `
+                              <button type="button" aria-pressed="false" onclick="RunesApp.toggleOwnedRune('${r.id}')" class="px-2.5 py-1 text-xs px-btn px-btn-neutral text-ink-muted font-normal">
+                                ${labelText}
+                              </button>
+                            `;
+                          }
+                          return `
+                            <span class="inline-flex items-stretch shadow-px-sm">
+                              <button type="button" aria-pressed="true" onclick="RunesApp.toggleOwnedRune('${r.id}')" class="px-2 py-1 text-xs font-bold ${rs.badge}" title="已持有（點擊取消持有）">
+                                ✓ ${labelText}
+                              </button>
+                              <button type="button" aria-pressed="${isPinned}" aria-label="鎖定必帶 ${Sync.escapeHtml(
+                            r.shortName || r.name
+                          )}" onclick="RunesApp.togglePinnedRune('${r.id}')" class="px-1.5 py-1 text-[11px] font-bold border-y-2 border-r-2 border-line-strong ${
+                            isPinned
+                              ? 'bg-gold-btn text-gold-on'
+                              : 'bg-elevated text-ink-muted hover:text-ink'
+                          }" title="${isPinned ? '已鎖定為 Top 3 必帶（點擊解除）' : '點擊鎖定為 Top 3 必帶符文'}">
+                                🔒
+                              </button>
+                            </span>
                           `;
                         })
                         .join('')
@@ -1954,7 +2469,7 @@
   }
 
   // ===========================================================================
-  // 10. Sub-Tab C: Read-Only Official Bilingual Rune Codex
+  // 10. Sub-Tab D: Read-Only Official Bilingual Rune Codex (Per-Char Owned Sync)
   // ===========================================================================
   function setCodexClassFilter(val) {
     codexClassFilter = val;
@@ -1962,6 +2477,7 @@
   }
 
   function renderCodexTab() {
+    const activeChar = getActiveChar();
     const activeCls = getActiveClass();
     const clsSel = document.getElementById('runeCodexClassFilter');
     if (clsSel) {
@@ -1978,8 +2494,9 @@
     const slotFilter = document.getElementById('runeCodexSlotFilter')?.value || 'all';
     const rarityFilter = document.getElementById('runeCodexRarityFilter')?.value || 'all';
     const tagFilter = document.getElementById('runeCodexTagFilter')?.value || 'all';
+    const ownedFilter = document.getElementById('runeCodexOwnedFilter')?.value || 'all';
     const slotLabelMap = { weapon: '武器', emblem: '徽章', armor: '防具', accessory: '飾品' };
-    const ownedSet = new Set(getState().ownedRunes || []);
+    const ownedSet = getCharOwnedSet(activeChar?.id);
 
     const targetClassId =
       codexClassFilter === 'current'
@@ -1993,6 +2510,8 @@
       if (slotFilter !== 'all' && r.slot !== slotFilter) return false;
       if (rarityFilter !== 'all' && r.rarity !== rarityFilter) return false;
       if (r.slot === 'accessory' && targetClassId && r.classId !== targetClassId) return false;
+      if (ownedFilter === 'owned' && !ownedSet.has(r.id)) return false;
+      if (ownedFilter === 'unowned' && ownedSet.has(r.id)) return false;
       if (tagFilter !== 'all') {
         const tags = r.tags || [];
         if (tagFilter === '覺醒系' && !tags.includes('覺醒') && !tags.includes('覺醒套')) return false;
@@ -2015,7 +2534,7 @@
 
     const badgeEl = document.getElementById('runeCodexCountBadge');
     if (badgeEl) {
-      badgeEl.textContent = `顯示 ${list.length} / 全庫 ${Data.OFFICIAL_RUNES.length} 枚官方符文`;
+      badgeEl.textContent = `顯示 ${list.length} / 全庫 ${Data.OFFICIAL_RUNES.length} 枚（${activeChar.name}已持有 ${ownedSet.size}）`;
     }
 
     const grid = document.getElementById('runeCodexGrid');
@@ -2053,8 +2572,8 @@
                 </div>
                 <button type="button" aria-pressed="${isOwned}" onclick="RunesApp.toggleOwnedRune('${r.id}', true)" class="px-btn ${
                   isOwned ? 'px-btn-primary-soft' : 'px-btn-neutral text-ink-muted'
-                } text-[10px] px-2 py-0.5 shrink-0" title="切換持有狀態（供智慧推薦 Top 3 計算使用）">
-                  ${isOwned ? '✓ 已持有' : '＋ 標記持有'}
+                } text-[10px] px-2 py-0.5 shrink-0" title="標記為【${Sync.escapeHtml(activeChar.name)}】持有（同步連動 Top 3 推薦與流派湊齊度）">
+                  ${isOwned ? '✓ 本角已持有' : '＋ 標記本角持有'}
                 </button>
               </div>
               <div class="mt-1.5 flex items-baseline gap-1.5 flex-wrap">
@@ -2104,6 +2623,10 @@
     st.characters.push({ id: newId, name, tag, classId });
     st.selectedCharId = newId;
     st.charRunes[newId] = {};
+    if (!st.charOwnedRunes) st.charOwnedRunes = {};
+    if (!st.charPinnedRunes) st.charPinnedRunes = {};
+    st.charOwnedRunes[newId] = [];
+    st.charPinnedRunes[newId] = [];
 
     const cls = Data.findClassById(classId);
     if (cls?.introSeason === 'S2') {
@@ -2115,7 +2638,7 @@
     Sync.saveState();
     renderCharModal();
     renderAll();
-    Sync.showToast(`已新增角色「${name}」（可在範本分頁一鍵套用流派）`, 'emerald');
+    Sync.showToast(`已新增角色「${name}」（擁有獨立符文持有庫與配裝紀錄）`, 'emerald');
   }
 
   function updateCharacterField(charId, field, val) {
@@ -2129,6 +2652,7 @@
         return;
       }
       c.classId = val;
+      delete top3CacheByChar[charId];
     } else {
       const trimmed = String(val || '').trim();
       if (field === 'name' && !trimmed) return;
@@ -2160,7 +2684,7 @@
     if (!c) return;
     Sync.openConfirmModal(
       '刪除角色',
-      `確定要刪除角色「${c.name}」及其日常待辦、背包與符文配裝紀錄嗎？`,
+      `確定要刪除角色「${c.name}」及其日常待辦、背包、持有符文與配裝紀錄嗎？`,
       () => {
         st.characters = st.characters.filter((x) => x.id !== charId);
         delete st.checks?.[charId];
@@ -2168,6 +2692,9 @@
         delete st.charRunes?.[charId];
         delete st.charClassRunes?.[charId];
         delete st.charRuneParams?.[charId];
+        delete st.charOwnedRunes?.[charId];
+        delete st.charPinnedRunes?.[charId];
+        delete top3CacheByChar[charId];
         if (st.selectedCharId === charId) st.selectedCharId = st.characters[0].id;
         Sync.saveState();
         renderCharModal();
@@ -2210,7 +2737,8 @@
     if (!getState()) return;
     renderCharacterAndClassBar();
     if (activeSubTab === 'builder') renderBuilderTab();
-    else if (activeSubTab === 'recommend') renderRecommendTab();
+    else if (activeSubTab === 'presets') renderPresetsTab();
+    else if (activeSubTab === 'top3') renderTop3Tab();
     else renderCodexTab();
   }
 
@@ -2221,6 +2749,7 @@
         if ((source === 'onboarding' || source === 'cloud' || source === 'import') && getActiveClass().introSeason === 'S2') {
           seasonFilter = 'S2';
         }
+        Object.keys(top3CacheByChar).forEach((k) => delete top3CacheByChar[k]);
         renderAll();
       },
     });
@@ -2247,13 +2776,21 @@
     equipRuneToSlot,
     unequipPickedSlot,
     applyPreset,
-    applyComputedCombo,
+    setPresetSortMode,
     togglePresetShowAllSeasons,
+    renderPresetsTab,
+    applyComputedCombo,
+    toggleTop3CrossSeason,
+    setOwnedViewFilter,
     updateWeightSlider,
     resetWeightsToClassDefault,
     toggleOwnedRune,
+    togglePinnedRune,
+    clearAllPinnedRunes,
+    importEquippedToOwned,
     selectAllVisibleOwnedRunes,
     runBestCombinationSearch,
+    renderTop3Tab,
     setCodexClassFilter,
     renderCodexTab,
     openCharModal,

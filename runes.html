@@ -100,10 +100,11 @@
           <button type="button" onclick="RunesApp.setSeasonFilter('S2')" data-season="S2" class="rune-season-btn px-2.5 py-1 text-xs font-bold">S2 (★10 韓服最新)</button>
         </div>
 
-        <div class="inline-flex p-1 gap-1 px-nav-tray">
-          <button type="button" onclick="RunesApp.setSubTab('builder')" id="btnSub_builder" class="px-3 py-1.5 text-xs font-extrabold px-nav-tab">⚔️ 配裝計算</button>
-          <button type="button" onclick="RunesApp.setSubTab('recommend')" id="btnSub_recommend" class="px-3 py-1.5 text-xs font-extrabold px-nav-tab">✨ 範本與最佳 Top3</button>
-          <button type="button" onclick="RunesApp.setSubTab('codex')" id="btnSub_codex" class="px-3 py-1.5 text-xs font-extrabold px-nav-tab">📖 官方符文庫</button>
+        <div class="grid grid-cols-2 sm:inline-flex p-1 gap-1 px-nav-tray w-full sm:w-auto" role="tablist" aria-label="符文子功能切換">
+          <button type="button" role="tab" onclick="RunesApp.setSubTab('builder')" id="btnSub_builder" class="px-2.5 sm:px-3 py-1.5 text-xs font-extrabold px-nav-tab">⚔️ 配裝計算</button>
+          <button type="button" role="tab" onclick="RunesApp.setSubTab('presets')" id="btnSub_presets" class="px-2.5 sm:px-3 py-1.5 text-xs font-extrabold px-nav-tab">🔥 流派範本</button>
+          <button type="button" role="tab" onclick="RunesApp.setSubTab('top3')" id="btnSub_top3" class="px-2.5 sm:px-3 py-1.5 text-xs font-extrabold px-nav-tab">🎒 角色持有 &amp; Top3</button>
+          <button type="button" role="tab" onclick="RunesApp.setSubTab('codex')" id="btnSub_codex" class="px-2.5 sm:px-3 py-1.5 text-xs font-extrabold px-nav-tab">📖 官方符文庫</button>
         </div>
       </div>
     </section>
@@ -223,46 +224,60 @@
     </section>
 
     <!-- =================================================================== -->
-    <!-- 子分頁 B：職業專屬流派範本 + 持有符文 Top 3 最佳組合計算機              -->
+    <!-- 子分頁 B：職業專屬流派範本（獨立分頁・即時比對本角持有湊齊度與缺件）        -->
     <!-- =================================================================== -->
-    <section id="panel_recommend" class="hidden space-y-4">
-      <!-- 1. 職業專屬一鍵流派範本 -->
+    <section id="panel_presets" class="hidden space-y-3">
       <div class="px-window p-3.5 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
           <div>
             <h2 id="presetClassHeader" class="text-sm font-extrabold">🔥 熱門流派推薦範本</h2>
-            <p class="text-[11px] text-ink-muted">參考台韓服實戰採用率與特化配置，點選「一鍵套用」即可載入至目前角色</p>
+            <p id="presetCharOwnerHint" class="text-[11px] text-ink-muted">套用範本僅載入至配裝面板試算，不會改動該角色的真實持有清單；卡片即時標示本角湊齊度與缺件</p>
           </div>
-          <label class="inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer select-none px-2.5 py-1.5 px-slot">
-            <input type="checkbox" id="chkPresetAllSeasons" onchange="RunesApp.togglePresetShowAllSeasons(this.checked)" class="px-check" />
-            <span>顯示該職業跨賽季範本 (S0~S2)</span>
-          </label>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="presetSortSelect" aria-label="流派範本排序" onchange="RunesApp.setPresetSortMode(this.value)" class="px-2.5 py-1.5 text-xs font-bold px-input">
+              <option value="default">排序：官方／社群推薦順</option>
+              <option value="owned">排序：本角湊齊度優先</option>
+              <option value="mult">排序：期望倍率由高至低</option>
+            </select>
+            <label class="inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer select-none px-2.5 py-1.5 px-slot">
+              <input type="checkbox" id="chkPresetAllSeasons" onchange="RunesApp.togglePresetShowAllSeasons(this.checked)" class="px-check" />
+              <span>顯示跨賽季範本 (S0~S2)</span>
+            </label>
+          </div>
         </div>
         <div id="runePresetGrid" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
       </div>
+    </section>
 
-      <!-- 2. 持有符文 Top 3 最佳組合計算機 -->
+    <!-- =================================================================== -->
+    <!-- 子分頁 C：獨立角色持有符文庫 & 現有符文最佳 Top 3 配裝計算機              -->
+    <!-- =================================================================== -->
+    <section id="panel_top3" class="hidden space-y-3">
+      <!-- 1. 最佳 Top 3 演算控制與結果面板（置頂免捲動） -->
       <div class="px-window p-3.5 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
           <div>
-            <h2 class="text-sm font-extrabold">🧠 持有符文 Top 3 最佳組合計算機</h2>
-            <p class="text-[11px] text-ink-muted">自動鎖定本職專屬飾品、避開同名重複與團本互斥，並納入覺醒／侵蝕聯動算出最高期望倍率</p>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 id="top3CharHeader" class="text-sm font-extrabold">🎒 角色持有符文 &amp; 最佳 Top 3 推薦</h2>
+              <span id="top3CharStatsBadge" class="text-[11px] font-mono font-bold px-2 py-0.5 px-badge px-tone-primary">本角持有 0 枚</span>
+            </div>
+            <p class="text-[11px] text-ink-muted mt-0.5">每個角色獨立記憶持有與「🔒 必帶」符文；自動避開同名重複與團本互斥，依六大乘區算出最高期望組合</p>
           </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button type="button" onclick="RunesApp.selectAllVisibleOwnedRunes(true)" class="px-btn px-btn-neutral px-2.5 py-1.5 text-xs">本季全選</button>
-            <button type="button" onclick="RunesApp.selectAllVisibleOwnedRunes(false)" class="px-btn px-btn-neutral px-2.5 py-1.5 text-xs">本季清空</button>
-            <button type="button" onclick="RunesApp.runBestCombinationSearch()" class="px-btn px-btn-gold px-3.5 py-1.5 text-xs font-extrabold">
-              ⚡ 計算最佳 Top 3
-            </button>
-          </div>
+          <button type="button" id="btnRunTop3" onclick="RunesApp.runBestCombinationSearch()" class="px-btn px-btn-gold px-4 py-2 text-xs sm:text-sm font-extrabold shrink-0">
+            ⚡ 依本角現有符文推薦 Top 3
+          </button>
         </div>
 
-        <!-- 職業輸出傾向權重微調 -->
-        <div class="p-3 px-slot space-y-2 text-xs">
-          <div class="flex items-center justify-between">
-            <span class="font-bold text-ink-sub">輸出傾向權重（切換職業時自動載入職業推薦值）</span>
-            <button type="button" onclick="RunesApp.resetWeightsToClassDefault()" class="text-[11px] font-bold text-mana-ink hover:underline">重置為本職推薦權重</button>
+        <!-- 跨季持有混搭開關 & 輸出傾向權重微調 -->
+        <div class="p-3 px-slot space-y-2.5 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b-2 border-line">
+            <label class="inline-flex items-center gap-2 font-bold cursor-pointer select-none text-ink">
+              <input type="checkbox" id="chkTop3CrossSeason" checked onchange="RunesApp.toggleTop3CrossSeason(this.checked)" class="px-check" />
+              <span>納入本角已持有的跨季過渡符文（如 S0 絢爛、狂戰士面甲、平原流浪者混搭演算）</span>
+            </label>
+            <button type="button" onclick="RunesApp.resetWeightsToClassDefault()" class="text-[11px] font-bold text-mana-ink hover:underline shrink-0">重置為本職推薦權重</button>
           </div>
+
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <div class="flex justify-between font-bold mb-1">
@@ -281,24 +296,54 @@
           </div>
         </div>
 
-        <!-- 持有符文勾選區 -->
-        <div id="ownedRuneChecklist" class="space-y-3"></div>
+        <!-- 已鎖定必帶符文狀態列 -->
+        <div id="pinnedRunesBar" class="hidden p-2.5 px-slot border-2 border-gold/60 space-y-1.5 text-xs"></div>
 
         <!-- Top 3 計算結果區 -->
-        <div id="top3ResultsArea" class="space-y-2.5 pt-3 border-t-2 border-line">
-          <div class="text-center py-6 text-xs text-ink-muted">確認上方勾選的持有符文後，點擊「⚡ 計算最佳 Top 3」立即產生無稀釋最佳配裝</div>
+        <div id="top3ResultsArea" class="space-y-2.5 pt-2 border-t-2 border-line">
+          <div class="text-center py-5 text-xs text-ink-muted">在下方勾選該角色目前擁有的符文後，點擊右上角「⚡ 依本角現有符文推薦 Top 3」即可算出最佳配裝</div>
         </div>
+      </div>
+
+      <!-- 2. 該角色專屬持有符文登錄與「🔒 必帶」管理 -->
+      <div class="px-window p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 id="ownedChecklistTitle" class="text-xs sm:text-sm font-extrabold">📋 登錄角色持有符文（點擊符文切換持有｜已持有可點 🔒 設為必帶）</h3>
+            <p class="text-[11px] text-ink-muted">切換上方角色列即可分別管理本尊與各分身各自擁有的符文庫存</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" onclick="RunesApp.importEquippedToOwned()" class="px-btn px-btn-info px-2.5 py-1.5 text-xs font-bold" title="將此角色目前在 10 格配裝面板穿戴中的符文一鍵加入持有清單">
+              📥 從目前穿戴匯入
+            </button>
+            <button type="button" onclick="RunesApp.selectAllVisibleOwnedRunes(true)" class="px-btn px-btn-neutral px-2.5 py-1.5 text-xs">本季全選</button>
+            <button type="button" onclick="RunesApp.selectAllVisibleOwnedRunes(false)" class="px-btn px-btn-neutral px-2.5 py-1.5 text-xs">本季清空</button>
+          </div>
+        </div>
+
+        <!-- 快搜與檢視篩選列 -->
+        <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 px-slot">
+          <input type="text" id="ownedRuneSearch" aria-label="搜尋角色持有符文" oninput="RunesApp.renderTop3Tab(false)" placeholder="快搜符文名稱、韓文或標籤（如：雪山、野獸+、永恆、覺醒）..." class="w-full sm:w-72 px-3 py-1.5 text-xs px-input" />
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" id="btnOwnedView_all" onclick="RunesApp.setOwnedViewFilter('all')" class="px-btn px-btn-primary px-2.5 py-1 text-xs font-bold">全部顯示</button>
+            <button type="button" id="btnOwnedView_owned" onclick="RunesApp.setOwnedViewFilter('owned')" class="px-btn px-btn-neutral px-2.5 py-1 text-xs font-bold">✓ 僅看已持有</button>
+            <button type="button" id="btnOwnedView_pinned" onclick="RunesApp.setOwnedViewFilter('pinned')" class="px-btn px-btn-neutral px-2.5 py-1 text-xs font-bold">🔒 僅看必帶</button>
+          </div>
+        </div>
+
+        <!-- 持有符文分類勾選區 -->
+        <div id="ownedRuneChecklist" class="space-y-3"></div>
       </div>
     </section>
 
     <!-- =================================================================== -->
-    <!-- 子分頁 C：唯讀官方雙語符文圖鑑（無自訂功能）                             -->
+    <!-- 子分頁 D：唯讀官方雙語符文圖鑑（同步連動目前角色持有標記）               -->
     <!-- =================================================================== -->
     <section id="panel_codex" class="hidden space-y-3">
       <div class="px-window p-3 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-1.5 flex-1">
-            <input type="text" id="runeCodexSearch" aria-label="搜尋官方符文庫" oninput="RunesApp.renderCodexTab()" placeholder="搜尋中/韓文名稱、技能或標籤（如：바위 칼날、遙遠之光、覺醒、缺陷、侵蝕）..." class="w-full sm:w-72 px-3 py-1.5 text-xs px-input" />
+            <input type="text" id="runeCodexSearch" aria-label="搜尋官方符文庫" oninput="RunesApp.renderCodexTab()" placeholder="搜尋中/韓文名稱、技能或標籤（如：바위 칼날、遙遠之光、覺醒、缺陷、侵蝕）..." class="w-full sm:w-64 px-3 py-1.5 text-xs px-input" />
 
             <select id="runeCodexSlotFilter" aria-label="部位篩選" onchange="RunesApp.renderCodexTab()" class="px-2.5 py-1.5 text-xs font-bold px-input">
               <option value="all">全部部位</option>
@@ -321,6 +366,12 @@
               <option value="缺陷永恆">🛡️ 缺陷／永恆</option>
               <option value="團本">🔥 團本專屬</option>
               <option value="侵蝕夜祝">🌙 侵蝕／夜之祝福 (S2)</option>
+            </select>
+
+            <select id="runeCodexOwnedFilter" aria-label="本角持有狀態篩選" onchange="RunesApp.renderCodexTab()" class="px-2.5 py-1.5 text-xs font-bold px-input">
+              <option value="all">持有：全部</option>
+              <option value="owned">✓ 本角已持有</option>
+              <option value="unowned">未持有</option>
             </select>
 
             <select id="runeCodexClassFilter" aria-label="飾品職業篩選" onchange="RunesApp.setCodexClassFilter(this.value)" class="px-2.5 py-1.5 text-xs font-bold px-input"></select>

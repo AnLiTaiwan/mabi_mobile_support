@@ -804,6 +804,8 @@
       if (state.charRunes) delete state.charRunes[charId];
       if (state.charClassRunes) delete state.charClassRunes[charId];
       if (state.charRuneParams) delete state.charRuneParams[charId];
+      if (state.charOwnedRunes) delete state.charOwnedRunes[charId];
+      if (state.charPinnedRunes) delete state.charPinnedRunes[charId];
       if (state.selectedCharId === charId) state.selectedCharId = state.characters[0].id;
       saveState();
       renderCharModalList();

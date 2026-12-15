@@ -274,6 +274,8 @@
       },
       charRuneParams: {},
       charRunes: {},
+      charOwnedRunes: {},
+      charPinnedRunes: {},
       ownedRunes: [],
     };
   }
@@ -356,6 +358,8 @@
       runeParams: { ...base.runeParams, ...(raw.runeParams || {}) },
       charRuneParams: { ...(raw.charRuneParams || {}) },
       charRunes: { ...(raw.charRunes || {}) },
+      charOwnedRunes: { ...(raw.charOwnedRunes || {}) },
+      charPinnedRunes: { ...(raw.charPinnedRunes || {}) },
     };
 
     // Never allow custom runes array in official-only DB architecture
@@ -1443,6 +1447,8 @@
     state.charRunes = {};
     state.charClassRunes = {};
     state.charRuneParams = {};
+    state.charOwnedRunes = {};
+    state.charPinnedRunes = {};
     if (cls?.defaultWeights) {
       state.charRuneParams.c_main = {
         baseCritRate: 25,
