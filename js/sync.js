@@ -874,8 +874,35 @@
       merged.migratedTasksV8_RegionSort = true;
     }
 
-    if (Number(merged.version || 0) < 15) {
-      merged.version = 15;
+    // One-time task update (2026-12 v9): add weekly Field Boss (野外首領, t_w15)
+    if (!merged.migratedTasksV9_FieldBoss && Array.isArray(merged.tasks)) {
+      const hasFieldBoss = merged.tasks.some(
+        (t) => t && (t.id === 't_w15' || String(t.title || '').includes('野外首領'))
+      );
+      if (!hasFieldBoss) {
+        const fieldBossTask = {
+          id: 't_w15',
+          type: 'weekly',
+          title: '野外首領',
+          npc: '選單 → 野外首領（每日 12:00／18:00／20:00／22:00）',
+          content: '索爾蒙哥／惡息者／毒風之刃等（每週首通討伐戰利品・魔物討伐證明／附魔卷軸）',
+          note: '出現後維持 30 分鐘，每週一 06:00 重置；討伐證明可於商店兌換物資',
+        };
+        const afterRaidIdx = merged.tasks.findIndex((t) => t && t.id === 't_w7');
+        const afterAbyssIdx = merged.tasks.findIndex((t) => t && t.id === 't_w6');
+        const insertIdx = afterRaidIdx >= 0 ? afterRaidIdx : afterAbyssIdx;
+        if (insertIdx >= 0) {
+          merged.tasks.splice(insertIdx + 1, 0, fieldBossTask);
+        } else {
+          merged.tasks.push(fieldBossTask);
+        }
+        merged.tasks = sortTasksByTypeAndRegion(merged.tasks);
+      }
+      merged.migratedTasksV9_FieldBoss = true;
+    }
+
+    if (Number(merged.version || 0) < 16) {
+      merged.version = 16;
     }
 
     return applyNormalizers(merged);
