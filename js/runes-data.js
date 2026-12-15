@@ -17,8 +17,8 @@
     { key: 'armor4', label: '防具 4（手套）', shortLabel: '手套', type: 'armor', group: 'armor' },
     { key: 'armor5', label: '防具 5（鞋子）', shortLabel: '鞋子', type: 'armor', group: 'armor' },
     { key: 'acc1', label: '飾品 1（項鍊）', shortLabel: '項鍊', type: 'accessory', group: 'accessory' },
-    { key: 'acc2', label: '飾品 2（戒指）', shortLabel: '戒指', type: 'accessory', group: 'accessory' },
-    { key: 'acc3', label: '飾品 3（耳環）', shortLabel: '耳環', type: 'accessory', group: 'accessory' },
+    { key: 'acc2', label: '飾品 2（戒指 1）', shortLabel: '戒指 1', type: 'accessory', group: 'accessory' },
+    { key: 'acc3', label: '飾品 3（戒指 2）', shortLabel: '戒指 2', type: 'accessory', group: 'accessory' },
   ];
 
   // ===========================================================================
