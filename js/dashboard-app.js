@@ -332,6 +332,11 @@
           `;
         })
         .join('');
+      window.MabiSync.syncStripArrows?.('charCardStrip', 'btnDashCharPrev', 'btnDashCharNext');
+      setTimeout(() => {
+        window.MabiSync.syncStripArrows?.('charCardStrip', 'btnDashCharPrev', 'btnDashCharNext');
+        window.MabiSync.ensureActiveChildVisible?.('charCardStrip');
+      }, 0);
     }
 
     // Single-character checklist

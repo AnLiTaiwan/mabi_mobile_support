@@ -384,8 +384,23 @@
       merged.checks = {};
     }
 
-    if (Number(merged.version || 0) < 7) {
-      merged.version = 7;
+    // One-time cleanup: remove legacy offline crafting daily task (t_d6) from persisted states
+    if (!merged.removedOfflineCraftTaskV1) {
+      if (Array.isArray(merged.tasks)) {
+        merged.tasks = merged.tasks.filter(
+          (t) => t && t.id !== 't_d6' && !String(t.title || '').includes('離線掛加工')
+        );
+      }
+      Object.keys(merged.checks).forEach((cid) => {
+        if (merged.checks[cid] && typeof merged.checks[cid] === 'object') {
+          delete merged.checks[cid].t_d6;
+        }
+      });
+      merged.removedOfflineCraftTaskV1 = true;
+    }
+
+    if (Number(merged.version || 0) < 8) {
+      merged.version = 8;
     }
 
     return applyNormalizers(merged);
@@ -1573,12 +1588,72 @@
       window.addEventListener('offline', () => {
         setSyncStatus('offline', '📡 網路已中斷，自動切換至本機離線存檔模式。');
       });
+
+      // Desktop mouse-wheel -> horizontal scroll for character & category strips (Firefox/Windows/Linux friendly)
+      if (typeof document.addEventListener === 'function') {
+        document.addEventListener(
+          'wheel',
+          (e) => {
+            if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+            const strip = e.target?.closest?.('.px-hscroll, #invCategoryBar');
+            if (!strip || strip.scrollWidth <= strip.clientWidth + 2) return;
+            const atLeft = strip.scrollLeft <= 0 && e.deltaY < 0;
+            const atRight =
+              strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1 && e.deltaY > 0;
+            if (atLeft || atRight) return;
+            e.preventDefault();
+            strip.scrollLeft += e.deltaY;
+          },
+          { passive: false }
+        );
+      }
+
+      window.addEventListener('resize', () => {
+        syncStripArrows('runeCharStrip', 'btnCharScrollPrev', 'btnCharScrollNext');
+        syncStripArrows('charCardStrip', 'btnDashCharPrev', 'btnDashCharNext');
+      });
     }
 
     // Kick off optional Firebase connection asynchronously without blocking page render
     connectFirebase({ silentPull: true });
 
     return state;
+  }
+
+  function scrollStripBy(stripId, deltaPx) {
+    const el = document.getElementById(stripId);
+    if (!el) return;
+    if (typeof el.scrollBy === 'function') {
+      el.scrollBy({ left: deltaPx, behavior: 'smooth' });
+    } else {
+      el.scrollLeft += deltaPx;
+    }
+  }
+
+  function syncStripArrows(stripId, prevBtnId, nextBtnId) {
+    const el = document.getElementById(stripId);
+    const prevBtn = document.getElementById(prevBtnId);
+    const nextBtn = document.getElementById(nextBtnId);
+    if (!el || !prevBtn || !nextBtn) return;
+    const hasOverflow = (el.scrollWidth || 0) > (el.clientWidth || 0) + 4;
+    prevBtn.classList.toggle('hidden', !hasOverflow);
+    nextBtn.classList.toggle('hidden', !hasOverflow);
+  }
+
+  function ensureActiveChildVisible(stripId) {
+    const el = document.getElementById(stripId);
+    if (!el || typeof el.querySelector !== 'function') return;
+    const active = el.querySelector('.px-card-active');
+    if (!active) return;
+    const left = active.offsetLeft || 0;
+    const right = left + (active.offsetWidth || 0);
+    const viewLeft = el.scrollLeft || 0;
+    const viewRight = viewLeft + (el.clientWidth || 0);
+    if (left < viewLeft) {
+      el.scrollLeft = Math.max(0, left - 8);
+    } else if (right > viewRight) {
+      el.scrollLeft = right - (el.clientWidth || 0) + 8;
+    }
   }
 
   function getState() {
@@ -1625,6 +1700,9 @@
     openOnboardingModal,
     selectOnboardingClass,
     completeOnboarding,
+    scrollStripBy,
+    syncStripArrows,
+    ensureActiveChildVisible,
     getSyncConfig: () => syncConfig,
     getSyncStatus: () => ({ status: syncStatus, message: syncMessage }),
   };
@@ -1642,5 +1720,6 @@
     exportJsonBackup,
     importJsonBackup,
     toggleTheme,
+    scrollStripBy,
   });
 })();
