@@ -43,6 +43,7 @@
       merged.migratedTasksV2_202612 = true;
       merged.migratedTasksV3_BlackHoleBarrier = true;
       merged.migratedTasksV4_Emulsifier = true;
+      merged.migratedTasksV5_SplitBlackHole = true;
     }
     if (!Array.isArray(merged.items) || merged.items.length === 0) {
       merged.items = window.MabiSync.deepClone(DEFAULT_ITEMS);

@@ -539,8 +539,70 @@
       merged.migratedTasksV4_Emulsifier = true;
     }
 
-    if (Number(merged.version || 0) < 11) {
-      merged.version = 11;
+    // One-time task update (2026-12 v5): Scheme A — split Black Hole into Daily 1x + Weekly Bonus 7x, label Barrier 7x
+    if (!merged.migratedTasksV5_SplitBlackHole && Array.isArray(merged.tasks)) {
+      const hasDailyBlackHole = merged.tasks.some(
+        (t) =>
+          t &&
+          (t.id === 't_d_blackhole' ||
+            (t.type === 'daily' && String(t.title || '').includes('黑色坑洞')))
+      );
+      if (!hasDailyBlackHole) {
+        const dailyBhTask = {
+          id: 't_d_blackhole',
+          type: 'daily',
+          title: '黑色坑洞（每日免費 1 次）',
+          npc: '各狩獵場隨機出現（除狼之森林外）',
+          content: '清掉每日免費 1 次探險（優先扣除，未打隔日 06:00 自動消失）',
+          note: '亦可開無主的黑色坑洞戰利品扣次；打完當日 1 次後再進才會扣每週超額',
+        };
+        let lastDailyIdx = -1;
+        merged.tasks.forEach((t, i) => {
+          if (t && t.type === 'daily') lastDailyIdx = i;
+        });
+        if (lastDailyIdx >= 0) {
+          merged.tasks.splice(lastDailyIdx + 1, 0, dailyBhTask);
+        } else {
+          merged.tasks.unshift(dailyBhTask);
+        }
+      }
+
+      const weeklyBh = merged.tasks.find(
+        (t) =>
+          t &&
+          (t.id === 't_w9' ||
+            (t.type === 'weekly' && String(t.title || '').includes('黑色坑洞')))
+      );
+      if (weeklyBh) {
+        weeklyBh.title = '黑色坑洞（每週超額 7 次）';
+        weeklyBh.maxCount = 7;
+        weeklyBh.npc = '各狩獵場隨機出現（當日免費 1 次用完後扣除）';
+        weeklyBh.content = '每週共 7 次超額探險獎勵（整週任意時間皆可消化）';
+        weeklyBh.note = '每週一 06:00 重置；通往深淵的黑色坑洞（紫洞）不扣探險次數';
+        Object.keys(merged.checks || {}).forEach((cid) => {
+          const v = merged.checks[cid]?.[weeklyBh.id];
+          if (typeof v === 'number' && v > 7) {
+            merged.checks[cid][weeklyBh.id] = 7;
+          }
+        });
+      }
+
+      const weeklyBarrier = merged.tasks.find(
+        (t) =>
+          t &&
+          (t.id === 't_w10' ||
+            (t.type === 'weekly' && String(t.title || '').includes('召喚結界')))
+      );
+      if (weeklyBarrier) {
+        weeklyBarrier.title = '召喚結界（每週 7 次）';
+        weeklyBarrier.maxCount = 7;
+      }
+
+      merged.migratedTasksV5_SplitBlackHole = true;
+    }
+
+    if (Number(merged.version || 0) < 12) {
+      merged.version = 12;
     }
 
     return applyNormalizers(merged);
