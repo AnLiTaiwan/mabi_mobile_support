@@ -241,6 +241,116 @@
     } catch (_) {}
   }
 
+  const TASK_REGION_ORDER = [
+    '堤爾克那',
+    '希德斯特',
+    '杜加德走廊',
+    '杜巴頓',
+    '庫漢',
+    '萊爾特丘陵',
+    '班克爾',
+    '山米爾平原',
+    '艾明馬夏',
+    '塔爾汀',
+    '塔拉',
+    '卡普港',
+    '貝爾法斯特',
+  ];
+
+  function getLocationRegionRank(locText, unknownRank = 500) {
+    const clean = String(locText || '').trim();
+    const idx = TASK_REGION_ORDER.findIndex((r) => clean.includes(r));
+    return idx >= 0 ? idx : unknownRank;
+  }
+
+  function normalizeNpcLocationOrder(npcText) {
+    const raw = String(npcText || '').trim();
+    if (!raw || !raw.includes('/')) return raw;
+    const parts = raw
+      .split('、')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parts.length <= 1 || !parts.every((p) => /^[^/→]+\/[^/→]+$/.test(p))) {
+      return raw;
+    }
+    return parts
+      .map((seg, i) => ({
+        seg,
+        rank: getLocationRegionRank(seg.split('/')[0], 500),
+        i,
+      }))
+      .sort((a, b) => a.rank - b.rank || a.i - b.i)
+      .map((x) => x.seg)
+      .join('、');
+  }
+
+  function getTaskRegionSortKey(task, originalIndex = 0) {
+    const typeRank = task?.type === 'daily' ? 0 : 1;
+    const rawNpc = String(task?.npc || '').trim();
+    const segments = rawNpc
+      ? rawNpc
+          .split('、')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
+    const isLocationNpcFormat =
+      segments.length > 0 && segments.every((p) => /^[^/→]+\/[^/→]+$/.test(p));
+
+    if (!isLocationNpcFormat) {
+      const fallbackIdx = TASK_REGION_ORDER.findIndex((r) => rawNpc.startsWith(r));
+      if (fallbackIdx >= 0) {
+        return {
+          typeRank,
+          hasNpcRank: 0,
+          primaryRegionRank: fallbackIdx,
+          segmentCount: 1,
+          secondaryRegionRank: fallbackIdx,
+          originalIndex,
+        };
+      }
+      return {
+        typeRank,
+        hasNpcRank: 1,
+        primaryRegionRank: 999,
+        segmentCount: 999,
+        secondaryRegionRank: 999,
+        originalIndex,
+      };
+    }
+
+    const segRanks = segments.map((seg) => getLocationRegionRank(seg.split('/')[0], 500));
+    return {
+      typeRank,
+      hasNpcRank: 0,
+      primaryRegionRank: segRanks[0],
+      segmentCount: segments.length,
+      secondaryRegionRank: segRanks[1] ?? segRanks[0],
+      originalIndex,
+    };
+  }
+
+  function sortTasksByTypeAndRegion(tasks) {
+    if (!Array.isArray(tasks)) return [];
+    return tasks
+      .map((task, idx) => ({
+        task,
+        key: getTaskRegionSortKey(task, idx),
+      }))
+      .sort((a, b) => {
+        const ka = a.key;
+        const kb = b.key;
+        return (
+          ka.typeRank - kb.typeRank ||
+          ka.hasNpcRank - kb.hasNpcRank ||
+          ka.primaryRegionRank - kb.primaryRegionRank ||
+          ka.segmentCount - kb.segmentCount ||
+          ka.secondaryRegionRank - kb.secondaryRegionRank ||
+          ka.originalIndex - kb.originalIndex
+        );
+      })
+      .map((entry) => entry.task);
+  }
+
   function createBaseHubState() {
     const now = new Date();
     return {
@@ -666,8 +776,106 @@
       merged.migratedTasksV6_CraftingWeekly = true;
     }
 
-    if (Number(merged.version || 0) < 13) {
-      merged.version = 13;
+    // One-time task update (2026-12 v7): rename t_w4 to 每週手工藝布告欄卷軸, remove t_w5 (料理看板任務), and standardize NPC subtitles to 地點/NPC
+    if (!merged.migratedTasksV7_NpcFormatAndCleanup && Array.isArray(merged.tasks)) {
+      merged.tasks = merged.tasks.filter(
+        (t) =>
+          t &&
+          t.id !== 't_w5' &&
+          !String(t.title || '').includes('料理看板任務')
+      );
+      Object.keys(merged.checks || {}).forEach((cid) => {
+        if (merged.checks[cid] && typeof merged.checks[cid] === 'object') {
+          delete merged.checks[cid].t_w5;
+        }
+      });
+
+      const legacyNpcUpdates = {
+        t_d1: {
+          oldNpcs: ['杜加德走廊・艾爾文'],
+          newNpc: '杜加德走廊/艾爾文',
+        },
+        t_d2: {
+          oldNpcs: ['杜巴頓・潔米'],
+          newNpc: '杜巴頓/潔米',
+        },
+        t_d3: {
+          oldNpcs: ['萊爾特丘陵・休馬斯'],
+          newNpc: '萊爾特丘陵/休馬斯',
+        },
+        t_d4: {
+          oldNpcs: ['各城鎮食材／雜貨商店'],
+          newNpc: '堤爾克那/凱琳、杜巴頓/格麗娜、杜巴頓/瓦爾特、庫漢/康納、班克爾/珍妮佛',
+        },
+        t_w1: {
+          oldNpcs: ['庫漢・基利安'],
+          newNpc: '庫漢/基利安',
+        },
+        t_w2: {
+          oldNpcs: ['艾明馬夏商店'],
+          newNpc: '艾明馬夏/安格妮絲',
+        },
+        t_w11: {
+          oldNpcs: ['史帝華的魔法教室／麗莎的魔法教室', '杜巴頓/史帝華、堤爾克那/麗莎'],
+          newNpc: '堤爾克那/麗莎、杜巴頓/史帝華',
+        },
+        t_w12: {
+          oldNpcs: ['堤爾克那／杜巴頓／艾明馬夏雜貨店'],
+          newNpc: '堤爾克那/麥爾坎、杜巴頓/瓦爾特、艾明馬夏/黛蓮',
+        },
+        t_w3: {
+          oldNpcs: ['班克爾・艾頓'],
+          newNpc: '班克爾/艾頓',
+        },
+        t_w4: {
+          oldNpcs: ['堤爾克那任務佈告欄'],
+          newNpc: '堤爾克那/任務佈告欄',
+        },
+        t_w13: {
+          oldNpcs: ['庫漢／艾明馬夏任務佈告欄'],
+          newNpc: '庫漢/任務佈告欄、艾明馬夏/任務佈告欄',
+        },
+        t_w14: {
+          oldNpcs: ['杜巴頓任務佈告欄'],
+          newNpc: '杜巴頓/任務佈告欄',
+        },
+      };
+
+      merged.tasks.forEach((t) => {
+        if (!t) return;
+        if (
+          t.id === 't_w4' &&
+          (!t.title ||
+            t.title === '堤爾克那每週佈告欄卷軸' ||
+            t.title === '每週手工藝佈告欄卷軸')
+        ) {
+          t.title = '每週手工藝布告欄卷軸';
+        }
+        const npcSpec = legacyNpcUpdates[t.id];
+        if (npcSpec && (!t.npc || npcSpec.oldNpcs.includes(t.npc))) {
+          t.npc = npcSpec.newNpc;
+        }
+      });
+
+      merged.migratedTasksV7_NpcFormatAndCleanup = true;
+    }
+
+    // One-time task update (2026-12 v8): sort tasks Daily -> Weekly, and sort NPC tasks by Erinn region order (North -> South)
+    if (!merged.migratedTasksV8_RegionSort && Array.isArray(merged.tasks)) {
+      merged.tasks.forEach((t) => {
+        if (!t || !t.npc) return;
+        if (t.id === 't_w11' && t.npc === '杜巴頓/史帝華、堤爾克那/麗莎') {
+          t.npc = '堤爾克那/麗莎、杜巴頓/史帝華';
+        } else {
+          t.npc = normalizeNpcLocationOrder(t.npc);
+        }
+      });
+      merged.tasks = sortTasksByTypeAndRegion(merged.tasks);
+      merged.migratedTasksV8_RegionSort = true;
+    }
+
+    if (Number(merged.version || 0) < 15) {
+      merged.version = 15;
     }
 
     return applyNormalizers(merged);
@@ -1970,6 +2178,9 @@
     scrollStripBy,
     syncStripArrows,
     ensureActiveChildVisible,
+    TASK_REGION_ORDER,
+    normalizeNpcLocationOrder,
+    sortTasksByTypeAndRegion,
     getSyncConfig: () => syncConfig,
     getSyncStatus: () => ({ status: syncStatus, message: syncMessage }),
   };

@@ -45,6 +45,8 @@
       merged.migratedTasksV4_Emulsifier = true;
       merged.migratedTasksV5_SplitBlackHole = true;
       merged.migratedTasksV6_CraftingWeekly = true;
+      merged.migratedTasksV7_NpcFormatAndCleanup = true;
+      merged.migratedTasksV8_RegionSort = true;
     }
     if (!Array.isArray(merged.items) || merged.items.length === 0) {
       merged.items = window.MabiSync.deepClone(DEFAULT_ITEMS);
@@ -1076,7 +1078,11 @@
     const type = document.getElementById('taskTypeInput').value;
     const rawMax = Number(document.getElementById('taskMaxCountInput')?.value || 1);
     const maxCount = Math.max(1, Math.min(99, Math.floor(rawMax || 1)));
-    const npc = document.getElementById('taskNpcInput').value.trim();
+    const rawNpc = document.getElementById('taskNpcInput').value.trim();
+    const npc =
+      typeof window.MabiSync.normalizeNpcLocationOrder === 'function'
+        ? window.MabiSync.normalizeNpcLocationOrder(rawNpc)
+        : rawNpc;
     const content = document.getElementById('taskContentInput').value.trim();
     const note = document.getElementById('taskNoteInput').value.trim();
     if (!title) return showToast('請輸入任務名稱', 'rose');
@@ -1085,9 +1091,16 @@
       ? { id: id || 't_' + Date.now(), type, title, maxCount, npc, content, note }
       : { id: id || 't_' + Date.now(), type, title, npc, content, note };
 
+    let shouldResort = false;
     if (id) {
       const idx = state.tasks.findIndex((x) => x.id === id);
-      if (idx !== -1) state.tasks[idx] = payload;
+      if (idx !== -1) {
+        const prev = state.tasks[idx];
+        if (prev.type !== payload.type || String(prev.npc || '') !== String(payload.npc || '')) {
+          shouldResort = true;
+        }
+        state.tasks[idx] = payload;
+      }
       // Clamp any existing character counts if maxCount changed
       Object.keys(state.checks || {}).forEach((cid) => {
         if (!state.checks[cid] || state.checks[cid][id] === undefined) return;
@@ -1104,12 +1117,31 @@
       showToast('已更新任務內容', 'emerald');
     } else {
       state.tasks.push(payload);
+      shouldResort = true;
       showToast(`已新增任務「${title}」`, 'emerald');
+    }
+    if (shouldResort && typeof window.MabiSync.sortTasksByTypeAndRegion === 'function') {
+      state.tasks = window.MabiSync.sortTasksByTypeAndRegion(state.tasks);
     }
     saveState();
     resetTaskForm();
     renderTaskModalList();
     renderAll();
+  }
+
+  function sortAllTasksByRegion() {
+    if (typeof window.MabiSync.sortTasksByTypeAndRegion === 'function') {
+      state.tasks.forEach((t) => {
+        if (t && t.npc && typeof window.MabiSync.normalizeNpcLocationOrder === 'function') {
+          t.npc = window.MabiSync.normalizeNpcLocationOrder(t.npc);
+        }
+      });
+      state.tasks = window.MabiSync.sortTasksByTypeAndRegion(state.tasks);
+      saveState();
+      renderTaskModalList();
+      renderAll();
+      showToast('已依「每日 → 每週」與愛爾琳地區順序重新排序！', 'emerald');
+    }
   }
 
   function moveTask(idx, dir) {
@@ -1474,6 +1506,7 @@
     resetTaskForm,
     loadTaskIntoForm,
     saveTaskForm,
+    sortAllTasksByRegion,
     moveTask,
     confirmDeleteTask,
     openSettingsModal,
