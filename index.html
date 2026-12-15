@@ -280,6 +280,10 @@
             <button type="button" onclick="saveTaskForm()" class="px-btn px-btn-primary px-4 py-1.5 text-xs">儲存任務</button>
           </div>
         </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+          <span class="text-[11px] text-ink-muted">預設排序：每日 → 每週（NPC 任務依愛爾琳地區由北至南）</span>
+          <button type="button" onclick="sortAllTasksByRegion()" class="px-btn px-btn-neutral px-2.5 py-1 text-[11px]">↕ 依地區重新排序</button>
+        </div>
         <div id="taskModalList" class="space-y-2"></div>
       </div>
     </div>
