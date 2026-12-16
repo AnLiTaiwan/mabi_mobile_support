@@ -13,8 +13,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
   <!-- 載入 Tailwind CSS 與共用復古像素語意代幣 -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="./js/theme-config.js?v=22"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=22" />
+  <script src="./js/theme-config.js?v=23"></script>
+  <link rel="stylesheet" href="./css/theme.css?v=23" />
 </head>
 <body class="min-h-screen bg-canvas text-ink">
 
@@ -91,6 +91,25 @@
   <!-- 主內容區域                                                             -->
   <!-- ===================================================================== -->
   <main class="max-w-6xl mx-auto px-3 sm:px-4 py-3 pb-24 sm:pb-12">
+
+    <!-- ==================== 頂部紫洞（通往深淵的黑色坑洞）36h15m 自動倒數與一鍵校正橫條 ==================== -->
+    <div id="abyssHoleTopBar" onclick="openAbyssHoleModal()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openAbyssHoleModal();}" aria-label="通往深淵的黑色坑洞倒數與時程校正" class="mb-2.5 px-window px-2.5 sm:px-3 py-1.5 flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 cursor-pointer hover:border-mana transition-colors">
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+        <span id="abyssHoleStatusBadge" class="px-1.5 py-0.5 text-[11px] font-extrabold px-badge px-tone-teal inline-flex items-center gap-1 shrink-0">
+          <span id="abyssHoleIconSlot" class="inline-flex items-center"></span>
+          <span id="abyssHoleStatusText">紫洞</span>
+        </span>
+        <span id="abyssHoleCountdownLabel" class="text-xs sm:text-sm font-mono font-extrabold tabular-nums text-ink">--:--:--</span>
+        <span id="abyssHoleWindowLabel" class="text-[11px] sm:text-xs font-mono font-bold text-ink-sub truncate">--/-- --:--~--:--</span>
+        <span id="abyssHoleNextSubLabel" class="hidden lg:inline text-[11px] font-mono text-ink-muted"></span>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0 ml-auto">
+        <span class="hidden md:inline text-[10px] px-1.5 py-0.5 px-badge px-tone-neutral">36h15m・不扣黑洞次數</span>
+        <button type="button" onclick="event.stopPropagation(); openAbyssHoleModal()" class="px-btn px-btn-info-soft px-2 py-0.5 text-[11px] font-bold">
+          ⏱️ 時程 / 校正
+        </button>
+      </div>
+    </div>
 
     <!-- ==================== 視圖一：單角專注模式 ==================== -->
     <section id="viewSingle" class="space-y-2.5">
@@ -464,14 +483,115 @@
     </div>
   </div>
 
+  <!-- 6. 通往深淵的黑色坑洞（紫洞）36h15m 自動倒數＆維修後一鍵校正時程表彈窗 -->
+  <div id="abyssHoleModal" role="dialog" aria-modal="true" aria-labelledby="abyssHoleModalTitle" class="hidden fixed inset-0 z-50 px-modal-backdrop flex items-center justify-center p-3">
+    <div class="px-modal-shell w-full max-w-2xl max-h-[90vh] flex flex-col">
+      <div class="px-4 py-3 px-modal-header flex items-center justify-between gap-2 shrink-0">
+        <h3 id="abyssHoleModalTitle" class="text-sm sm:text-base font-extrabold flex items-center gap-1.5">
+          <span id="abyssModalTitleIcons" class="inline-flex items-center gap-1"></span>
+          <span>通往深淵的黑色坑洞（紫洞）時程 ＆ 校正</span>
+        </h3>
+        <button type="button" onclick="closeModal('abyssHoleModal')" aria-label="關閉紫洞時程視窗" class="px-btn px-btn-neutral w-8 h-8 font-bold shrink-0">✕</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-4 text-xs">
+        <!-- 即時狀態與機制小抄 -->
+        <div id="abyssModalHeroBox" class="p-3 px-slot space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="abyssModalStatusBadge" class="px-2 py-0.5 text-xs font-extrabold px-badge px-tone-teal">冷卻中</span>
+              <span id="abyssModalCountdown" class="text-sm sm:text-base font-mono font-extrabold tabular-nums text-ink">--:--:--</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <label for="abyssDisplayTzSelect" class="text-[11px] font-bold text-ink-muted">顯示時區</label>
+              <select id="abyssDisplayTzSelect" onchange="setAbyssHoleDisplayTz(this.value)" class="px-2 py-1 text-xs font-bold px-input">
+                <option value="auto">自動（裝置時區）</option>
+                <option value="Asia/Tokyo">固定 JST 日本 (UTC+9)</option>
+                <option value="Asia/Taipei">固定 TST 台灣 (UTC+8)</option>
+              </select>
+            </div>
+          </div>
+          <div id="abyssModalCurrentWindow" class="text-xs sm:text-sm font-mono font-bold text-mana-ink"></div>
+          <div class="flex flex-wrap gap-1.5 pt-0.5 text-[11px]">
+            <span class="px-1.5 py-0.5 px-badge px-tone-primary">✓ 不扣每日／每週黑洞次數</span>
+            <span class="px-1.5 py-0.5 px-badge px-tone-info">開放 15 分鐘（壓秒進場不踢人）</span>
+            <span class="px-1.5 py-0.5 px-badge px-tone-gold">結束後冷卻 36h（總週期 36h15m）</span>
+            <span class="px-1.5 py-0.5 px-badge px-tone-neutral">開洞前 1h 狩獵場地圖預告・多圖獨立可連刷</span>
+          </div>
+        </div>
+
+        <!-- 維修後一鍵校正區塊 -->
+        <div class="p-3 px-slot space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-extrabold text-ink">🛠️ 伺服器維修後／地圖預告一鍵校正基準</span>
+            <span id="abyssAnchorInfoText" class="text-[11px] font-mono text-ink-muted"></span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button type="button" onclick="calibrateAbyssHoleNow('open')" class="px-btn px-btn-primary py-2 px-3 text-xs font-extrabold">
+              🔥 現在剛開洞！（設此刻為開洞起點）
+            </button>
+            <button type="button" onclick="calibrateAbyssHoleNow('closed')" class="px-btn px-btn-gold-soft py-2 px-3 text-xs font-extrabold">
+              🏁 剛剛關門！（設此刻起算 36h 後下一場）
+            </button>
+          </div>
+
+          <!-- 指定狩獵場預告日期與時間 -->
+          <div class="pt-1 border-t border-line space-y-2">
+            <div class="text-[11px] text-ink-sub font-bold">或直接輸入任一場已知／狩獵場地圖預告的「開啟時間」：</div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <input type="date" id="abyssAnchorDateInput" aria-label="基準開洞日期" class="px-2.5 py-1.5 text-xs font-mono px-input" />
+              <input type="time" id="abyssAnchorTimeInput" aria-label="基準開洞時間" class="px-2.5 py-1.5 text-xs font-mono px-input" />
+              <select id="abyssAnchorTzInput" aria-label="輸入時間時區" class="px-2 py-1.5 text-xs font-bold px-input">
+                <option value="JST">JST 日本 (UTC+9)</option>
+                <option value="TST">TST 台灣 (UTC+8)</option>
+                <option value="LOCAL">裝置本地時區</option>
+              </select>
+              <button type="button" onclick="saveCustomAbyssHoleAnchor()" class="px-btn px-btn-info py-1.5 px-3 text-xs font-extrabold">
+                ✓ 套用此基準
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              <div class="flex flex-wrap items-center gap-1">
+                <span class="text-[11px] text-ink-muted font-bold mr-0.5">微調目前基準：</span>
+                <button type="button" onclick="nudgeAbyssHoleAnchor(-5)" class="px-btn px-btn-neutral px-2 py-0.5 font-mono text-[11px]">-5分</button>
+                <button type="button" onclick="nudgeAbyssHoleAnchor(-1)" class="px-btn px-btn-neutral px-2 py-0.5 font-mono text-[11px]">-1分</button>
+                <button type="button" onclick="nudgeAbyssHoleAnchor(1)" class="px-btn px-btn-neutral px-2 py-0.5 font-mono text-[11px]">+1分</button>
+                <button type="button" onclick="nudgeAbyssHoleAnchor(5)" class="px-btn px-btn-neutral px-2 py-0.5 font-mono text-[11px]">+5分</button>
+              </div>
+              <button type="button" onclick="resetAbyssHoleDefaultAnchor()" class="px-btn px-btn-neutral px-2.5 py-0.5 text-[11px] text-ink-sub">
+                ↺ 恢復預設 (12/16 15:35 JST)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 近期 8 場預估時程表 -->
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-extrabold text-ink">📅 近期 8 場預估開洞時程表（同步對照 JST 日本 ／ TST 台灣時間）</span>
+            <button type="button" onclick="copyAbyssHoleSchedule()" class="px-btn px-btn-neutral px-2.5 py-1 text-[11px] font-bold">
+              📋 複製時程分享
+            </button>
+          </div>
+          <div id="abyssScheduleList" class="space-y-1.5"></div>
+          <div class="text-[11px] text-ink-muted leading-relaxed">
+            ⚠️ 提醒：伺服器例行或臨時維護可能重置／偏移紫洞冷卻時間；維護後只要在狩獵場看到提前 1 小時預告，點上方即可一鍵校正並透過雲端同步至所有裝置。
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ===================================================================== -->
   <!-- 共用資料與雲端同步模組（支援 file:/// 離線直開與 GitHub Pages 部署）      -->
   <!-- ===================================================================== -->
-  <script src="./js/runes-data.js?v=22"></script>
-  <script src="./js/dashboard-data.js?v=22"></script>
-  <script src="./js/sync.js?v=22"></script>
-  <script src="./js/dashboard-app.js?v=22"></script>
-  <script src="./js/ocr-pretrained-data.js?v=22"></script>
-  <script src="./js/inventory-scanner.js?v=22"></script>
+  <script src="./js/runes-data.js?v=23"></script>
+  <script src="./js/dashboard-data.js?v=23"></script>
+  <script src="./js/sync.js?v=23"></script>
+  <script src="./js/dashboard-app.js?v=23"></script>
+  <script src="./js/ocr-pretrained-data.js?v=23"></script>
+  <script src="./js/inventory-scanner.js?v=23"></script>
 </body>
 </html>

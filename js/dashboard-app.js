@@ -82,6 +82,14 @@
       }
     }
 
+    if (!merged.settings) merged.settings = {};
+    if (!merged.settings.abyssHoleAnchorIso || !Number.isFinite(Date.parse(merged.settings.abyssHoleAnchorIso))) {
+      merged.settings.abyssHoleAnchorIso = '2026-12-16T06:35:00.000Z';
+    }
+    if (!merged.settings.abyssHoleTz) {
+      merged.settings.abyssHoleTz = 'auto';
+    }
+
     if (!merged.lastReset?.dailyKey) {
       merged.lastReset.dailyKey = getCurrentResetPeriodKey('daily', merged.settings, now);
     }
@@ -104,7 +112,211 @@
   }
 
   // ===========================================================================
-  // 2. Daily / Weekly Auto-Reset & Live Countdowns
+  // 2A. Abyss Black Hole (通往深淵的黑色坑洞 / 紫洞) 36h15m Tracker Engine
+  //     Default Anchor: 2026-12-16 15:35 JST (2026-12-16T06:35:00.000Z)
+  // ===========================================================================
+  const ABYSS_HOLE_DEFAULT_ANCHOR_ISO = '2026-12-16T06:35:00.000Z';
+  const ABYSS_HOLE_OPEN_MS = 15 * 60 * 1000;          // Open 15 minutes
+  const ABYSS_HOLE_COOLDOWN_MS = 36 * 60 * 60 * 1000; // Cooldown 36 hours after close
+  const ABYSS_HOLE_CYCLE_MS = ABYSS_HOLE_OPEN_MS + ABYSS_HOLE_COOLDOWN_MS; // 36h 15m
+  const ABYSS_HOLE_NOTICE_MS = 60 * 60 * 1000;        // 1h in-game map broadcast lead
+  let lastRenderedAbyssScheduleKey = '';
+
+  function getAbyssDisplayTzInfo() {
+    const pref = state?.settings?.abyssHoleTz || 'auto';
+    if (pref === 'Asia/Tokyo') {
+      return { pref, iana: 'Asia/Tokyo', tag: 'JST', inputCode: 'JST' };
+    }
+    if (pref === 'Asia/Taipei') {
+      return { pref, iana: 'Asia/Taipei', tag: 'TST', inputCode: 'TST' };
+    }
+    const offsetMin = -new Date().getTimezoneOffset(); // +540 for UTC+9, +480 for UTC+8
+    if (offsetMin === 540) {
+      return { pref: 'auto', iana: 'Asia/Tokyo', tag: 'JST', inputCode: 'JST' };
+    }
+    if (offsetMin === 480) {
+      return { pref: 'auto', iana: 'Asia/Taipei', tag: 'TST', inputCode: 'TST' };
+    }
+    const sign = offsetMin >= 0 ? '+' : '-';
+    const absH = Math.floor(Math.abs(offsetMin) / 60);
+    const absM = Math.abs(offsetMin) % 60;
+    const tag = absM ? `UTC${sign}${absH}:${String(absM).padStart(2, '0')}` : `UTC${sign}${absH}`;
+    return { pref: 'auto', iana: undefined, tag, inputCode: 'LOCAL' };
+  }
+
+  function extractTzDateParts(ms, ianaTz) {
+    const dtf = new Intl.DateTimeFormat('zh-TW', {
+      ...(ianaTz ? { timeZone: ianaTz } : {}),
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+    const map = {};
+    dtf.formatToParts(new Date(ms)).forEach((p) => {
+      map[p.type] = p.value;
+    });
+    const wk = String(map.weekday || '').replace('週', '');
+    const hh = map.hour === '24' ? '00' : String(map.hour || '00').padStart(2, '0');
+    const mm = String(map.minute || '00').padStart(2, '0');
+    return {
+      year: map.year,
+      month: String(map.month || '01').padStart(2, '0'),
+      day: String(map.day || '01').padStart(2, '0'),
+      weekdayShort: wk,
+      hour: hh,
+      minute: mm,
+      hourNum: Number(hh),
+    };
+  }
+
+  function formatAbyssWindow(startMs, endMs, ianaTz, tag = '') {
+    const s = extractTzDateParts(startMs, ianaTz);
+    const e = extractTzDateParts(endMs, ianaTz);
+    const crossDay = s.day !== e.day ? `${e.month}/${e.day} ` : '';
+    const suffix = tag ? ` ${tag}` : '';
+    return `${s.month}/${s.day}(${s.weekdayShort}) ${s.hour}:${s.minute}~${crossDay}${e.hour}:${e.minute}${suffix}`;
+  }
+
+  function formatAbyssPoint(ms, ianaTz, tag = '') {
+    const s = extractTzDateParts(ms, ianaTz);
+    const suffix = tag ? ` ${tag}` : '';
+    return `${s.month}/${s.day}(${s.weekdayShort}) ${s.hour}:${s.minute}${suffix}`;
+  }
+
+  function getAbyssAnchorMs() {
+    const raw = state?.settings?.abyssHoleAnchorIso || ABYSS_HOLE_DEFAULT_ANCHOR_ISO;
+    const parsed = Date.parse(raw);
+    return Number.isFinite(parsed) ? parsed : Date.parse(ABYSS_HOLE_DEFAULT_ANCHOR_ISO);
+  }
+
+  function computeAbyssHoleState(nowMs = Date.now()) {
+    const anchorMs = getAbyssAnchorMs();
+    let k = Math.floor((nowMs - anchorMs) / ABYSS_HOLE_CYCLE_MS);
+    let startMs = anchorMs + k * ABYSS_HOLE_CYCLE_MS;
+    let endMs = startMs + ABYSS_HOLE_OPEN_MS;
+    if (nowMs >= endMs) {
+      k += 1;
+      startMs += ABYSS_HOLE_CYCLE_MS;
+      endMs = startMs + ABYSS_HOLE_OPEN_MS;
+    }
+
+    let status = 'cooldown';
+    let remainMs = startMs - nowMs;
+    if (nowMs >= startMs && nowMs < endMs) {
+      status = 'open';
+      remainMs = endMs - nowMs;
+    } else if (startMs - nowMs <= ABYSS_HOLE_NOTICE_MS) {
+      status = 'notice';
+      remainMs = startMs - nowMs;
+    }
+
+    return {
+      anchorMs,
+      cycleIndex: k,
+      startMs,
+      endMs,
+      nextStartMs: startMs + ABYSS_HOLE_CYCLE_MS,
+      nextEndMs: startMs + ABYSS_HOLE_CYCLE_MS + ABYSS_HOLE_OPEN_MS,
+      status,
+      remainMs: Math.max(0, remainMs),
+    };
+  }
+
+  function formatDurationCompact(ms, showHoursAlways = true) {
+    const sec = Math.max(0, Math.floor(ms / 1000));
+    const hh = Math.floor(sec / 3600);
+    const mm = Math.floor((sec % 3600) / 60);
+    const ss = sec % 60;
+    if (!showHoursAlways && hh === 0) {
+      return `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+    }
+    return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+  }
+
+  function updateAbyssHoleTracker(now = new Date()) {
+    if (!state) return;
+    const nowMs = now.getTime();
+    const info = computeAbyssHoleState(nowMs);
+    const tz = getAbyssDisplayTzInfo();
+
+    const iconSlotEl = document.getElementById('abyssHoleIconSlot');
+    if (iconSlotEl && !iconSlotEl.innerHTML && DashData.renderTaskIcon) {
+      iconSlotEl.innerHTML = DashData.renderTaskIcon('blackhole', 'w-3.5 h-3.5');
+    }
+
+    const badgeEl = document.getElementById('abyssHoleStatusBadge');
+    const statusTextEl = document.getElementById('abyssHoleStatusText');
+    const cdEl = document.getElementById('abyssHoleCountdownLabel');
+    const winEl = document.getElementById('abyssHoleWindowLabel');
+    const subEl = document.getElementById('abyssHoleNextSubLabel');
+
+    const curWindowStr = formatAbyssWindow(info.startMs, info.endMs, tz.iana, tz.tag);
+    const nextStartStr = formatAbyssPoint(info.nextStartMs, tz.iana);
+
+    if (badgeEl && statusTextEl && cdEl && winEl) {
+      if (info.status === 'open') {
+        badgeEl.className =
+          'px-1.5 py-0.5 text-[11px] font-extrabold px-badge px-tone-danger inline-flex items-center gap-1 shrink-0';
+        statusTextEl.textContent = '紫洞開放中！';
+        cdEl.className = 'text-xs sm:text-sm font-mono font-extrabold tabular-nums text-ruby-ink';
+        cdEl.textContent = `剩 ${formatDurationCompact(info.remainMs, false)} 關門`;
+        winEl.textContent = `本場 ${curWindowStr}`;
+        if (subEl) subEl.textContent = `｜下場 ${nextStartStr}`;
+      } else if (info.status === 'notice') {
+        badgeEl.className =
+          'px-1.5 py-0.5 text-[11px] font-extrabold px-badge px-tone-gold inline-flex items-center gap-1 shrink-0';
+        statusTextEl.textContent = '紫洞預告中';
+        cdEl.className = 'text-xs sm:text-sm font-mono font-extrabold tabular-nums text-gold-ink';
+        cdEl.textContent = `${formatDurationCompact(info.remainMs, false)} 後開洞`;
+        winEl.textContent = `${curWindowStr}`;
+        if (subEl) subEl.textContent = `｜狩獵場地圖已預告・下場 ${nextStartStr}`;
+      } else {
+        badgeEl.className =
+          'px-1.5 py-0.5 text-[11px] font-extrabold px-badge px-tone-teal inline-flex items-center gap-1 shrink-0';
+        statusTextEl.textContent = '下次紫洞';
+        cdEl.className = 'text-xs sm:text-sm font-mono font-extrabold tabular-nums text-ink';
+        cdEl.textContent = `${formatDurationCompact(info.remainMs, true)} 後`;
+        winEl.textContent = curWindowStr;
+        if (subEl) subEl.textContent = `｜再下場 ${nextStartStr}`;
+      }
+    }
+
+    const modalEl = document.getElementById('abyssHoleModal');
+    if (modalEl && !modalEl.classList.contains('hidden')) {
+      const mBadge = document.getElementById('abyssModalStatusBadge');
+      const mCd = document.getElementById('abyssModalCountdown');
+      const mWin = document.getElementById('abyssModalCurrentWindow');
+      if (mBadge && mCd && mWin) {
+        if (info.status === 'open') {
+          mBadge.className = 'px-2 py-0.5 text-xs font-extrabold px-badge px-tone-danger';
+          mBadge.textContent = '🔥 紫洞現正開放中（15 分鐘內可壓秒進場）';
+          mCd.textContent = `剩餘 ${formatDurationCompact(info.remainMs, false)} 關閉入口`;
+        } else if (info.status === 'notice') {
+          mBadge.className = 'px-2 py-0.5 text-xs font-extrabold px-badge px-tone-gold';
+          mBadge.textContent = '🔔 狩獵場地圖預告中（1 小時內開洞）';
+          mCd.textContent = `倒數 ${formatDurationCompact(info.remainMs, false)} 開啟`;
+        } else {
+          mBadge.className = 'px-2 py-0.5 text-xs font-extrabold px-badge px-tone-teal';
+          mBadge.textContent = '⏳ 冷卻中';
+          mCd.textContent = `倒數 ${formatDurationCompact(info.remainMs, true)} 開啟`;
+        }
+        const jstWin = formatAbyssWindow(info.startMs, info.endMs, 'Asia/Tokyo', 'JST');
+        const tstWin = formatAbyssWindow(info.startMs, info.endMs, 'Asia/Taipei', 'TST');
+        mWin.textContent = `最近場次：${jstWin}  ｜  ${tstWin}`;
+      }
+      const schedKey = `${info.anchorMs}_${info.startMs}_${info.status}_${tz.pref}`;
+      if (schedKey !== lastRenderedAbyssScheduleKey) {
+        renderAbyssHoleScheduleList(info);
+      }
+    }
+  }
+
+  // ===========================================================================
+  // 2B. Daily / Weekly Auto-Reset & Live Countdowns
   // ===========================================================================
   function getCurrentResetPeriodKey(type, settings, now = new Date()) {
     const h = Number(settings.resetHour ?? 6);
@@ -202,6 +414,7 @@
     if (!state) return;
     const now = new Date();
     checkAutoReset(now);
+    updateAbyssHoleTracker(now);
 
     const nextDaily = getNextResetDate('daily', state.settings, now);
     const nextWeekly = getNextResetDate('weekly', state.settings, now);
@@ -1816,7 +2029,9 @@
       normalizeState: ensureDashboardState,
       onStateChange: (nextState) => {
         state = nextState;
+        lastRenderedAbyssScheduleKey = '';
         renderAll();
+        updateCountdowns();
       },
     });
 
@@ -1828,6 +2043,225 @@
     updateCountdowns();
     if (countdownTimerId) clearInterval(countdownTimerId);
     countdownTimerId = setInterval(updateCountdowns, 1000);
+  }
+
+  // ===========================================================================
+  // 8. Abyss Black Hole (紫洞 36h15m) Schedule Modal & 1-Click Calibration
+  // ===========================================================================
+  function syncAbyssAnchorFormInputs(targetMs = null) {
+    const info = computeAbyssHoleState();
+    const baseMs = targetMs !== null ? targetMs : info.startMs;
+    const tz = getAbyssDisplayTzInfo();
+    const tzSel = document.getElementById('abyssAnchorTzInput');
+    const chosenCode = tzSel && tzSel.value ? tzSel.value : tz.inputCode;
+    const ianaForInput =
+      chosenCode === 'JST' ? 'Asia/Tokyo' : chosenCode === 'TST' ? 'Asia/Taipei' : undefined;
+    const parts = extractTzDateParts(baseMs, ianaForInput);
+    const dateEl = document.getElementById('abyssAnchorDateInput');
+    const timeEl = document.getElementById('abyssAnchorTimeInput');
+    if (dateEl) dateEl.value = `${parts.year}-${parts.month}-${parts.day}`;
+    if (timeEl) timeEl.value = `${parts.hour}:${parts.minute}`;
+    if (tzSel) tzSel.value = chosenCode;
+
+    const anchorTextEl = document.getElementById('abyssAnchorInfoText');
+    if (anchorTextEl) {
+      const anchorMs = getAbyssAnchorMs();
+      anchorTextEl.textContent = `目前基準：${formatAbyssPoint(anchorMs, 'Asia/Tokyo', 'JST')}`;
+    }
+  }
+
+  function classifyAbyssSlotTag(hourNum) {
+    if (hourNum >= 1 && hourNum < 7) {
+      return { label: '💤 凌晨場', cls: 'px-tone-neutral' };
+    }
+    if (hourNum >= 18 || hourNum === 0) {
+      return { label: '🔥 晚間黃金場', cls: 'px-tone-gold' };
+    }
+    return { label: '☀️ 白天／下午場', cls: 'px-tone-info' };
+  }
+
+  function renderAbyssHoleScheduleList(info = computeAbyssHoleState()) {
+    const listEl = document.getElementById('abyssScheduleList');
+    if (!listEl) return;
+    const tz = getAbyssDisplayTzInfo();
+    lastRenderedAbyssScheduleKey = `${info.anchorMs}_${info.startMs}_${info.status}_${tz.pref}`;
+
+    const anchorTextEl = document.getElementById('abyssAnchorInfoText');
+    if (anchorTextEl) {
+      anchorTextEl.textContent = `目前基準：${formatAbyssPoint(info.anchorMs, 'Asia/Tokyo', 'JST')}`;
+    }
+
+    const rounds = Array.from({ length: 8 }, (_, idx) => {
+      const sMs = info.startMs + idx * ABYSS_HOLE_CYCLE_MS;
+      const eMs = sMs + ABYSS_HOLE_OPEN_MS;
+      return { idx, sMs, eMs };
+    });
+
+    listEl.innerHTML = rounds
+      .map(({ idx, sMs, eMs }) => {
+        const isFirst = idx === 0;
+        const isOpenNow = isFirst && info.status === 'open';
+        const isNoticeNow = isFirst && info.status === 'notice';
+        const dispParts = extractTzDateParts(sMs, tz.iana);
+        const slotTag = classifyAbyssSlotTag(dispParts.hourNum);
+
+        const jstStr = formatAbyssWindow(sMs, eMs, 'Asia/Tokyo', 'JST');
+        const tstStr = formatAbyssWindow(sMs, eMs, 'Asia/Taipei', 'TST');
+        const primaryIsTst = tz.tag === 'TST';
+        const primaryStr = primaryIsTst ? tstStr : tz.tag === 'JST' ? jstStr : formatAbyssWindow(sMs, eMs, tz.iana, tz.tag);
+        const secondaryStr =
+          tz.tag === 'TST'
+            ? jstStr
+            : tz.tag === 'JST'
+            ? tstStr
+            : `${jstStr} ｜ ${tstStr}`;
+
+        const stateBadgeHtml = isOpenNow
+          ? `<span class="px-1.5 py-0.5 text-[10px] font-extrabold px-badge px-tone-danger">🔥 現正開放</span>`
+          : isNoticeNow
+          ? `<span class="px-1.5 py-0.5 text-[10px] font-extrabold px-badge px-tone-gold">🔔 預告中</span>`
+          : isFirst
+          ? `<span class="px-1.5 py-0.5 text-[10px] font-extrabold px-badge px-tone-primary">▶ 下一場</span>`
+          : `<span class="px-1.5 py-0.5 text-[10px] font-mono px-badge px-tone-neutral">#${idx + 1}</span>`;
+
+        return `
+          <div class="p-2.5 ${
+            isFirst ? 'px-card px-card-active' : 'px-slot'
+          } flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+              ${stateBadgeHtml}
+              <span class="font-mono text-xs sm:text-sm font-extrabold text-ink">${escapeHtml(primaryStr)}</span>
+              <span class="text-[11px] font-mono text-ink-muted">（${escapeHtml(secondaryStr)}）</span>
+            </div>
+            <span class="px-1.5 py-0.5 text-[10px] font-bold px-badge ${slotTag.cls} shrink-0">${slotTag.label}</span>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function openAbyssHoleModal() {
+    const titleIconsEl = document.getElementById('abyssModalTitleIcons');
+    if (titleIconsEl && !titleIconsEl.innerHTML && DashData.renderTaskIcon) {
+      titleIconsEl.innerHTML =
+        DashData.renderTaskIcon('blackhole', 'w-4 h-4') +
+        DashData.renderTaskIcon('abyss', 'w-4 h-4');
+    }
+    const dispSel = document.getElementById('abyssDisplayTzSelect');
+    if (dispSel) {
+      dispSel.value = state?.settings?.abyssHoleTz || 'auto';
+    }
+    const tz = getAbyssDisplayTzInfo();
+    const anchorTzSel = document.getElementById('abyssAnchorTzInput');
+    if (anchorTzSel) {
+      anchorTzSel.value = tz.inputCode;
+    }
+    const info = computeAbyssHoleState();
+    syncAbyssAnchorFormInputs(info.startMs);
+    renderAbyssHoleScheduleList(info);
+    openModal('abyssHoleModal');
+    updateAbyssHoleTracker(new Date());
+  }
+
+  function setAbyssHoleDisplayTz(val) {
+    const allowed = val === 'Asia/Tokyo' || val === 'Asia/Taipei' ? val : 'auto';
+    state.settings.abyssHoleTz = allowed;
+    saveState();
+    const tz = getAbyssDisplayTzInfo();
+    const anchorTzSel = document.getElementById('abyssAnchorTzInput');
+    if (anchorTzSel) anchorTzSel.value = tz.inputCode;
+    const info = computeAbyssHoleState();
+    syncAbyssAnchorFormInputs(info.startMs);
+    lastRenderedAbyssScheduleKey = '';
+    updateAbyssHoleTracker(new Date());
+  }
+
+  function applyAbyssHoleAnchorMs(newAnchorMs, toastMsg) {
+    if (!Number.isFinite(newAnchorMs)) {
+      showToast('時間格式無效，請確認日期與時間', 'rose');
+      return;
+    }
+    state.settings.abyssHoleAnchorIso = new Date(newAnchorMs).toISOString();
+    saveState();
+    lastRenderedAbyssScheduleKey = '';
+    const info = computeAbyssHoleState();
+    syncAbyssAnchorFormInputs(info.startMs);
+    renderAbyssHoleScheduleList(info);
+    updateAbyssHoleTracker(new Date());
+    if (toastMsg) showToast(toastMsg, 'emerald');
+  }
+
+  function calibrateAbyssHoleNow(mode) {
+    const nowMinMs = Math.floor(Date.now() / 60000) * 60000;
+    if (mode === 'closed') {
+      applyAbyssHoleAnchorMs(
+        nowMinMs - ABYSS_HOLE_OPEN_MS,
+        '🏁 已校正：設剛剛關門（下一場將於 36 小時後開啟）！'
+      );
+    } else {
+      applyAbyssHoleAnchorMs(
+        nowMinMs,
+        '🔥 已校正：設此刻為紫洞開啟起點（開放 15 分鐘）！'
+      );
+    }
+  }
+
+  function saveCustomAbyssHoleAnchor() {
+    const dateStr = (document.getElementById('abyssAnchorDateInput')?.value || '').trim();
+    const timeStr = (document.getElementById('abyssAnchorTimeInput')?.value || '').trim();
+    const tzCode = document.getElementById('abyssAnchorTzInput')?.value || 'JST';
+    if (!dateStr || !timeStr) {
+      showToast('請選擇開洞日期與時間', 'rose');
+      return;
+    }
+    let ms = NaN;
+    if (tzCode === 'JST') {
+      ms = Date.parse(`${dateStr}T${timeStr}:00+09:00`);
+    } else if (tzCode === 'TST') {
+      ms = Date.parse(`${dateStr}T${timeStr}:00+08:00`);
+    } else {
+      ms = new Date(`${dateStr}T${timeStr}:00`).getTime();
+    }
+    if (!Number.isFinite(ms)) {
+      showToast('無法解析輸入的日期與時間', 'rose');
+      return;
+    }
+    const label = formatAbyssPoint(ms, tzCode === 'TST' ? 'Asia/Taipei' : 'Asia/Tokyo', tzCode === 'TST' ? 'TST' : 'JST');
+    applyAbyssHoleAnchorMs(ms, `✓ 已套用紫洞新基準（${label}），時程已自動更新！`);
+  }
+
+  function nudgeAbyssHoleAnchor(deltaMinutes) {
+    const curMs = getAbyssAnchorMs();
+    const nextMs = curMs + Number(deltaMinutes || 0) * 60000;
+    const sign = deltaMinutes > 0 ? `+${deltaMinutes}` : `${deltaMinutes}`;
+    applyAbyssHoleAnchorMs(nextMs, `已微調紫洞基準 ${sign} 分鐘`);
+  }
+
+  function resetAbyssHoleDefaultAnchor() {
+    const defMs = Date.parse(ABYSS_HOLE_DEFAULT_ANCHOR_ISO);
+    applyAbyssHoleAnchorMs(defMs, '↺ 已恢復預設基準（2026/12/16 15:35 JST）');
+  }
+
+  function copyAbyssHoleSchedule() {
+    const info = computeAbyssHoleState();
+    const lines = ['【瑪奇Mobile 通往深淵的黑色坑洞（紫洞）近期預估時程】'];
+    for (let i = 0; i < 6; i++) {
+      const sMs = info.startMs + i * ABYSS_HOLE_CYCLE_MS;
+      const eMs = sMs + ABYSS_HOLE_OPEN_MS;
+      const jst = formatAbyssWindow(sMs, eMs, 'Asia/Tokyo', 'JST');
+      const tst = formatAbyssWindow(sMs, eMs, 'Asia/Taipei', 'TST');
+      lines.push(`${i + 1}. ${jst} ｜ ${tst}`);
+    }
+    lines.push('※ 每次開放 15 分鐘（壓秒進場不踢人，不扣黑洞次數；若遇伺服器維護請重新校正）');
+    const text = lines.join('\n');
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).then(
+        () => showToast('📋 已複製近期 6 場紫洞時程（可直接貼至公會／Discord）！', 'emerald'),
+        () => showToast('複製失敗，請手動選取複製', 'rose')
+      );
+    } else {
+      showToast('瀏覽器不支援自動複製', 'amber');
+    }
   }
 
   function openOcrScannerForActiveInv() {
@@ -1875,6 +2309,13 @@
     openSettingsModal,
     saveResetSettings,
     manualTestReset,
+    openAbyssHoleModal,
+    setAbyssHoleDisplayTz,
+    calibrateAbyssHoleNow,
+    saveCustomAbyssHoleAnchor,
+    nudgeAbyssHoleAnchor,
+    resetAbyssHoleDefaultAnchor,
+    copyAbyssHoleSchedule,
     setInvSubView,
     setInvCategory,
     setInvSearch,
