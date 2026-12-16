@@ -853,7 +853,7 @@
     Sync.saveState();
     Sync.closeModal('classPickerModal');
     renderAll();
-    Sync.showToast(`已將「${char.name}」切換為 ${cls.icon} ${cls.name}（已自動對應專屬飾品）`, 'emerald');
+    Sync.showToast(`已將「${char.name}」切換為 ${cls.name}（已自動對應專屬飾品）`, 'emerald');
   }
 
   function setSeasonFilter(season) {
@@ -898,7 +898,7 @@
               isSel ? 'px-card-active' : ''
             } flex items-center gap-1.5 text-xs">
               <span class="font-extrabold truncate max-w-[96px]">${isSel ? '▶ ' : ''}${Sync.escapeHtml(c.name)}</span>
-              <span class="text-[11px] text-ink-sub shrink-0" title="${Sync.escapeHtml(cls.name)}">${cls.icon}</span>
+              <span class="inline-flex items-center shrink-0" title="${Sync.escapeHtml(cls.name)}">${Data.renderClassIcon(cls, 'w-4 h-4')}</span>
               <span class="text-[10px] font-mono font-extrabold px-1.5 py-0.5 px-badge px-tone-primary shrink-0">${stats.totalMultiplier.toFixed(2)}x</span>
               <span class="text-[10px] font-mono text-ink-muted shrink-0">持${ownedCount}</span>
             </button>
@@ -914,8 +914,8 @@
     const clsSummaryEl = document.getElementById('activeClassSummary');
     if (clsSummaryEl) {
       clsSummaryEl.innerHTML = `
-        <button type="button" onclick="RunesApp.openClassPickerModal()" class="px-btn px-btn-primary px-2.5 py-1 text-xs font-bold flex items-center gap-1" title="切換此角色的職業（21 職）">
-          <span>${activeCls.icon}</span>
+        <button type="button" onclick="RunesApp.openClassPickerModal()" class="px-btn px-btn-primary px-2.5 py-1 text-xs font-bold flex items-center gap-1.5" title="切換此角色的職業（21 職）">
+          ${Data.renderClassIcon(activeCls, 'w-4 h-4')}
           <span>${Sync.escapeHtml(activeCls.name)}</span>
           <span class="text-[10px] opacity-85">▾</span>
         </button>
@@ -933,7 +933,10 @@
         guideEl.classList.remove('hidden');
         guideEl.innerHTML = `
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1 leading-relaxed">
-            <span class="px-1.5 py-0.5 px-badge px-tone-neutral text-[10px]">${Sync.escapeHtml(activeArch.name)}・${Sync.escapeHtml(activeArch.armorType)}</span>
+            <span class="px-1.5 py-0.5 px-badge px-tone-neutral text-[10px] inline-flex items-center gap-1">${Data.renderArchetypeIcon(
+              activeArch,
+              'w-3.5 h-3.5'
+            )}<span>${Sync.escapeHtml(activeArch.name)}・${Sync.escapeHtml(activeArch.armorType)}</span></span>
             ${
               activeCls.seasonBadge
                 ? `<span class="px-1.5 py-0.5 text-[10px] ${seasonBadgeStyle(
@@ -1014,7 +1017,10 @@
       return `
         <div class="space-y-2">
           <div class="flex items-center justify-between border-b-2 border-line pb-1">
-            <span class="text-xs font-bold text-ink">${arch.icon} ${Sync.escapeHtml(arch.name)}</span>
+            <span class="text-xs font-bold text-ink inline-flex items-center gap-1.5">${Data.renderArchetypeIcon(
+              arch,
+              'w-4 h-4'
+            )}<span>${Sync.escapeHtml(arch.name)}</span></span>
             <span class="text-[10px] font-bold text-ink-muted">${Sync.escapeHtml(arch.armorType)}</span>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -1028,7 +1034,10 @@
                     isCur ? 'px-card-active' : ''
                   }">
                     <div class="flex items-center justify-between gap-1">
-                      <span class="text-base leading-none">${cls.icon}</span>
+                      <span class="inline-flex items-center justify-center w-6 h-6">${Data.renderClassIcon(
+                        cls,
+                        'w-6 h-6'
+                      )}</span>
                       <div class="flex items-center gap-1">
                         ${
                           cls.seasonBadge
@@ -1514,10 +1523,13 @@
     if (hintEl) {
       const seasonText =
         seasonFilter === 'ALL' || pickerCrossSeason ? '全部賽季 (S0+S1+S2)' : `${seasonFilter} 賽季`;
-      hintEl.textContent =
+      hintEl.innerHTML =
         def.type === 'accessory'
-          ? `自動篩選：${cls.icon} ${cls.name}專屬飾品｜${seasonText}`
-          : `目前顯示：通用${def.shortLabel}｜${seasonText}`;
+          ? `<span class="inline-flex items-center gap-1">自動篩選：${Data.renderClassIcon(
+              cls,
+              'w-3.5 h-3.5'
+            )}<span>${Sync.escapeHtml(cls.name)}專屬飾品｜${Sync.escapeHtml(seasonText)}</span></span>`
+          : Sync.escapeHtml(`目前顯示：通用${def.shortLabel}｜${seasonText}`);
     }
 
     const otherEquippedIds = new Set(
@@ -1669,7 +1681,10 @@
 
     const presetHeaderEl = document.getElementById('presetClassHeader');
     if (presetHeaderEl) {
-      presetHeaderEl.textContent = `🔥 ${cls.icon} ${cls.name} 流派範本`;
+      presetHeaderEl.innerHTML = `<span class="inline-flex items-center gap-1.5">${Data.renderClassIcon(
+        cls,
+        'w-4 h-4'
+      )}<span>${Sync.escapeHtml(cls.name)} 流派範本</span></span>`;
     }
     const hintEl = document.getElementById('presetCharOwnerHint');
     if (hintEl) {
@@ -1763,7 +1778,10 @@
                   <span class="text-[10px] font-mono px-1.5 py-0.5 shrink-0 ${seasonBadgeStyle(
                     p.season
                   )}">${p.season}</span>
-                  <h3 class="text-xs sm:text-sm font-extrabold">${Sync.escapeHtml(p.title)}</h3>
+                  <h3 class="text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5">${Data.renderClassIcon(
+                    p.classId || cls,
+                    'w-4 h-4'
+                  )}<span>${Sync.escapeHtml(p.title)}</span></h3>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
                   <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 ${compBadgeCls}">${compLabel}</span>
@@ -2498,7 +2516,11 @@
 
     const headerEl = document.getElementById('top3CharHeader');
     if (headerEl) {
-      headerEl.textContent = `🎒 【${char.name}】持有推薦（${cls.icon} ${cls.name}）`;
+      headerEl.innerHTML = `<span class="inline-flex items-center gap-1.5 flex-wrap"><span>🎒 【${Sync.escapeHtml(
+        char.name
+      )}】持有推薦（</span>${Data.renderClassIcon(cls, 'w-4 h-4')}<span>${Sync.escapeHtml(
+        cls.name
+      )}）</span></span>`;
     }
     const badgeEl = document.getElementById('top3CharStatsBadge');
     if (badgeEl) {
@@ -2630,10 +2652,14 @@
     }
 
     const allGroups = [
-      { type: 'weapon', label: '武器符文' },
-      { type: 'emblem', label: '紋章／徽章符文' },
-      { type: 'armor', label: '防具符文' },
-      { type: 'accessory', label: `${cls.icon} ${cls.name}專屬飾品符文` },
+      { type: 'weapon', label: '武器符文', iconHtml: '' },
+      { type: 'emblem', label: '紋章／徽章符文', iconHtml: '' },
+      { type: 'armor', label: '防具符文', iconHtml: '' },
+      {
+        type: 'accessory',
+        label: `${cls.name}專屬飾品符文`,
+        iconHtml: Data.renderClassIcon(cls, 'w-3.5 h-3.5'),
+      },
     ];
     const visibleGroups =
       ownedSlotFilter === 'all'
@@ -2663,9 +2689,11 @@
             const ownedInGroup = items.filter((i) => ownedSet.has(i.id)).length;
             return `
               <div>
-                <div class="text-xs font-extrabold text-ink-sub mb-1.5">${Sync.escapeHtml(
-                  g.label
-                )} <span class="font-mono text-[11px] text-ink-muted">(本角持有 ${ownedInGroup} / 顯示 ${
+                <div class="text-xs font-extrabold text-ink-sub mb-1.5 flex flex-wrap items-center gap-1.5">${
+                  g.iconHtml ? `${g.iconHtml}` : ''
+                }<span>${Sync.escapeHtml(
+              g.label
+            )}</span><span class="font-mono text-[11px] text-ink-muted">(本角持有 ${ownedInGroup} / 顯示 ${
               items.length
             })</span></div>
                 <div class="flex flex-wrap gap-1.5">
@@ -2830,9 +2858,18 @@
                     r.season
                   )}">${r.season}・★${r.star}</span>
                   <span class="text-[10px] px-1.5 py-0.5 ${rs.badge}">${rs.label}</span>
-                  <span class="text-[10px] px-1.5 py-0.5 px-badge px-tone-neutral">${
-                    slotLabelMap[r.slot] || r.slot
-                  }</span>
+                  ${
+                    r.slot === 'accessory' && r.classId
+                      ? `<span class="text-[10px] px-1.5 py-0.5 px-badge px-tone-neutral inline-flex items-center gap-1">${Data.renderClassIcon(
+                          r.classId,
+                          'w-3 h-3'
+                        )}<span>${Sync.escapeHtml(
+                          Data.findClassById(r.classId)?.name || '飾品'
+                        )}飾品</span></span>`
+                      : `<span class="text-[10px] px-1.5 py-0.5 px-badge px-tone-neutral">${
+                          slotLabelMap[r.slot] || r.slot
+                        }</span>`
+                  }
                 </div>
                 <button type="button" aria-pressed="${isOwned}" onclick="RunesApp.toggleOwnedRune('${r.id}', true)" class="px-btn ${
                   isOwned ? 'px-btn-primary-soft' : 'px-btn-neutral text-ink-muted'
@@ -2923,6 +2960,9 @@
       c[field] = trimmed || '分身';
     }
     Sync.saveState();
+    if (field === 'classId') {
+      renderCharModal();
+    }
     renderAll();
   }
 
@@ -2976,9 +3016,13 @@
 
     listEl.innerHTML = st.characters
       .map((c, idx) => {
+        const cls = Data.findClassById(c.classId || 'warrior');
         const classOpts = Data.buildClassOptionsHtml(c.classId || 'warrior');
         return `
           <div class="p-2.5 px-slot flex flex-wrap items-center gap-2">
+            <span class="w-8 h-8 px-card flex items-center justify-center shrink-0" title="${Sync.escapeHtml(
+              cls.name
+            )}">${Data.renderClassIcon(cls, 'w-5 h-5')}</span>
             <input type="text" aria-label="角色名稱" value="${Sync.escapeHtml(c.name)}" onchange="RunesApp.updateCharacterField('${c.id}', 'name', this.value)" class="flex-1 min-w-[96px] px-2.5 py-1.5 text-xs font-bold px-input" />
             <select aria-label="角色職業" onchange="RunesApp.updateCharacterField('${c.id}', 'classId', this.value)" class="px-2 py-1.5 text-xs font-bold px-input">
               ${classOpts}
