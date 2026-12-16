@@ -364,6 +364,8 @@
         weeklyDay: 1,
         theme: 'dark',
         hideCompleted: false,
+        abyssHoleAnchorIso: '2026-12-16T06:35:00.000Z', // 2026-12-16 15:35 JST (14:35 TST)
+        abyssHoleTz: 'auto', // 'auto' | 'Asia/Tokyo' | 'Asia/Taipei'
       },
       lastReset: {
         dailyKey: '',
