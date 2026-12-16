@@ -388,6 +388,7 @@
       charOwnedRunes: {},
       charPinnedRunes: {},
       ownedRunes: [],
+      iconSignatures: [],
     };
   }
 
@@ -921,8 +922,35 @@
       merged.migratedTasksV9_FieldBoss = true;
     }
 
-    if (Number(merged.version || 0) < 17) {
-      merged.version = 17;
+    if (!Array.isArray(merged.iconSignatures)) {
+      merged.iconSignatures = [];
+    } else {
+      const perItemCounts = {};
+      const cleanedSigs = merged.iconSignatures
+        .filter((s) => s && typeof s === 'object' && s.itemId && s.dHash && s.rgb16)
+        .map((s, idx) => ({
+          id: String(s.id || `sig_${idx}_${Date.now()}`),
+          itemId: String(s.itemId),
+          dHash: String(s.dHash).slice(0, 64),
+          rgb16: String(s.rgb16).slice(0, 128),
+          plusScore: Math.max(0, Math.min(1, Number(s.plusScore) || 0)),
+          thumb: typeof s.thumb === 'string' && s.thumb.length <= 4096 ? s.thumb : '',
+          updatedAt: Number(s.updatedAt) || 0,
+        }))
+        .sort((a, b) => b.updatedAt - a.updatedAt);
+
+      merged.iconSignatures = cleanedSigs
+        .filter((s) => {
+          const cnt = perItemCounts[s.itemId] || 0;
+          if (cnt >= 3) return false;
+          perItemCounts[s.itemId] = cnt + 1;
+          return true;
+        })
+        .slice(0, 600);
+    }
+
+    if (Number(merged.version || 0) < 18) {
+      merged.version = 18;
     }
 
     return applyNormalizers(merged);
