@@ -1048,8 +1048,13 @@
                 )
                 .join('')}
             </div>
-            <div class="text-xs font-mono text-ink-sub">
-              有庫存種類：<strong class="text-mana-ink">${totalStackCount}</strong> / ${gridItems.length}
+            <div class="flex items-center gap-2">
+              <div class="text-xs font-mono text-ink-sub">
+                有庫存種類：<strong class="text-mana-ink">${totalStackCount}</strong> / ${gridItems.length}
+              </div>
+              <button type="button" onclick="openOcrScannerModal('${invGridTarget}')" class="px-btn px-btn-gold-soft px-2.5 py-1 text-xs font-bold">
+                📸 掃描此倉
+              </button>
             </div>
           </div>
 
@@ -1733,6 +1738,15 @@
     countdownTimerId = setInterval(updateCountdowns, 1000);
   }
 
+  function openOcrScannerForActiveInv() {
+    const target = invSubView === 'grid' ? invGridTarget : 'shared';
+    window.MabiInventoryScanner?.openScannerModal?.(target || 'shared');
+  }
+
+  function openOcrScannerForChar() {
+    window.MabiInventoryScanner?.openScannerModal?.(state?.selectedCharId || 'c_main');
+  }
+
   const DashboardApp = {
     switchMainTab,
     selectCharacter,
@@ -1775,6 +1789,9 @@
     setInvGridTarget,
     setItemCount,
     adjustItemCount,
+    renderInventoryView,
+    openOcrScannerForActiveInv,
+    openOcrScannerForChar,
     openTransferModal,
     updateTransferAvailable,
     setTransferAll,

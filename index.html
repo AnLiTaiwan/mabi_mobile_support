@@ -164,6 +164,9 @@
               <span>只看有庫存</span>
             </label>
             <span id="sharedLowStockCount" class="hidden text-xs font-bold px-2 py-1 px-badge px-tone-warn"></span>
+            <button type="button" onclick="openOcrScannerForActiveInv()" class="px-btn px-btn-gold px-2.5 py-1 text-xs font-extrabold" title="支援 PC 即時擷取遊戲視窗或 Ctrl+V 貼上截圖自動辨識數量">
+              📸 畫面辨識入庫
+            </button>
             <button type="button" onclick="openItemModal()" class="px-btn px-btn-primary px-2.5 py-1 text-xs">
               ＋ 物品
             </button>
@@ -183,9 +186,12 @@
       <div id="invCompareContainer" class="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <!-- 公用保管箱 -->
         <div class="px-window p-3 space-y-2">
-          <div class="flex items-center justify-between border-b-2 border-line pb-1.5">
+          <div class="flex items-center justify-between gap-2 border-b-2 border-line pb-1.5">
             <h2 class="text-sm font-extrabold flex items-center gap-1.5">🏦 公用保管箱</h2>
-            <span class="text-[11px] text-ink-muted">全帳號共用</span>
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] text-ink-muted hidden sm:inline">全帳號共用</span>
+              <button type="button" onclick="openOcrScannerModal('shared')" class="px-btn px-btn-gold-soft px-2 py-0.5 text-[11px] font-bold" title="擷取畫面更新公用保管箱">📸 掃描保管箱</button>
+            </div>
           </div>
           <div id="sharedStorageList" class="max-h-[68vh] overflow-y-auto pr-0.5"></div>
         </div>
@@ -194,7 +200,10 @@
         <div class="px-window p-3 space-y-2">
           <div class="flex items-center justify-between gap-2 border-b-2 border-line pb-1.5">
             <h2 class="text-sm font-extrabold flex items-center gap-1.5 shrink-0">🎒 角色背包</h2>
-            <select id="invCharSelect" aria-label="切換背包檢視角色" onchange="selectCharacter(this.value)" class="px-2 py-1 text-xs font-bold px-input"></select>
+            <div class="flex items-center gap-1.5 min-w-0">
+              <select id="invCharSelect" aria-label="切換背包檢視角色" onchange="selectCharacter(this.value)" class="px-2 py-1 text-xs font-bold px-input max-w-[150px]"></select>
+              <button type="button" onclick="openOcrScannerForChar()" class="px-btn px-btn-gold-soft px-2 py-0.5 text-[11px] font-bold shrink-0" title="擷取畫面更新當前角色背包">📸 掃描背包</button>
+            </div>
           </div>
           <div id="charBackpackList" class="max-h-[68vh] overflow-y-auto pr-0.5"></div>
         </div>
@@ -454,9 +463,10 @@
   <!-- ===================================================================== -->
   <!-- 共用資料與雲端同步模組（支援 file:/// 離線直開與 GitHub Pages 部署）      -->
   <!-- ===================================================================== -->
-  <script src="./js/runes-data.js?v=17"></script>
-  <script src="./js/dashboard-data.js?v=17"></script>
-  <script src="./js/sync.js?v=17"></script>
-  <script src="./js/dashboard-app.js?v=17"></script>
+  <script src="./js/runes-data.js?v=18"></script>
+  <script src="./js/dashboard-data.js?v=18"></script>
+  <script src="./js/sync.js?v=18"></script>
+  <script src="./js/dashboard-app.js?v=18"></script>
+  <script src="./js/inventory-scanner.js?v=18"></script>
 </body>
 </html>
