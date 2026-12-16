@@ -927,16 +927,23 @@
     } else {
       const perItemCounts = {};
       const cleanedSigs = merged.iconSignatures
-        .filter((s) => s && typeof s === 'object' && s.itemId && s.dHash && s.rgb16)
-        .map((s, idx) => ({
-          id: String(s.id || `sig_${idx}_${Date.now()}`),
-          itemId: String(s.itemId),
-          dHash: String(s.dHash).slice(0, 64),
-          rgb16: String(s.rgb16).slice(0, 128),
-          plusScore: Math.max(0, Math.min(1, Number(s.plusScore) || 0)),
-          thumb: typeof s.thumb === 'string' && s.thumb.length <= 4096 ? s.thumb : '',
-          updatedAt: Number(s.updatedAt) || 0,
-        }))
+        .filter((s) => s && typeof s === 'object' && s.itemId && (s.iconHash || s.dHash) && s.rgb16)
+        .map((s, idx) => {
+          const h = String(s.iconHash || s.dHash).slice(0, 64);
+          return {
+            id: String(s.id || `sig_${idx}_${Date.now()}`),
+            itemId: String(s.itemId),
+            dHash: h,
+            iconHash: h,
+            rgb16: String(s.rgb16).slice(0, 128),
+            labelHash: typeof s.labelHash === 'string' ? s.labelHash.slice(0, 64) : '',
+            lw: Math.max(0, Math.min(1, Number(s.lw) || 0)),
+            lh: Math.max(0, Math.min(1, Number(s.lh) || 0)),
+            plusScore: Math.max(0, Math.min(1, Number(s.plusScore) || 0)),
+            thumb: typeof s.thumb === 'string' && s.thumb.length <= 4096 ? s.thumb : '',
+            updatedAt: Number(s.updatedAt) || 0,
+          };
+        })
         .sort((a, b) => b.updatedAt - a.updatedAt);
 
       merged.iconSignatures = cleanedSigs
@@ -949,8 +956,8 @@
         .slice(0, 600);
     }
 
-    if (Number(merged.version || 0) < 18) {
-      merged.version = 18;
+    if (Number(merged.version || 0) < 19) {
+      merged.version = 19;
     }
 
     return applyNormalizers(merged);

@@ -122,7 +122,7 @@
     { id: 'i_wool_top_plus', icon: '🐑', name: '最高級羊毛+', category: '布料與絲綢', lowStockAlert: 0, bound: false },
     { id: 'i_cobweb', icon: '🕸️', name: '蜘蛛網', category: '布料與絲綢', lowStockAlert: 0, bound: false },
     { id: 'i_cobweb_top', icon: '🕸️', name: '最高級蜘蛛網', category: '布料與絲綢', lowStockAlert: 0, bound: false },
-    { id: 'i_long_stem', icon: '🌾', name: '長莖', category: '布料與絲綢', lowStockAlert: 0, bound: false },
+    { id: 'i_long_stem', icon: '🌾', name: '長莖稈', category: '布料與絲綢', lowStockAlert: 0, bound: false },
     { id: 'i_plant_fiber', icon: '🌿', name: '植物纖維', category: '布料與絲綢', lowStockAlert: 0, bound: false },
     { id: 'i_beeswax', icon: '🐝', name: '蜂蠟', category: '布料與絲綢', lowStockAlert: 0, bound: false },
     { id: 'i_rope', icon: '🪢', name: '繩索', category: '布料與絲綢', lowStockAlert: 0, bound: false },
@@ -231,6 +231,10 @@
     { id: 'i_spice_lemon', icon: '🍋', name: '檸檬', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
     { id: 'i_spice_tomato', icon: '🍅', name: '番茄', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
     { id: 'i_spice_strawberry', icon: '🍓', name: '草莓', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+    { id: 'i_crop_carrot', icon: '🥕', name: '胡蘿蔔', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+    { id: 'i_crop_asparagus', icon: '🥬', name: '蘆筍', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+    { id: 'i_crop_pea', icon: '🫛', name: '豌豆', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
+    { id: 'i_spice_ginger', icon: '🫚', name: '生薑', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
     { id: 'i_spice_curry', icon: '🍛', name: '咖哩粉', category: '農漁食材與調味', lowStockAlert: 0, bound: false },
 
     // ==================== 8. 常用換物料理與補品成品 ====================
@@ -252,6 +256,8 @@
     { id: 'i_alch', icon: '✨', name: '鍊金術碎屑', category: '魔力石與副本耗材', lowStockAlert: 100, bound: false },
     { id: 'i_paper', icon: '📄', name: '紙', category: '魔力石與副本耗材', lowStockAlert: 0, bound: false },
     { id: 'i_antimagic_pwd', icon: '🌫️', name: '抗魔石粉末', category: '魔力石與副本耗材', lowStockAlert: 0, bound: false },
+    { id: 'i_antimagic_pwd_p', icon: '🌫️', name: '抗魔石粉末+', category: '魔力石與副本耗材', lowStockAlert: 0, bound: false },
+    { id: 'i_antimagic_pwd_h', icon: '🌫️', name: '高級抗魔石粉末', category: '魔力石與副本耗材', lowStockAlert: 0, bound: false },
     { id: 'i_antimagic_pwd_hp', icon: '🌫️', name: '高級抗魔石粉末+', category: '魔力石與副本耗材', lowStockAlert: 0, bound: false },
     { id: 'i_emulsifier', icon: '🧴', name: '強化秘藥乳化劑', category: '魔力石與副本耗材', lowStockAlert: 0, bound: false },
     { id: 'i_deco_parts', icon: '🪑', name: '裝飾製作零件', category: '魔力石與副本耗材', lowStockAlert: 0, bound: false },
