@@ -373,6 +373,7 @@
       },
       characters: deepClone(DEFAULT_CHARACTERS),
       checks: {},
+      charIgnoredTasks: {},
       inventory: {
         shared: {},
         chars: {},
@@ -492,6 +493,25 @@
 
     if (!merged.checks || typeof merged.checks !== 'object') {
       merged.checks = {};
+    }
+
+    if (!merged.charIgnoredTasks || typeof merged.charIgnoredTasks !== 'object') {
+      merged.charIgnoredTasks = {};
+    } else {
+      const validCharSet = new Set(merged.characters.map((c) => c.id));
+      const cleanIgnored = {};
+      Object.keys(merged.charIgnoredTasks).forEach((cid) => {
+        if (!validCharSet.has(cid)) return;
+        const map = merged.charIgnoredTasks[cid];
+        if (map && typeof map === 'object') {
+          const sub = {};
+          Object.keys(map).forEach((tid) => {
+            if (map[tid]) sub[tid] = true;
+          });
+          if (Object.keys(sub).length > 0) cleanIgnored[cid] = sub;
+        }
+      });
+      merged.charIgnoredTasks = cleanIgnored;
     }
 
     // One-time cleanup: remove legacy offline crafting daily task (t_d6) from persisted states
@@ -901,8 +921,8 @@
       merged.migratedTasksV9_FieldBoss = true;
     }
 
-    if (Number(merged.version || 0) < 16) {
-      merged.version = 16;
+    if (Number(merged.version || 0) < 17) {
+      merged.version = 17;
     }
 
     return applyNormalizers(merged);

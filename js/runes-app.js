@@ -2952,6 +2952,7 @@
       () => {
         st.characters = st.characters.filter((x) => x.id !== charId);
         delete st.checks?.[charId];
+        delete st.charIgnoredTasks?.[charId];
         if (st.inventory?.chars) delete st.inventory.chars[charId];
         delete st.charRunes?.[charId];
         delete st.charClassRunes?.[charId];
