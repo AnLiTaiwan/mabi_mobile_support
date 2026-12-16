@@ -934,3 +934,43 @@ html .px-row-item:hover {
   scrollbar-width: none;
 }
 
+/* Official Mabinogi Mobile Class & Archetype Silhouette Icons (64x64 White RGBA PNGs)
+   Adapts contrast automatically across Light Parchment (#F8F3E6), Dark Dungeon HUD (#151D2C),
+   White-Ink Filled Buttons, and Gold Dark-Ink Buttons. */
+.px-class-icon {
+  display: inline-block;
+  object-fit: contain;
+  vertical-align: -0.18em;
+  flex-shrink: 0;
+  user-select: none;
+  -webkit-user-drag: none;
+  filter: brightness(0.11);
+}
+
+html.dark .px-class-icon {
+  filter: drop-shadow(1px 1px 0 rgba(3, 6, 11, 0.78));
+}
+
+/* White-ink filled surfaces in Light & Dark modes keep crisp white icon */
+.px-btn-primary .px-class-icon,
+.px-btn-info .px-class-icon,
+.px-btn-danger .px-class-icon,
+.px-nav-tab-active .px-class-icon,
+.px-hero-plate .px-class-icon,
+.bg-mana-btn .px-class-icon,
+.bg-ruby-btn .px-class-icon,
+.bg-crystal-btn .px-class-icon {
+  filter: drop-shadow(1px 1px 0 rgba(3, 6, 11, 0.55));
+}
+
+/* Dark-ink gold/jade buttons in Dark & Light modes render crisp dark icon */
+.px-btn-gold .px-class-icon,
+html.dark .px-btn-gold .px-class-icon,
+.bg-gold-btn .px-class-icon,
+html.dark .bg-gold-btn .px-class-icon,
+.bg-jade .px-class-icon,
+html.dark .bg-jade .px-class-icon {
+  filter: brightness(0.08);
+}
+
+

@@ -537,7 +537,11 @@
             }">
               <div class="flex items-center justify-between gap-1">
                 <span class="text-xs sm:text-sm font-extrabold truncate">${isSelected ? '▶ ' : ''}${escapeHtml(c.name)}</span>
-                <span class="text-[10px] font-bold text-ink-sub truncate shrink-0">${cls ? `${cls.icon} ${escapeHtml(cls.name)}` : escapeHtml(c.tag)}</span>
+                <span class="text-[10px] font-bold text-ink-sub truncate shrink-0 inline-flex items-center gap-1">${
+                  cls
+                    ? `${window.MabiRunesData.renderClassIcon(cls, 'w-3.5 h-3.5')}<span>${escapeHtml(cls.name)}</span>`
+                    : escapeHtml(c.tag)
+                }</span>
               </div>
               <div class="mt-1.5 grid grid-cols-2 gap-1.5">
                 <div>
@@ -734,9 +738,16 @@
         ${state.characters
           .map((c) => {
             const p = calcCharProgress(c.id);
+            const cls = window.MabiRunesData?.findClassById(c.classId || 'warrior');
+            const clsIconHtml =
+              cls && window.MabiRunesData?.renderClassIcon
+                ? window.MabiRunesData.renderClassIcon(cls, 'w-3.5 h-3.5')
+                : '';
             return `
               <th class="px-2.5 py-2 text-center min-w-[108px]">
-                <div class="font-extrabold text-ink truncate">${escapeHtml(c.name)}</div>
+                <div class="font-extrabold text-ink truncate inline-flex items-center justify-center gap-1 max-w-full" title="${
+                  cls ? escapeHtml(cls.name) : ''
+                }">${clsIconHtml}<span class="truncate">${escapeHtml(c.name)}</span></div>
                 <div class="text-[10px] font-mono text-ink-muted mt-0.5">日${p.dailyDone}/${p.dailyTotal}・週${p.weeklyDone}/${p.weeklyTotal}</div>
               </th>
             `;
@@ -1126,7 +1137,18 @@
                   <th class="sticky left-0 z-30 px-table-sticky px-3 py-2.5 font-extrabold min-w-[160px]">材料名稱</th>
                   <th class="px-2.5 py-2.5 text-center font-extrabold text-mana-ink min-w-[80px]">全帳號合計</th>
                   <th class="px-2.5 py-2.5 text-center font-extrabold min-w-[80px]">🏦 公用倉</th>
-                  ${state.characters.map((c) => `<th class="px-2.5 py-2.5 text-center font-bold min-w-[78px]">${escapeHtml(c.name)}</th>`).join('')}
+                  ${state.characters
+                    .map((c) => {
+                      const cls = window.MabiRunesData?.findClassById(c.classId || 'warrior');
+                      const iconHtml =
+                        cls && window.MabiRunesData?.renderClassIcon
+                          ? window.MabiRunesData.renderClassIcon(cls, 'w-3.5 h-3.5')
+                          : '';
+                      return `<th class="px-2.5 py-2.5 text-center font-bold min-w-[84px]"><span class="inline-flex items-center justify-center gap-1" title="${
+                        cls ? escapeHtml(cls.name) : ''
+                      }">${iconHtml}<span>${escapeHtml(c.name)}</span></span></th>`;
+                    })
+                    .join('')}
                 </tr>
               </thead>
               <tbody>
@@ -1169,7 +1191,7 @@
     if (window.MabiRunesData?.buildClassOptionsHtml) {
       return window.MabiRunesData.buildClassOptionsHtml(selectedClassId);
     }
-    return `<option value="warrior" selected>🛡️ 戰士</option>`;
+    return `<option value="warrior" selected>戰士</option>`;
   }
 
   function openCharModal() {
@@ -1209,6 +1231,9 @@
       c[field] = trimmed || '分身';
     }
     saveState();
+    if (field === 'classId') {
+      renderCharModalList();
+    }
     renderAll();
   }
 
@@ -1249,8 +1274,15 @@
     document.getElementById('charModalList').innerHTML = state.characters
       .map((c, idx) => {
         const classOpts = renderClassOptionsHtml(c.classId || 'warrior');
+        const cls = window.MabiRunesData?.findClassById(c.classId || 'warrior');
+        const iconHtml = window.MabiRunesData?.renderClassIcon
+          ? window.MabiRunesData.renderClassIcon(cls || c.classId || 'warrior', 'w-5 h-5')
+          : '';
         return `
           <div class="p-2.5 px-slot flex flex-wrap items-center gap-2">
+            <span class="w-8 h-8 px-card flex items-center justify-center shrink-0" title="${
+              cls ? escapeHtml(cls.name) : ''
+            }">${iconHtml}</span>
             <input type="text" aria-label="角色名稱" value="${escapeHtml(c.name)}" onchange="updateCharacter('${c.id}', 'name', this.value)" class="flex-1 min-w-[96px] px-2.5 py-1.5 text-xs sm:text-sm font-bold px-input" />
             <select aria-label="角色職業" onchange="updateCharacter('${c.id}', 'classId', this.value)" class="px-2 py-1.5 text-xs font-bold px-input">${classOpts}</select>
             <input type="text" aria-label="角色標籤" value="${escapeHtml(c.tag)}" onchange="updateCharacter('${c.id}', 'tag', this.value)" class="w-24 px-2 py-1.5 text-xs px-input" />

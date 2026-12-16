@@ -1887,10 +1887,13 @@
     const gridHtml = archetypes
       .map((arch) => {
         const archClasses = classes.filter((c) => c.archetype === arch.id);
+        const archIconHtml = Data?.renderArchetypeIcon
+          ? Data.renderArchetypeIcon(arch, 'w-4 h-4')
+          : arch.icon;
         return `
           <div class="space-y-1.5">
             <div class="flex items-center justify-between border-b-2 border-line pb-1">
-              <span class="text-xs font-bold text-ink">${arch.icon} ${escapeHtml(arch.name)}</span>
+              <span class="text-xs font-bold text-ink inline-flex items-center gap-1.5">${archIconHtml}<span>${escapeHtml(arch.name)}</span></span>
               ${
                 arch.armorType
                   ? `<span class="text-[10px] font-bold text-ink-muted">${escapeHtml(arch.armorType)}</span>`
@@ -1903,12 +1906,15 @@
                   const isSel = cls.id === onboardingSelectedClassId;
                   const seasonBadgeCls =
                     cls.introSeason === 'S2' ? 'px-badge px-tone-info' : 'px-badge px-tone-primary';
+                  const clsIconHtml = Data?.renderClassIcon
+                    ? Data.renderClassIcon(cls, 'w-6 h-6')
+                    : cls.icon;
                   return `
                     <button type="button" data-onboard-class="${cls.id}" aria-pressed="${isSel}" onclick="MabiSync.selectOnboardingClass('${
                     cls.id
                   }')" class="text-left p-2.5 px-card ${isSel ? 'px-card-active' : ''}">
                       <div class="flex items-center justify-between gap-1">
-                        <span class="text-base leading-none">${cls.icon}</span>
+                        <span class="inline-flex items-center justify-center w-6 h-6">${clsIconHtml}</span>
                         <div class="flex items-center gap-1">
                           ${
                             cls.seasonBadge
@@ -1977,7 +1983,9 @@
           } class="px-btn ${selectedCls ? 'px-btn-primary' : 'px-btn-neutral'} px-4 py-2.5 text-xs sm:text-sm font-extrabold shrink-0">
             ${
               selectedCls
-                ? `🚀 以「${escapeHtml(selectedCls.name)}」開始 → 前往符文配裝`
+                ? `<span class="inline-flex items-center gap-1.5">${
+                    Data?.renderClassIcon ? Data.renderClassIcon(selectedCls, 'w-4 h-4') : ''
+                  }<span>以「${escapeHtml(selectedCls.name)}」開始 → 前往符文配裝</span></span>`
                 : '👆 請先點選上方任一職業'
             }
           </button>
