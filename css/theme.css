@@ -989,4 +989,13 @@ html.dark .bg-jade .px-task-icon {
   filter: brightness(0.08);
 }
 
+/* Account-Wide Shared Task (全角色共通任務) Accent & Matrix Spanning Cell */
+html .px-card.px-card-shared {
+  border-left: 4px solid rgb(var(--c-info));
+}
+
+html .px-matrix-shared-cell {
+  background-color: rgb(var(--c-info) / 0.07);
+}
+
 

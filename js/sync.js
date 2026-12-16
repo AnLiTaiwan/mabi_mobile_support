@@ -924,6 +924,52 @@
       merged.migratedTasksV9_FieldBoss = true;
     }
 
+    // One-time task update (2026-12 v10): mark 採買強化秘藥乳化劑 (t_w11) as account-shared (accountShared: true)
+    // and consolidate any existing per-character check progress into checks.__account__.
+    if (!merged.migratedTasksV10_AccountSharedEmulsifier && Array.isArray(merged.tasks)) {
+      merged.tasks.forEach((t) => {
+        if (!t) return;
+        if (t.id === 't_w11' || String(t.title || '').includes('強化秘藥乳化劑')) {
+          t.accountShared = true;
+          if (t.content === '每週限購強化秘藥乳化劑（製作混合強化秘藥材料）') {
+            t.content = '全角色共通每週限購強化秘藥乳化劑（製作混合強化秘藥材料）';
+          }
+          if (
+            !t.note ||
+            t.note === '可使用公用保管箱！各分身買滿丟公用倉集中給本尊'
+          ) {
+            t.note = '全帳號共用購買額度（任一角色買滿即全角完成，可放公用保管箱給本尊）';
+          }
+          const max = Math.max(1, Math.floor(Number(t.maxCount) || 1));
+          let bestCount = 0;
+          Object.keys(merged.checks || {}).forEach((cid) => {
+            const v = merged.checks[cid]?.[t.id];
+            if (v === true) {
+              bestCount = Math.max(bestCount, max);
+            } else if (typeof v === 'number' && Number.isFinite(v)) {
+              bestCount = Math.max(bestCount, Math.min(max, Math.floor(v)));
+            }
+            if (cid !== '__account__' && merged.checks[cid]) {
+              delete merged.checks[cid][t.id];
+            }
+          });
+          if (bestCount > 0) {
+            if (!merged.checks.__account__) merged.checks.__account__ = {};
+            merged.checks.__account__[t.id] = max <= 1 ? true : bestCount;
+          }
+          Object.keys(merged.charIgnoredTasks || {}).forEach((cid) => {
+            if (merged.charIgnoredTasks[cid]?.[t.id]) {
+              delete merged.charIgnoredTasks[cid][t.id];
+              if (Object.keys(merged.charIgnoredTasks[cid]).length === 0) {
+                delete merged.charIgnoredTasks[cid];
+              }
+            }
+          });
+        }
+      });
+      merged.migratedTasksV10_AccountSharedEmulsifier = true;
+    }
+
     if (!Array.isArray(merged.iconSignatures)) {
       merged.iconSignatures = [];
     } else {
@@ -958,8 +1004,8 @@
         .slice(0, 600);
     }
 
-    if (Number(merged.version || 0) < 19) {
-      merged.version = 19;
+    if (Number(merged.version || 0) < 20) {
+      merged.version = 20;
     }
 
     return applyNormalizers(merged);
