@@ -13,8 +13,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
   <!-- 載入 Tailwind CSS 與共用復古像素語意代幣 -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="./js/theme-config.js?v=21"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=21" />
+  <script src="./js/theme-config.js?v=22"></script>
+  <link rel="stylesheet" href="./css/theme.css?v=22" />
 </head>
 <body class="min-h-screen bg-canvas text-ink">
 
@@ -276,16 +276,20 @@
             <button type="button" id="btnCancelTaskEdit" onclick="resetTaskForm()" class="hidden text-xs font-bold text-ink-muted hover:underline">取消編輯</button>
           </div>
           <input type="hidden" id="editTaskId" />
-          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
-            <input type="text" id="taskTitleInput" placeholder="任務名稱（必填）" class="sm:col-span-2 px-3 py-1.5 text-xs sm:text-sm px-input" />
-            <select id="taskTypeInput" aria-label="任務重置週期" class="px-3 py-1.5 text-xs sm:text-sm px-input">
+          <div class="flex items-center gap-2">
+            <span id="taskIconPreview" class="w-8 h-8 px-card flex items-center justify-center shrink-0 text-xs text-ink-muted" title="任務圖示預覽">—</span>
+            <input type="text" id="taskTitleInput" oninput="updateTaskFormIconPreview()" placeholder="任務名稱（必填）" class="flex-1 min-w-0 px-3 py-1.5 text-xs sm:text-sm px-input" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <select id="taskIconInput" aria-label="任務活動圖示" onchange="updateTaskFormIconPreview()" class="px-2.5 py-1.5 text-xs font-bold px-input"></select>
+            <select id="taskTypeInput" aria-label="任務重置週期" class="px-2.5 py-1.5 text-xs sm:text-sm px-input">
               <option value="daily">每日重置</option>
               <option value="weekly">每週重置</option>
             </select>
-            <input type="number" id="taskMaxCountInput" min="1" max="99" value="1" aria-label="目標完成次數" placeholder="次數(預設1)" title="目標完成次數（預設 1 次，如黑色坑洞 13 次、召喚結界 7 次）" class="px-3 py-1.5 text-xs sm:text-sm font-mono px-input" />
+            <input type="number" id="taskMaxCountInput" min="1" max="99" value="1" aria-label="目標完成次數" placeholder="目標次數 (預設 1)" title="目標完成次數（預設 1 次，如黑色坑洞 7 次、召喚結界 7 次）" class="px-2.5 py-1.5 text-xs sm:text-sm font-mono px-input" />
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <input type="text" id="taskNpcInput" placeholder="地點/NPC（選填，例：杜巴頓/潔米）" class="px-3 py-1.5 text-xs px-input" />
+            <input type="text" id="taskNpcInput" oninput="updateTaskFormIconPreview()" placeholder="地點/NPC（選填，例：杜巴頓/潔米）" class="px-3 py-1.5 text-xs px-input" />
             <input type="text" id="taskContentInput" placeholder="換取物／執行內容（選填）" class="px-3 py-1.5 text-xs px-input" />
           </div>
           <input type="text" id="taskNoteInput" placeholder="自訂備註（選填，例：本尊丟倉庫給分身領）" class="w-full px-3 py-1.5 text-xs px-input" />
@@ -463,11 +467,11 @@
   <!-- ===================================================================== -->
   <!-- 共用資料與雲端同步模組（支援 file:/// 離線直開與 GitHub Pages 部署）      -->
   <!-- ===================================================================== -->
-  <script src="./js/runes-data.js?v=21"></script>
-  <script src="./js/dashboard-data.js?v=21"></script>
-  <script src="./js/sync.js?v=21"></script>
-  <script src="./js/dashboard-app.js?v=21"></script>
-  <script src="./js/ocr-pretrained-data.js?v=21"></script>
-  <script src="./js/inventory-scanner.js?v=21"></script>
+  <script src="./js/runes-data.js?v=22"></script>
+  <script src="./js/dashboard-data.js?v=22"></script>
+  <script src="./js/sync.js?v=22"></script>
+  <script src="./js/dashboard-app.js?v=22"></script>
+  <script src="./js/ocr-pretrained-data.js?v=22"></script>
+  <script src="./js/inventory-scanner.js?v=22"></script>
 </body>
 </html>

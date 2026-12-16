@@ -625,6 +625,9 @@
       .map((t) => {
         const isDaily = t.type === 'daily';
         const badgeCls = isDaily ? 'px-badge px-tone-primary' : 'px-badge px-tone-gold';
+        const taskIconHtml = DashData.renderTaskIcon
+          ? DashData.renderTaskIcon(t, 'w-[18px] h-[18px]')
+          : '';
         const weekdayBadgeHtml = isWeekdayDungeonTask(t)
           ? `<span class="text-[11px] px-1.5 py-0.5 shrink-0 px-badge px-tone-teal">${escapeHtml(todayDungeon.fullLabel)}</span>`
           : '';
@@ -644,6 +647,7 @@
               <div class="flex-1 min-w-0">
                 <div class="flex flex-wrap items-center gap-1.5">
                   <span class="text-[10px] px-1.5 py-0.5 shrink-0 ${badgeCls}">${isDaily ? '每日' : '每週'}</span>
+                  ${taskIconHtml}
                   <span class="text-sm font-extrabold text-ink-muted line-through">${escapeHtml(t.title)}</span>
                   ${ignoreBadgeHtml}
                   ${weekdayBadgeHtml}
@@ -703,6 +707,7 @@
             <div class="flex-1 min-w-0">
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="text-[10px] px-1.5 py-0.5 shrink-0 ${badgeCls}">${isDaily ? '每日' : '每週'}</span>
+                ${taskIconHtml}
                 <span class="text-sm font-extrabold ${done ? 'line-through text-ink-muted' : 'text-ink'}">${escapeHtml(t.title)}</span>
                 ${countBadgeHtml}
                 ${weekdayBadgeHtml}
@@ -791,6 +796,9 @@
         const isDaily = t.type === 'daily';
         const globallyHidden = Boolean(t.hidden);
         const badgeCls = isDaily ? 'px-badge px-tone-primary' : 'px-badge px-tone-gold';
+        const taskIconHtml = DashData.renderTaskIcon
+          ? DashData.renderTaskIcon(t, 'w-4 h-4')
+          : '';
         const weekdayBadgeHtml = isWeekdayDungeonTask(t)
           ? `<div class="mt-0.5"><span class="text-[10px] px-1.5 py-0.5 px-badge px-tone-teal">${escapeHtml(todayDungeon.fullLabel)}</span></div>`
           : '';
@@ -805,6 +813,7 @@
             <td class="sticky left-0 z-10 px-table-sticky px-3 py-2.5">
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="text-[10px] px-1.5 shrink-0 ${badgeCls}">${isDaily ? '日' : '週'}</span>
+                ${taskIconHtml}
                 <span class="text-xs font-bold leading-snug ${globallyHidden ? 'line-through text-ink-muted' : ''}">${escapeHtml(t.title)}</span>
                 ${multiMaxBadgeHtml}
                 ${hiddenBadgeHtml}
@@ -1297,7 +1306,32 @@
       .join('');
   }
 
+  function ensureTaskIconSelectInitialized(selectedKey = 'auto') {
+    const sel = document.getElementById('taskIconInput');
+    if (!sel) return;
+    if (DashData.buildTaskIconOptionsHtml) {
+      sel.innerHTML = DashData.buildTaskIconOptionsHtml(selectedKey);
+    }
+    sel.value = selectedKey || 'auto';
+  }
+
+  function updateTaskFormIconPreview() {
+    const previewEl = document.getElementById('taskIconPreview');
+    if (!previewEl) return;
+    const iconSel = document.getElementById('taskIconInput')?.value || 'auto';
+    const id = document.getElementById('editTaskId')?.value || '';
+    const title = document.getElementById('taskTitleInput')?.value.trim() || '';
+    const npc = document.getElementById('taskNpcInput')?.value.trim() || '';
+    const sampleTask =
+      iconSel && iconSel !== 'auto'
+        ? { id, title, npc, iconKey: iconSel }
+        : { id, title, npc };
+    const html = DashData.renderTaskIcon ? DashData.renderTaskIcon(sampleTask, 'w-5 h-5') : '';
+    previewEl.innerHTML = html || '—';
+  }
+
   function openTaskModal() {
+    ensureTaskIconSelectInitialized('auto');
     resetTaskForm();
     renderTaskModalList();
     openModal('taskModal');
@@ -1312,6 +1346,7 @@
     document.getElementById('editTaskId').value = '';
     document.getElementById('taskTitleInput').value = '';
     document.getElementById('taskTypeInput').value = 'daily';
+    ensureTaskIconSelectInitialized('auto');
     const maxInput = document.getElementById('taskMaxCountInput');
     if (maxInput) maxInput.value = '1';
     document.getElementById('taskNpcInput').value = '';
@@ -1321,6 +1356,7 @@
     if (hiddenChk) hiddenChk.checked = false;
     document.getElementById('taskFormModeLabel').textContent = '新增任務';
     document.getElementById('btnCancelTaskEdit').classList.add('hidden');
+    updateTaskFormIconPreview();
   }
 
   function loadTaskIntoForm(taskId) {
@@ -1329,6 +1365,7 @@
     document.getElementById('editTaskId').value = t.id;
     document.getElementById('taskTitleInput').value = t.title;
     document.getElementById('taskTypeInput').value = t.type;
+    ensureTaskIconSelectInitialized(t.iconKey || 'auto');
     const maxInput = document.getElementById('taskMaxCountInput');
     if (maxInput) maxInput.value = String(getTaskMaxCount(t));
     document.getElementById('taskNpcInput').value = t.npc || '';
@@ -1338,12 +1375,14 @@
     if (hiddenChk) hiddenChk.checked = Boolean(t.hidden);
     document.getElementById('taskFormModeLabel').textContent = `編輯任務：${t.title}`;
     document.getElementById('btnCancelTaskEdit').classList.remove('hidden');
+    updateTaskFormIconPreview();
   }
 
   function saveTaskForm() {
     const id = document.getElementById('editTaskId').value;
     const title = document.getElementById('taskTitleInput').value.trim();
     const type = document.getElementById('taskTypeInput').value;
+    const iconSel = document.getElementById('taskIconInput')?.value || 'auto';
     const rawMax = Number(document.getElementById('taskMaxCountInput')?.value || 1);
     const maxCount = Math.max(1, Math.min(99, Math.floor(rawMax || 1)));
     const rawNpc = document.getElementById('taskNpcInput').value.trim();
@@ -1359,6 +1398,9 @@
     const payload = maxCount > 1
       ? { id: id || 't_' + Date.now(), type, title, maxCount, npc, content, note }
       : { id: id || 't_' + Date.now(), type, title, npc, content, note };
+    if (iconSel && iconSel !== 'auto') {
+      payload.iconKey = iconSel;
+    }
     if (hidden) payload.hidden = true;
 
     let shouldResort = false;
@@ -1459,6 +1501,9 @@
           .filter((c) => isCharTaskIgnored(c.id, t.id))
           .map((c) => c.name);
         const badgeCls = isDaily ? 'px-badge px-tone-primary' : 'px-badge px-tone-gold';
+        const taskIconHtml = DashData.renderTaskIcon
+          ? DashData.renderTaskIcon(t, 'w-4 h-4')
+          : '';
         const multiBadgeHtml = max > 1
           ? `<span class="text-[10px] px-1.5 shrink-0 font-mono px-badge px-tone-info">共 ${max} 次</span>`
           : '';
@@ -1481,6 +1526,7 @@
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="text-[10px] px-1.5 shrink-0 ${badgeCls}">${isDaily ? '每日' : '每週'}</span>
+                ${taskIconHtml}
                 <span class="font-bold truncate ${globallyHidden ? 'line-through text-ink-muted' : ''}">${escapeHtml(t.title)}</span>
                 ${multiBadgeHtml}
                 ${globalHiddenBadgeHtml}
@@ -1822,6 +1868,7 @@
     resetTaskForm,
     loadTaskIntoForm,
     saveTaskForm,
+    updateTaskFormIconPreview,
     sortAllTasksByRegion,
     moveTask,
     confirmDeleteTask,
