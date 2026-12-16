@@ -55,6 +55,20 @@
     }
     if (!Array.isArray(merged.items) || merged.items.length === 0) {
       merged.items = window.MabiSync.deepClone(DEFAULT_ITEMS);
+      merged.migratedOfficialItemsV2_RealOcr = true;
+    } else if (!merged.migratedOfficialItemsV2_RealOcr) {
+      const existingIds = new Set(merged.items.map((it) => it && it.id));
+      const stem = merged.items.find((it) => it && it.id === 'i_long_stem');
+      if (stem && stem.name === '長莖') {
+        stem.name = '長莖稈';
+      }
+      for (const defIt of DEFAULT_ITEMS) {
+        if (!existingIds.has(defIt.id)) {
+          merged.items.push(window.MabiSync.deepClone(defIt));
+          existingIds.add(defIt.id);
+        }
+      }
+      merged.migratedOfficialItemsV2_RealOcr = true;
     }
 
     if (!merged.inventory || typeof merged.inventory !== 'object') {
