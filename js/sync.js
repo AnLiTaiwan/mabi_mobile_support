@@ -801,13 +801,21 @@
         });
       }
 
-      if (!merged.tasks.some((t) => t && (t.id === 't_w7' || String(t.title || '').trim() === '團隊副本'))) {
+      if (
+        !merged.tasks.some(
+          (t) =>
+            t &&
+            (t.id === 't_w7' ||
+              String(t.id || '').startsWith('t_w7_') ||
+              String(t.title || '').includes('團隊副本'))
+        )
+      ) {
         merged.tasks.push({
           id: 't_w7',
           type: 'weekly',
           title: '團隊副本',
           npc: '選單 → 團隊副本',
-          content: '格里斯貝恩／塔巴勒塔斯（每角色每週 1 次通關戰利品）',
+          content: '格里斯貝恩／白魅魔（每角色每週 1 次通關戰利品）',
           note: '各難度共用每週 1 次獎勵次數，每週一 06:00 重置',
         });
       }
@@ -1139,7 +1147,9 @@
           content: '索爾蒙哥／惡息者／毒風之刃等（每週首通討伐戰利品・魔物討伐證明／附魔卷軸）',
           note: '出現後維持 30 分鐘，每週一 06:00 重置；討伐證明可於商店兌換物資',
         };
-        const afterRaidIdx = merged.tasks.findIndex((t) => t && t.id === 't_w7');
+        const afterRaidIdx = merged.tasks.findIndex(
+          (t) => t && (t.id === 't_w7_succubus' || t.id === 't_w7_glas' || t.id === 't_w7')
+        );
         const afterAbyssIdx = merged.tasks.findIndex((t) => t && t.id === 't_w6');
         const insertIdx = afterRaidIdx >= 0 ? afterRaidIdx : afterAbyssIdx;
         if (insertIdx >= 0) {
@@ -1582,6 +1592,119 @@
 
       merged.tasks = sortTasksByMode(nextTasks, 'type_region');
       merged.migratedTasksV11_SplitMultiNpcAndFormat = true;
+    }
+
+    // One-time task update (2026-12 v12):
+    // Split combined Weekly Raid task (t_w7) into two independent boss tasks:
+    // - t_w7_glas (格里斯貝恩)
+    // - t_w7_succubus (白魅魔)
+    // Propagates completion checks, per-char ignores, hidden, and accountShared flags in-place.
+    if (!merged.migratedTasksV12_SplitRaidBosses && Array.isArray(merged.tasks)) {
+      const RAID_CHILD_TEMPLATES = [
+        {
+          id: 't_w7_glas',
+          type: 'weekly',
+          iconKey: 'raid',
+          title: '團隊副本 討伐格里斯貝恩 (1次)',
+          npc: '選單 → 團隊副本（8人／單人）',
+          content: '通關領取每角色每週 1 次格里斯貝恩戰利品（遠征的證明／符文／咆哮之魂時裝）',
+          note: '入門／困難／非常困難共用每週 1 次獎勵（與白魅魔次數分開計算），每週一 06:00 重置',
+        },
+        {
+          id: 't_w7_succubus',
+          type: 'weekly',
+          iconKey: 'raid',
+          title: '團隊副本 討伐白魅魔 (1次)',
+          npc: '選單 → 團隊副本（4人／單人）',
+          content: '通關領取每角色每週 1 次白魅魔戰利品（與格里斯貝恩獎勵次數分開計算）',
+          note: '各難度共用每週 1 次獎勵，隊伍共享復活次數限制，每週一 06:00 重置',
+        },
+      ];
+
+      const existingIds = new Set(merged.tasks.filter(Boolean).map((t) => t.id));
+      const nextRaidTasks = [];
+
+      merged.tasks.forEach((t) => {
+        if (!t || typeof t !== 'object') return;
+        const curTitle = String(t.title || '').trim();
+        const isCombinedRaid =
+          t.id === 't_w7' ||
+          curTitle === '團隊副本' ||
+          curTitle === '團隊副本 討伐每週團隊首領 (1次)';
+
+        if (!isCombinedRaid) {
+          nextRaidTasks.push(t);
+          return;
+        }
+
+        const oldId = t.id;
+        const oldMax = Math.max(1, Math.floor(Number(t.maxCount) || 1));
+        const children = RAID_CHILD_TEMPLATES.map((tpl) => {
+          const child = deepClone(tpl);
+          if (t.type) child.type = t.type;
+          if (t.hidden) child.hidden = true;
+          if (t.accountShared) child.accountShared = true;
+          if (t.iconKey && t.iconKey !== 'auto') child.iconKey = t.iconKey;
+          return child;
+        });
+
+        // Propagate completion checks across all characters and __account__
+        Object.keys(merged.checks || {}).forEach((ownerKey) => {
+          const ownerMap = merged.checks[ownerKey];
+          if (!ownerMap || ownerMap[oldId] === undefined) return;
+          const prevVal = ownerMap[oldId];
+          const wasCompleted =
+            prevVal === true || (typeof prevVal === 'number' && prevVal >= oldMax);
+          const partialCount =
+            typeof prevVal === 'number' && Number.isFinite(prevVal) && prevVal > 0
+              ? Math.floor(prevVal)
+              : 0;
+
+          if (wasCompleted || partialCount > 0) {
+            children.forEach((child) => {
+              const cMax = Math.max(1, Math.floor(Number(child.maxCount) || 1));
+              const targetOwner = child.accountShared ? '__account__' : ownerKey;
+              if (!merged.checks[targetOwner]) merged.checks[targetOwner] = {};
+              if (wasCompleted) {
+                merged.checks[targetOwner][child.id] = cMax > 1 ? cMax : true;
+              } else if (!merged.checks[targetOwner][child.id]) {
+                merged.checks[targetOwner][child.id] =
+                  cMax > 1 ? Math.min(cMax, partialCount) : true;
+              }
+            });
+          }
+
+          delete ownerMap[oldId];
+          if (Object.keys(ownerMap).length === 0) {
+            delete merged.checks[ownerKey];
+          }
+        });
+
+        // Propagate per-character ignore flags
+        Object.keys(merged.charIgnoredTasks || {}).forEach((cid) => {
+          const ignMap = merged.charIgnoredTasks[cid];
+          if (!ignMap || !ignMap[oldId]) return;
+          children.forEach((child) => {
+            if (!child.accountShared) {
+              ignMap[child.id] = true;
+            }
+          });
+          delete ignMap[oldId];
+          if (Object.keys(ignMap).length === 0) {
+            delete merged.charIgnoredTasks[cid];
+          }
+        });
+
+        children.forEach((child) => {
+          if (!existingIds.has(child.id)) {
+            existingIds.add(child.id);
+            nextRaidTasks.push(child);
+          }
+        });
+      });
+
+      merged.tasks = nextRaidTasks;
+      merged.migratedTasksV12_SplitRaidBosses = true;
     }
 
     if (!Array.isArray(merged.iconSignatures)) {
