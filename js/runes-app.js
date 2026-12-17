@@ -777,7 +777,7 @@
     const st = getState();
     if (!st.characters.some((c) => c.id === charId)) return;
     st.selectedCharId = charId;
-    Sync.saveState();
+    Sync.saveState({ localOnly: true });
     renderAll();
   }
 
