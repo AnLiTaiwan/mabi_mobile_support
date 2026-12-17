@@ -13,8 +13,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
   <!-- 載入 Tailwind CSS 與共用復古像素語意代幣 -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="./js/theme-config.js?v=25"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=25" />
+  <script src="./js/theme-config.js?v=26"></script>
+  <link rel="stylesheet" href="./css/theme.css?v=26" />
 </head>
 <body class="min-h-screen bg-canvas text-ink">
 
@@ -116,13 +116,19 @@
       <!-- 獨立 100% 全寬角色卡片橫向列（支援滑鼠滾輪橫捲與細捲軸） -->
       <div id="charCardStrip" class="flex gap-2 overflow-x-auto pb-1 snap-x px-hscroll"></div>
 
-      <!-- 單角控制列：篩選、隱藏已完成、一鍵全勾 -->
+      <!-- 單角控制列：篩選、地區／排序、隱藏已完成、一鍵全勾 -->
       <div class="px-window p-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-1">
-          <button type="button" onclick="setTaskTypeFilter('all')" data-filter="all" class="task-filter-btn px-2.5 py-1 text-xs font-bold">全部</button>
-          <button type="button" onclick="setTaskTypeFilter('daily')" data-filter="daily" class="task-filter-btn px-2.5 py-1 text-xs font-bold">每日</button>
-          <button type="button" onclick="setTaskTypeFilter('weekly')" data-filter="weekly" class="task-filter-btn px-2.5 py-1 text-xs font-bold">每週</button>
-          <button type="button" onclick="setTaskTypeFilter('shared')" data-filter="shared" class="task-filter-btn px-2.5 py-1 text-xs font-bold" title="只看全角色共通任務（全帳號共用進度）">🌐 共通</button>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <div class="flex flex-wrap items-center gap-1">
+            <button type="button" onclick="setTaskTypeFilter('all')" data-filter="all" class="task-filter-btn px-2.5 py-1 text-xs font-bold">全部</button>
+            <button type="button" onclick="setTaskTypeFilter('daily')" data-filter="daily" class="task-filter-btn px-2.5 py-1 text-xs font-bold">每日</button>
+            <button type="button" onclick="setTaskTypeFilter('weekly')" data-filter="weekly" class="task-filter-btn px-2.5 py-1 text-xs font-bold">每週</button>
+            <button type="button" onclick="setTaskTypeFilter('shared')" data-filter="shared" class="task-filter-btn px-2.5 py-1 text-xs font-bold" title="只看全角色共通任務（全帳號共用進度）">🌐 共通</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <select id="singleTaskRegionFilter" aria-label="依地區篩選任務" onchange="setTaskRegionFilter(this.value)" class="px-2 py-1 text-xs font-bold px-input"></select>
+            <select id="singleTaskSortSelect" aria-label="任務排序方式" onchange="setTaskSortMode(this.value)" class="px-2 py-1 text-xs font-bold px-input"></select>
+          </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5">
@@ -147,11 +153,17 @@
     <!-- ==================== 視圖二：全角色總覽矩陣 ==================== -->
     <section id="viewMatrix" class="hidden space-y-2.5">
       <div class="px-window p-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-1">
-          <button type="button" onclick="setTaskTypeFilter('all')" data-filter="all" class="task-filter-btn px-2.5 py-1 text-xs font-bold">全部</button>
-          <button type="button" onclick="setTaskTypeFilter('daily')" data-filter="daily" class="task-filter-btn px-2.5 py-1 text-xs font-bold">每日</button>
-          <button type="button" onclick="setTaskTypeFilter('weekly')" data-filter="weekly" class="task-filter-btn px-2.5 py-1 text-xs font-bold">每週</button>
-          <button type="button" onclick="setTaskTypeFilter('shared')" data-filter="shared" class="task-filter-btn px-2.5 py-1 text-xs font-bold" title="只看全角色共通任務（全帳號共用進度）">🌐 共通</button>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <div class="flex flex-wrap items-center gap-1">
+            <button type="button" onclick="setTaskTypeFilter('all')" data-filter="all" class="task-filter-btn px-2.5 py-1 text-xs font-bold">全部</button>
+            <button type="button" onclick="setTaskTypeFilter('daily')" data-filter="daily" class="task-filter-btn px-2.5 py-1 text-xs font-bold">每日</button>
+            <button type="button" onclick="setTaskTypeFilter('weekly')" data-filter="weekly" class="task-filter-btn px-2.5 py-1 text-xs font-bold">每週</button>
+            <button type="button" onclick="setTaskTypeFilter('shared')" data-filter="shared" class="task-filter-btn px-2.5 py-1 text-xs font-bold" title="只看全角色共通任務（全帳號共用進度）">🌐 共通</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <select id="matrixTaskRegionFilter" aria-label="矩陣依地區篩選任務" onchange="setTaskRegionFilter(this.value)" class="px-2 py-1 text-xs font-bold px-input"></select>
+            <select id="matrixTaskSortSelect" aria-label="矩陣任務排序方式" onchange="setTaskSortMode(this.value)" class="px-2 py-1 text-xs font-bold px-input"></select>
+          </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" id="btnMatrixShowHidden" onclick="toggleShowIgnoredTasks()" class="hidden px-btn px-btn-neutral px-2.5 py-1 text-xs font-bold"></button>
@@ -299,7 +311,7 @@
           <input type="hidden" id="editTaskId" />
           <div class="flex items-center gap-2">
             <span id="taskIconPreview" class="w-8 h-8 px-card flex items-center justify-center shrink-0 text-xs text-ink-muted" title="任務圖示預覽">—</span>
-            <input type="text" id="taskTitleInput" oninput="updateTaskFormIconPreview()" placeholder="任務名稱（必填）" class="flex-1 min-w-0 px-3 py-1.5 text-xs sm:text-sm px-input" />
+            <input type="text" id="taskTitleInput" oninput="updateTaskFormIconPreview()" placeholder="任務名稱（例：杜巴頓 瓦爾特 買滿每週生皮）" class="flex-1 min-w-0 px-3 py-1.5 text-xs sm:text-sm px-input" />
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <select id="taskIconInput" aria-label="任務活動圖示" onchange="updateTaskFormIconPreview()" class="px-2.5 py-1.5 text-xs font-bold px-input"></select>
@@ -310,7 +322,7 @@
             <input type="number" id="taskMaxCountInput" min="1" max="99" value="1" aria-label="目標完成次數" placeholder="目標次數 (預設 1)" title="目標完成次數（預設 1 次，如黑色坑洞 7 次、召喚結界 7 次）" class="px-2.5 py-1.5 text-xs sm:text-sm font-mono px-input" />
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <input type="text" id="taskNpcInput" oninput="updateTaskFormIconPreview()" placeholder="地點/NPC（選填，例：杜巴頓/潔米）" class="px-3 py-1.5 text-xs px-input" />
+            <input type="text" id="taskNpcInput" oninput="updateTaskFormIconPreview()" placeholder="地點/NPC（例：杜巴頓/瓦爾特；填多點可自動拆單）" class="px-3 py-1.5 text-xs px-input" />
             <input type="text" id="taskContentInput" placeholder="換取物／執行內容（選填）" class="px-3 py-1.5 text-xs px-input" />
           </div>
           <input type="text" id="taskNoteInput" placeholder="自訂備註（選填，例：本尊丟倉庫給分身領）" class="w-full px-3 py-1.5 text-xs px-input" />
@@ -329,8 +341,12 @@
           </div>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2 px-1">
-          <span class="text-[11px] text-ink-muted">預設排序：每日 → 每週（NPC 任務依愛爾琳地區由北至南）</span>
-          <button type="button" onclick="sortAllTasksByRegion()" class="px-btn px-btn-neutral px-2.5 py-1 text-[11px]">↕ 依地區重新排序</button>
+          <span class="text-[11px] text-ink-muted">一鍵重排任務清單順序（愛爾琳地區由北至南／同城鎮集中）：</span>
+          <div class="flex flex-wrap items-center gap-1">
+            <button type="button" onclick="applyPermanentTaskSort('type_region')" class="px-btn px-btn-neutral px-2 py-1 text-[11px]" title="先排每日、再排每週，同週期內依地區北→南排序">↕ 每日→每週(北→南)</button>
+            <button type="button" onclick="applyPermanentTaskSort('region_asc')" class="px-btn px-btn-neutral px-2 py-1 text-[11px]" title="依愛爾琳地區由北至南排序，同一城鎮的每日與每週任務集中在一起">🗺️ 地區北→南</button>
+            <button type="button" onclick="applyPermanentTaskSort('region_desc')" class="px-btn px-btn-neutral px-2 py-1 text-[11px]" title="依愛爾琳地區由南至北（艾明馬夏→堤爾克那）排序">🗺️ 地區南→北</button>
+          </div>
         </div>
         <div id="taskModalList" class="space-y-2"></div>
       </div>
@@ -595,11 +611,11 @@
   <!-- ===================================================================== -->
   <!-- 共用資料與雲端同步模組（支援 file:/// 離線直開與 GitHub Pages 部署）      -->
   <!-- ===================================================================== -->
-  <script src="./js/runes-data.js?v=25"></script>
-  <script src="./js/dashboard-data.js?v=25"></script>
-  <script src="./js/sync.js?v=25"></script>
-  <script src="./js/dashboard-app.js?v=25"></script>
-  <script src="./js/ocr-pretrained-data.js?v=25"></script>
-  <script src="./js/inventory-scanner.js?v=25"></script>
+  <script src="./js/runes-data.js?v=26"></script>
+  <script src="./js/dashboard-data.js?v=26"></script>
+  <script src="./js/sync.js?v=26"></script>
+  <script src="./js/dashboard-app.js?v=26"></script>
+  <script src="./js/ocr-pretrained-data.js?v=26"></script>
+  <script src="./js/inventory-scanner.js?v=26"></script>
 </body>
 </html>

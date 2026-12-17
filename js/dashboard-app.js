@@ -21,7 +21,8 @@
   // ===========================================================================
   let state = null;
   let activeMainTab = 'single'; // single | matrix | inventory
-  let taskTypeFilter = 'all';   // all | daily | weekly
+  let taskTypeFilter = 'all';   // all | daily | weekly | shared
+  let taskRegionFilter = 'all'; // all | regionName
   let invSubView = 'compare';   // compare | grid | overview
   let invCategory = 'all';
   let invSearch = '';
@@ -29,6 +30,16 @@
   let invGridTarget = 'shared'; // 'shared' | charId
   let showIgnoredTasks = false; // Ephemeral toggle to reveal per-char ignored / globally hidden tasks
   let countdownTimerId = null;
+
+  const TASK_SORT_MODES = [
+    { value: 'type_region', label: '⇅ 排序：每日→每週（北→南）' },
+    { value: 'region_asc', label: '🗺️ 地區排序：北→南（同城集中）' },
+    { value: 'region_desc', label: '🗺️ 地區排序：南→北（艾明→堤村）' },
+    { value: 'uncompleted', label: '⏳ 未完成優先（依地區）' },
+    { value: 'title_asc', label: '🔤 任務名稱排序' },
+    { value: 'custom', label: '✋ 自訂順序（任務管理 ↑↓）' },
+  ];
+  const VALID_TASK_SORT_MODES = new Set(TASK_SORT_MODES.map((m) => m.value));
 
   // Shared MabiSync helpers
   const escapeHtml = (s) => window.MabiSync.escapeHtml(s);
@@ -50,6 +61,7 @@
       merged.migratedTasksV8_RegionSort = true;
       merged.migratedTasksV9_FieldBoss = true;
       merged.migratedTasksV10_AccountSharedEmulsifier = true;
+      merged.migratedTasksV11_SplitMultiNpcAndFormat = true;
     }
     if (!merged.charIgnoredTasks || typeof merged.charIgnoredTasks !== 'object') {
       merged.charIgnoredTasks = {};
@@ -84,6 +96,9 @@
     }
 
     if (!merged.settings) merged.settings = {};
+    if (!VALID_TASK_SORT_MODES.has(merged.settings.taskSortMode)) {
+      merged.settings.taskSortMode = 'type_region';
+    }
     if (!merged.settings.abyssHoleAnchorIso || !Number.isFinite(Date.parse(merged.settings.abyssHoleAnchorIso))) {
       merged.settings.abyssHoleAnchorIso = '2026-12-16T06:35:00.000Z';
     }
@@ -596,11 +611,161 @@
     return !t.hidden && !isCharTaskIgnored(charId, t.id);
   }
 
+  function getTaskRegionInfo(task) {
+    if (typeof window.MabiSync?.extractTaskRegionInfo === 'function') {
+      return window.MabiSync.extractTaskRegionInfo(task);
+    }
+    return { region: '選單／野外', npcName: '', isTown: false, regionRank: 999 };
+  }
+
+  function getTaskRegion(task) {
+    return getTaskRegionInfo(task).region;
+  }
+
+  function getTaskSortMode() {
+    const m = state?.settings?.taskSortMode;
+    return VALID_TASK_SORT_MODES.has(m) ? m : 'type_region';
+  }
+
+  function setTaskSortMode(mode) {
+    if (!state) return;
+    const nextMode = VALID_TASK_SORT_MODES.has(mode) ? mode : 'type_region';
+    state.settings.taskSortMode = nextMode;
+    saveState({ localOnly: true });
+    renderAll();
+  }
+
+  function setTaskRegionFilter(region) {
+    taskRegionFilter = region || 'all';
+    renderAll();
+  }
+
   function matchesTaskTypeFilter(t) {
     if (!t) return false;
     if (taskTypeFilter === 'all') return true;
     if (taskTypeFilter === 'shared') return isAccountSharedTask(t);
     return t.type === taskTypeFilter;
+  }
+
+  function matchesTaskRegionFilter(t) {
+    if (!t) return false;
+    if (!taskRegionFilter || taskRegionFilter === 'all') return true;
+    return getTaskRegion(t) === taskRegionFilter;
+  }
+
+  function matchesTaskFilters(t) {
+    return matchesTaskTypeFilter(t) && matchesTaskRegionFilter(t);
+  }
+
+  function getSortedTasksForDisplay(tasks, context = 'single') {
+    const mode = getTaskSortMode();
+    if (typeof window.MabiSync?.sortTasksByMode !== 'function') {
+      return [...(tasks || [])];
+    }
+    const cid = state?.selectedCharId;
+    const isCompletedFn =
+      context === 'matrix'
+        ? (t) =>
+            isAccountSharedTask(t)
+              ? isTaskChecked(ACCOUNT_CHECK_KEY, t)
+              : state.characters.every(
+                  (c) => !isTaskActiveForChar(c.id, t) || isTaskChecked(c.id, t)
+                )
+        : (t) => isTaskChecked(cid, t);
+
+    return window.MabiSync.sortTasksByMode(tasks, mode, { isCompletedFn });
+  }
+
+  function getAvailableRegionsForCurrentType() {
+    const typeTasks = (state?.tasks || []).filter((t) => matchesTaskTypeFilter(t));
+    const bucketMap = new Map();
+    typeTasks.forEach((t) => {
+      const info = getTaskRegionInfo(t);
+      if (!bucketMap.has(info.region)) {
+        bucketMap.set(info.region, {
+          region: info.region,
+          isTown: info.isTown,
+          regionRank: info.regionRank,
+          tasks: [],
+        });
+      }
+      bucketMap.get(info.region).tasks.push(t);
+    });
+
+    const list = Array.from(bucketMap.values()).sort((a, b) => {
+      if (a.isTown !== b.isTown) return a.isTown ? -1 : 1;
+      return a.regionRank - b.regionRank || a.region.localeCompare(b.region, 'zh-Hant');
+    });
+
+    if (taskRegionFilter !== 'all' && !bucketMap.has(taskRegionFilter)) {
+      taskRegionFilter = 'all';
+    }
+    return { typeTasks, regions: list };
+  }
+
+  function updateTaskSortAndRegionControls() {
+    const sortMode = getTaskSortMode();
+    const sortOptionsHtml = TASK_SORT_MODES.map(
+      (opt) =>
+        `<option value="${escapeHtml(opt.value)}"${
+          opt.value === sortMode ? ' selected' : ''
+        }>${escapeHtml(opt.label)}</option>`
+    ).join('');
+
+    ['singleTaskSortSelect', 'matrixTaskSortSelect'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.innerHTML = sortOptionsHtml;
+        el.value = sortMode;
+      }
+    });
+
+    const cid = state?.selectedCharId;
+    const { typeTasks, regions } = getAvailableRegionsForCurrentType();
+
+    const singleSel = document.getElementById('singleTaskRegionFilter');
+    if (singleSel) {
+      const activeTotal = typeTasks.filter((t) => isTaskActiveForChar(cid, t)).length;
+      const activeDone = typeTasks.filter(
+        (t) => isTaskActiveForChar(cid, t) && isTaskChecked(cid, t)
+      ).length;
+      const opts = [
+        `<option value="all"${
+          taskRegionFilter === 'all' ? ' selected' : ''
+        }>📍 全部地區 (${activeDone}/${activeTotal})</option>`,
+        ...regions.map((r) => {
+          const rActive = r.tasks.filter((t) => isTaskActiveForChar(cid, t));
+          const rDone = rActive.filter((t) => isTaskChecked(cid, t)).length;
+          const prefix = r.isTown ? '🗺️' : '⚔️';
+          const countText =
+            rActive.length > 0 ? `${rDone}/${rActive.length}` : `0/${r.tasks.length}`;
+          return `<option value="${escapeHtml(r.region)}"${
+            r.region === taskRegionFilter ? ' selected' : ''
+          }>${prefix} ${escapeHtml(r.region)} (${countText})</option>`;
+        }),
+      ];
+      singleSel.innerHTML = opts.join('');
+      singleSel.value = taskRegionFilter;
+    }
+
+    const matrixSel = document.getElementById('matrixTaskRegionFilter');
+    if (matrixSel) {
+      const visibleTotal = typeTasks.filter((t) => !t.hidden || showIgnoredTasks).length;
+      const opts = [
+        `<option value="all"${
+          taskRegionFilter === 'all' ? ' selected' : ''
+        }>📍 全部地區 (${visibleTotal})</option>`,
+        ...regions.map((r) => {
+          const rVis = r.tasks.filter((t) => !t.hidden || showIgnoredTasks).length;
+          const prefix = r.isTown ? '🗺️' : '⚔️';
+          return `<option value="${escapeHtml(r.region)}"${
+            r.region === taskRegionFilter ? ' selected' : ''
+          }>${prefix} ${escapeHtml(r.region)} (${rVis})</option>`;
+        }),
+      ];
+      matrixSel.innerHTML = opts.join('');
+      matrixSel.value = taskRegionFilter;
+    }
   }
 
   function toggleShowIgnoredTasks() {
@@ -710,15 +875,39 @@
 
   function toggleHideCompleted(flag) {
     state.settings.hideCompleted = Boolean(flag);
-    saveState();
+    saveState({ localOnly: true });
     renderSingleView();
+  }
+
+  function checkRegionForSelectedChar(regionName, checked = true) {
+    const cid = state.selectedCharId;
+    const regionTasks = state.tasks.filter(
+      (t) =>
+        matchesTaskTypeFilter(t) &&
+        getTaskRegion(t) === regionName &&
+        isTaskActiveForChar(cid, t)
+    );
+    if (regionTasks.length === 0) return;
+
+    if (checked) {
+      regionTasks.forEach((t) => {
+        const max = getTaskMaxCount(t);
+        const ownerKey = resolveCheckOwnerKey(cid, t);
+        if (!state.checks[ownerKey]) state.checks[ownerKey] = {};
+        state.checks[ownerKey][t.id] = max > 1 ? max : true;
+      });
+      saveState();
+      renderAll();
+      showToast(`✓ 已一鍵完成「${regionName}」共 ${regionTasks.length} 項任務！`, 'emerald');
+    }
   }
 
   function checkAllForSelectedChar(checked) {
     const cid = state.selectedCharId;
     const visibleTasks = state.tasks.filter(
-      (t) => matchesTaskTypeFilter(t) && isTaskActiveForChar(cid, t)
+      (t) => matchesTaskFilters(t) && isTaskActiveForChar(cid, t)
     );
+    const regionLabel = taskRegionFilter !== 'all' ? `「${taskRegionFilter}」` : '目前顯示';
     if (checked) {
       visibleTasks.forEach((t) => {
         const max = getTaskMaxCount(t);
@@ -728,7 +917,7 @@
       });
       saveState();
       renderAll();
-      showToast('已一鍵勾選目前顯示的有效任務！', 'emerald');
+      showToast(`已一鍵勾選${regionLabel}的有效任務！`, 'emerald');
       return;
     }
 
@@ -752,9 +941,9 @@
     saveState();
     renderAll();
     if (!clearSharedToo && hasSharedChecked) {
-      showToast('已清空本角個人任務（全角共通任務仍保留，可單獨點擊取消）', 'slate');
+      showToast(`已清空${regionLabel}本角個人任務（全角共通任務仍保留，可單獨點擊取消）`, 'slate');
     } else {
-      showToast('已清空對應任務勾選', 'slate');
+      showToast(`已清空${regionLabel}對應任務勾選`, 'slate');
     }
   }
 
@@ -802,6 +991,7 @@
 
   function renderSingleView() {
     updateTaskFilterButtons();
+    updateTaskSortAndRegionControls();
     const chkHide = document.getElementById('chkHideCompleted');
     if (chkHide) chkHide.checked = Boolean(state.settings.hideCompleted);
 
@@ -858,8 +1048,8 @@
 
     // Single-character checklist
     const cid = state.selectedCharId;
-    const typeMatchedTasks = state.tasks.filter((t) => matchesTaskTypeFilter(t));
-    const inactiveInFilter = typeMatchedTasks.filter((t) => !isTaskActiveForChar(cid, t));
+    const filterMatchedTasks = state.tasks.filter((t) => matchesTaskFilters(t));
+    const inactiveInFilter = filterMatchedTasks.filter((t) => !isTaskActiveForChar(cid, t));
 
     const btnIgnored = document.getElementById('btnToggleShowIgnored');
     if (btnIgnored) {
@@ -877,7 +1067,8 @@
       }
     }
 
-    const filtered = typeMatchedTasks.filter((t) => {
+    const sortedCandidates = getSortedTasksForDisplay(filterMatchedTasks, 'single');
+    const filtered = sortedCandidates.filter((t) => {
       const active = isTaskActiveForChar(cid, t);
       if (!active) return showIgnoredTasks;
       if (state.settings.hideCompleted && isTaskChecked(cid, t)) return false;
@@ -894,7 +1085,7 @@
           : '';
       listEl.innerHTML = `
         <div class="px-window p-8 text-center text-xs sm:text-sm text-ink-muted">
-          <div>🎉 此分類有效任務已全數完成（或尚無任務）！</div>
+          <div>🎉 此分類／地區有效任務已全數完成（或尚無任務）！</div>
           ${ignoredHintHtml}
         </div>
       `;
@@ -902,136 +1093,181 @@
     }
 
     const todayDungeon = getTodayWeekdayDungeonInfo(state.settings);
+    const sortMode = getTaskSortMode();
+    const showRegionHeaders = sortMode === 'region_asc' || sortMode === 'region_desc';
+    let lastRenderedRegion = null;
 
-    listEl.innerHTML = filtered
-      .map((t) => {
-        const isDaily = t.type === 'daily';
-        const isShared = isAccountSharedTask(t);
-        const badgeCls = isDaily ? 'px-badge px-tone-primary' : 'px-badge px-tone-gold';
-        const sharedBadgeHtml = isShared
-          ? `<span class="text-[10px] px-1.5 py-0.5 shrink-0 px-badge px-tone-info" title="全帳號共用進度：任一角色完成即全角色同步完成">🌐 全角共通</span>`
-          : '';
-        const taskIconHtml = DashData.renderTaskIcon
-          ? DashData.renderTaskIcon(t, 'w-[18px] h-[18px]')
-          : '';
-        const weekdayBadgeHtml = isWeekdayDungeonTask(t)
-          ? `<span class="text-[11px] px-1.5 py-0.5 shrink-0 px-badge px-tone-teal">${escapeHtml(todayDungeon.fullLabel)}</span>`
-          : '';
-        const globallyHidden = Boolean(t.hidden);
-        const charIgnored = isCharTaskIgnored(cid, t.id);
+    const htmlChunks = [];
+    filtered.forEach((t) => {
+      const regInfo = getTaskRegionInfo(t);
+      if (showRegionHeaders && regInfo.region !== lastRenderedRegion) {
+        lastRenderedRegion = regInfo.region;
+        const regActiveTasks = filterMatchedTasks.filter(
+          (rt) => getTaskRegion(rt) === regInfo.region && isTaskActiveForChar(cid, rt)
+        );
+        const regDoneCount = regActiveTasks.filter((rt) => isTaskChecked(cid, rt)).length;
+        const allRegDone = regActiveTasks.length > 0 && regDoneCount >= regActiveTasks.length;
+        const regIcon = regInfo.isTown ? '🗺️' : '⚔️';
+        const quickCheckBtnHtml =
+          regActiveTasks.length > 0 && !allRegDone
+            ? `<button type="button" onclick="checkRegionForSelectedChar('${escapeHtml(
+                regInfo.region
+              )}', true)" class="px-btn px-btn-primary-soft px-2 py-0.5 text-[11px] font-bold">✓ 本區全勾</button>`
+            : '';
 
-        if (globallyHidden || charIgnored) {
-          const ignoreBadgeHtml = globallyHidden
-            ? `<span class="text-[10px] px-1.5 py-0.5 shrink-0 px-badge px-tone-danger">🚫 全角色隱藏</span>`
-            : `<span class="text-[10px] px-1.5 py-0.5 shrink-0 px-badge px-tone-neutral">🙈 本角已忽略</span>`;
-          const restoreBtnHtml = globallyHidden
-            ? `<button type="button" onclick="event.stopPropagation(); toggleTaskGlobalHidden('${t.id}')" class="px-btn px-btn-info px-2.5 py-1 text-xs font-bold shrink-0" title="恢復所有角色顯示此任務">↩ 全角恢復</button>`
-            : `<button type="button" onclick="event.stopPropagation(); toggleCharTaskIgnore('${cid}', '${t.id}')" class="px-btn px-btn-primary-soft px-2.5 py-1 text-xs font-bold shrink-0" title="恢復目前角色顯示此任務">↩ 恢復</button>`;
-          return `
-            <div class="select-none p-3 sm:p-3.5 flex items-start gap-3 px-card-muted opacity-70">
-              <div class="mt-0.5 w-6 h-6 border-2 border-dashed border-line-strong flex items-center justify-center shrink-0 text-ink-muted text-xs font-mono" title="已忽略／隱藏（不計入進度）">—</div>
-              <div class="flex-1 min-w-0">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="text-[10px] px-1.5 py-0.5 shrink-0 ${badgeCls}">${isDaily ? '每日' : '每週'}</span>
-                  ${sharedBadgeHtml}
-                  ${taskIconHtml}
-                  <span class="text-sm font-extrabold text-ink-muted line-through">${escapeHtml(t.title)}</span>
-                  ${ignoreBadgeHtml}
-                  ${weekdayBadgeHtml}
-                </div>
-                ${t.npc ? `<div class="text-xs text-ink-muted mt-1">📍 ${escapeHtml(t.npc)}</div>` : ''}
-                ${t.content ? `<div class="text-xs text-ink-sub mt-0.5">${escapeHtml(t.content)}</div>` : ''}
-              </div>
-              <div class="flex items-center gap-1 shrink-0">
-                ${restoreBtnHtml}
-                <button type="button" onclick="event.stopPropagation(); openTaskModalAndEdit('${t.id}')" aria-label="編輯任務 ${escapeHtml(t.title)}" class="px-btn px-btn-neutral px-2 py-1 text-xs" title="編輯任務">
-                  ✎
-                </button>
-              </div>
-            </div>
-          `;
-        }
-
-        const max = getTaskMaxCount(t);
-        const count = getTaskCount(cid, t);
-        const done = count >= max;
-        const isMulti = max > 1;
-        const pct = Math.round((count / max) * 100);
-        const countBadgeHtml = isMulti
-          ? `<span class="text-[11px] px-1.5 py-0.5 shrink-0 font-mono px-badge ${
-              done ? 'px-tone-primary' : count > 0 ? 'px-tone-gold' : 'px-tone-info'
-            }">${count} / ${max} 次</span>`
-          : '';
-        const multiControlsHtml = isMulti
-          ? `
-            <div class="mt-2 space-y-1.5" onclick="event.stopPropagation()">
-              <div class="px-gauge-track px-gauge-track-sm">
-                <div class="px-gauge-fill ${done ? 'bg-mana' : 'bg-gold'}" style="width:${pct}%"></div>
-              </div>
-              <div class="flex flex-wrap items-center gap-1.5">
-                <button type="button" onclick="adjustTaskCount('${cid}', '${t.id}', -1)" ${count <= 0 ? 'disabled' : ''} aria-label="減少 ${escapeHtml(t.title)} 1 次" class="px-btn px-btn-neutral px-2.5 py-1 text-xs font-mono font-extrabold">−1</button>
-                <button type="button" onclick="adjustTaskCount('${cid}', '${t.id}', 1)" ${done ? 'disabled' : ''} aria-label="新增 ${escapeHtml(t.title)} 1 次" class="px-btn px-btn-primary px-3 py-1 text-xs font-mono font-extrabold">+1 次</button>
-                <span class="text-xs font-mono font-bold ${done ? 'text-mana-ink' : count > 0 ? 'text-gold-ink' : 'text-ink-muted'} px-1">${
-                  done ? `已完成 (${count}/${max})` : `已累積 ${count} / ${max} 次`
-                }</span>
-                <button type="button" onclick="setTaskCount('${cid}', '${t.id}', ${done ? 0 : max})" class="px-btn ${
-                  done ? 'px-btn-neutral' : 'px-btn-gold-soft'
-                } px-2 py-1 text-[11px] font-bold ml-auto">${done ? '↺ 歸零' : `✓ 全滿(${max})`}</button>
-              </div>
-            </div>
-          `
-          : '';
-
-        const ignoreOrHideBtnHtml = isShared
-          ? `<button type="button" onclick="event.stopPropagation(); toggleTaskGlobalHidden('${t.id}')" aria-label="全角色隱藏共通任務 ${escapeHtml(t.title)}" class="px-btn px-btn-neutral px-2 py-1 text-xs text-ink-muted hover:text-ink" title="全角色隱藏此共通任務（不計入進度，可隨時恢復）">🚫</button>`
-          : `<button type="button" onclick="event.stopPropagation(); toggleCharTaskIgnore('${cid}', '${t.id}')" aria-label="對此角色忽略任務 ${escapeHtml(t.title)}" class="px-btn px-btn-neutral px-2 py-1 text-xs text-ink-muted hover:text-ink" title="對此角色忽略／隱藏（不計入本角進度，不影響其他角色）">🙈</button>`;
-
-        return `
-          <div role="checkbox" tabindex="0" aria-checked="${done ? 'true' : isMulti && count > 0 ? 'mixed' : 'false'}" onclick="handleTaskRowClick('${cid}', '${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleTaskRowClick('${cid}','${t.id}');}" class="cursor-pointer select-none p-3 sm:p-3.5 flex items-start gap-3 ${
-            done ? 'px-card-muted opacity-75' : isShared ? 'px-card px-card-shared' : 'px-card'
+        htmlChunks.push(`
+          <div class="px-3 py-1.5 px-slot flex items-center justify-between gap-2 text-xs font-extrabold ${
+            htmlChunks.length > 0 ? 'mt-3' : ''
           }">
-            <div onclick="event.stopPropagation(); toggleCheck('${cid}', '${t.id}')" title="${
-              isShared
-                ? done
-                  ? '全角色共通任務：點擊全帳號歸零'
-                  : '全角色共通任務：點擊即全角色同步完成'
-                : done
-                ? '點擊歸零'
-                : '點擊直接全滿'
-            }" class="mt-0.5 w-6 h-6 border-2 border-line-strong flex items-center justify-center shrink-0 ${
-              done ? 'bg-mana-btn text-white' : count > 0 ? 'bg-gold/20 text-gold-ink' : 'bg-field'
-            }">
-              ${done ? '<span class="text-xs font-extrabold">✓</span>' : isMulti && count > 0 ? `<span class="text-[10px] font-mono font-extrabold">${count}</span>` : ''}
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span>${regIcon}</span>
+              <span class="text-ink truncate">${escapeHtml(regInfo.region)}</span>
+              <span class="text-[11px] font-mono ${
+                allRegDone ? 'text-mana-ink' : 'text-ink-muted'
+              }">（${regDoneCount}/${regActiveTasks.length}）</span>
             </div>
+            ${quickCheckBtnHtml}
+          </div>
+        `);
+      }
+
+      const isDaily = t.type === 'daily';
+      const isShared = isAccountSharedTask(t);
+      const badgeCls = isDaily ? 'px-badge px-tone-primary' : 'px-badge px-tone-gold';
+      const regionPillHtml = regInfo.isTown
+        ? `<span class="text-[10px] px-1.5 py-0.5 shrink-0 px-badge px-tone-neutral" title="所屬地區：${escapeHtml(
+            regInfo.region
+          )}">📍 ${escapeHtml(regInfo.region)}</span>`
+        : '';
+      const sharedBadgeHtml = isShared
+        ? `<span class="text-[10px] px-1.5 py-0.5 shrink-0 px-badge px-tone-info" title="全帳號共用進度：任一角色完成即全角色同步完成">🌐 全角共通</span>`
+        : '';
+      const taskIconHtml = DashData.renderTaskIcon
+        ? DashData.renderTaskIcon(t, 'w-[18px] h-[18px]')
+        : '';
+      const weekdayBadgeHtml = isWeekdayDungeonTask(t)
+        ? `<span class="text-[11px] px-1.5 py-0.5 shrink-0 px-badge px-tone-teal">${escapeHtml(todayDungeon.fullLabel)}</span>`
+        : '';
+      const globallyHidden = Boolean(t.hidden);
+      const charIgnored = isCharTaskIgnored(cid, t.id);
+
+      if (globallyHidden || charIgnored) {
+        const ignoreBadgeHtml = globallyHidden
+          ? `<span class="text-[10px] px-1.5 py-0.5 shrink-0 px-badge px-tone-danger">🚫 全角色隱藏</span>`
+          : `<span class="text-[10px] px-1.5 py-0.5 shrink-0 px-badge px-tone-neutral">🙈 本角已忽略</span>`;
+        const restoreBtnHtml = globallyHidden
+          ? `<button type="button" onclick="event.stopPropagation(); toggleTaskGlobalHidden('${t.id}')" class="px-btn px-btn-info px-2.5 py-1 text-xs font-bold shrink-0" title="恢復所有角色顯示此任務">↩ 全角恢復</button>`
+          : `<button type="button" onclick="event.stopPropagation(); toggleCharTaskIgnore('${cid}', '${t.id}')" class="px-btn px-btn-primary-soft px-2.5 py-1 text-xs font-bold shrink-0" title="恢復目前角色顯示此任務">↩ 恢復</button>`;
+        htmlChunks.push(`
+          <div class="select-none p-3 sm:p-3.5 flex items-start gap-3 px-card-muted opacity-70">
+            <div class="mt-0.5 w-6 h-6 border-2 border-dashed border-line-strong flex items-center justify-center shrink-0 text-ink-muted text-xs font-mono" title="已忽略／隱藏（不計入進度）">—</div>
             <div class="flex-1 min-w-0">
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="text-[10px] px-1.5 py-0.5 shrink-0 ${badgeCls}">${isDaily ? '每日' : '每週'}</span>
+                ${!showRegionHeaders ? regionPillHtml : ''}
                 ${sharedBadgeHtml}
                 ${taskIconHtml}
-                <span class="text-sm font-extrabold ${done ? 'line-through text-ink-muted' : 'text-ink'}">${escapeHtml(t.title)}</span>
-                ${isShared && done ? '<span class="text-[10px] font-bold text-mana-ink">（全角已完成）</span>' : ''}
-                ${countBadgeHtml}
+                <span class="text-sm font-extrabold text-ink-muted line-through">${escapeHtml(t.title)}</span>
+                ${ignoreBadgeHtml}
                 ${weekdayBadgeHtml}
               </div>
-              ${t.npc ? `<div class="text-xs text-ink-sub mt-1">📍 ${escapeHtml(t.npc)}</div>` : ''}
-              ${t.content ? `<div class="text-xs text-ink mt-0.5">${escapeHtml(t.content)}</div>` : ''}
-              ${t.note ? `<div class="text-[11px] text-ink-muted mt-1">💡 ${escapeHtml(t.note)}</div>` : ''}
-              ${multiControlsHtml}
+              ${t.npc ? `<div class="text-xs text-ink-muted mt-1">📍 ${escapeHtml(t.npc)}</div>` : ''}
+              ${t.content ? `<div class="text-xs text-ink-sub mt-0.5">${escapeHtml(t.content)}</div>` : ''}
             </div>
             <div class="flex items-center gap-1 shrink-0">
-              ${ignoreOrHideBtnHtml}
-              <button type="button" onclick="event.stopPropagation(); openTaskModalAndEdit('${t.id}')" aria-label="編輯任務 ${escapeHtml(t.title)}" class="px-btn px-btn-neutral px-2 py-1 text-xs" title="編輯任務（亦可切換全角共通／隱藏）">
+              ${restoreBtnHtml}
+              <button type="button" onclick="event.stopPropagation(); openTaskModalAndEdit('${t.id}')" aria-label="編輯任務 ${escapeHtml(t.title)}" class="px-btn px-btn-neutral px-2 py-1 text-xs" title="編輯任務">
                 ✎
               </button>
             </div>
           </div>
-        `;
-      })
-      .join('');
+        `);
+        return;
+      }
+
+      const max = getTaskMaxCount(t);
+      const count = getTaskCount(cid, t);
+      const done = count >= max;
+      const isMulti = max > 1;
+      const pct = Math.round((count / max) * 100);
+      const countBadgeHtml = isMulti
+        ? `<span class="text-[11px] px-1.5 py-0.5 shrink-0 font-mono px-badge ${
+            done ? 'px-tone-primary' : count > 0 ? 'px-tone-gold' : 'px-tone-info'
+          }">${count} / ${max} 次</span>`
+        : '';
+      const multiControlsHtml = isMulti
+        ? `
+          <div class="mt-2 space-y-1.5" onclick="event.stopPropagation()">
+            <div class="px-gauge-track px-gauge-track-sm">
+              <div class="px-gauge-fill ${done ? 'bg-mana' : 'bg-gold'}" style="width:${pct}%"></div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" onclick="adjustTaskCount('${cid}', '${t.id}', -1)" ${count <= 0 ? 'disabled' : ''} aria-label="減少 ${escapeHtml(t.title)} 1 次" class="px-btn px-btn-neutral px-2.5 py-1 text-xs font-mono font-extrabold">−1</button>
+              <button type="button" onclick="adjustTaskCount('${cid}', '${t.id}', 1)" ${done ? 'disabled' : ''} aria-label="新增 ${escapeHtml(t.title)} 1 次" class="px-btn px-btn-primary px-3 py-1 text-xs font-mono font-extrabold">+1 次</button>
+              <span class="text-xs font-mono font-bold ${done ? 'text-mana-ink' : count > 0 ? 'text-gold-ink' : 'text-ink-muted'} px-1">${
+                done ? `已完成 (${count}/${max})` : `已累積 ${count} / ${max} 次`
+              }</span>
+              <button type="button" onclick="setTaskCount('${cid}', '${t.id}', ${done ? 0 : max})" class="px-btn ${
+                done ? 'px-btn-neutral' : 'px-btn-gold-soft'
+              } px-2 py-1 text-[11px] font-bold ml-auto">${done ? '↺ 歸零' : `✓ 全滿(${max})`}</button>
+            </div>
+          </div>
+        `
+        : '';
+
+      const ignoreOrHideBtnHtml = isShared
+        ? `<button type="button" onclick="event.stopPropagation(); toggleTaskGlobalHidden('${t.id}')" aria-label="全角色隱藏共通任務 ${escapeHtml(t.title)}" class="px-btn px-btn-neutral px-2 py-1 text-xs text-ink-muted hover:text-ink" title="全角色隱藏此共通任務（不計入進度，可隨時恢復）">🚫</button>`
+        : `<button type="button" onclick="event.stopPropagation(); toggleCharTaskIgnore('${cid}', '${t.id}')" aria-label="對此角色忽略任務 ${escapeHtml(t.title)}" class="px-btn px-btn-neutral px-2 py-1 text-xs text-ink-muted hover:text-ink" title="對此角色忽略／隱藏（不計入本角進度，不影響其他角色）">🙈</button>`;
+
+      htmlChunks.push(`
+        <div role="checkbox" tabindex="0" aria-checked="${done ? 'true' : isMulti && count > 0 ? 'mixed' : 'false'}" onclick="handleTaskRowClick('${cid}', '${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleTaskRowClick('${cid}','${t.id}');}" class="cursor-pointer select-none p-3 sm:p-3.5 flex items-start gap-3 ${
+          done ? 'px-card-muted opacity-75' : isShared ? 'px-card px-card-shared' : 'px-card'
+        }">
+          <div onclick="event.stopPropagation(); toggleCheck('${cid}', '${t.id}')" title="${
+            isShared
+              ? done
+                ? '全角色共通任務：點擊全帳號歸零'
+                : '全角色共通任務：點擊即全角色同步完成'
+              : done
+              ? '點擊歸零'
+              : '點擊直接全滿'
+          }" class="mt-0.5 w-6 h-6 border-2 border-line-strong flex items-center justify-center shrink-0 ${
+            done ? 'bg-mana-btn text-white' : count > 0 ? 'bg-gold/20 text-gold-ink' : 'bg-field'
+          }">
+            ${done ? '<span class="text-xs font-extrabold">✓</span>' : isMulti && count > 0 ? `<span class="text-[10px] font-mono font-extrabold">${count}</span>` : ''}
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[10px] px-1.5 py-0.5 shrink-0 ${badgeCls}">${isDaily ? '每日' : '每週'}</span>
+              ${!showRegionHeaders ? regionPillHtml : ''}
+              ${sharedBadgeHtml}
+              ${taskIconHtml}
+              <span class="text-sm font-extrabold ${done ? 'line-through text-ink-muted' : 'text-ink'}">${escapeHtml(t.title)}</span>
+              ${isShared && done ? '<span class="text-[10px] font-bold text-mana-ink">（全角已完成）</span>' : ''}
+              ${countBadgeHtml}
+              ${weekdayBadgeHtml}
+            </div>
+            ${t.npc ? `<div class="text-xs text-ink-sub mt-1">📍 ${escapeHtml(t.npc)}</div>` : ''}
+            ${t.content ? `<div class="text-xs text-ink mt-0.5">${escapeHtml(t.content)}</div>` : ''}
+            ${t.note ? `<div class="text-[11px] text-ink-muted mt-1">💡 ${escapeHtml(t.note)}</div>` : ''}
+            ${multiControlsHtml}
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            ${ignoreOrHideBtnHtml}
+            <button type="button" onclick="event.stopPropagation(); openTaskModalAndEdit('${t.id}')" aria-label="編輯任務 ${escapeHtml(t.title)}" class="px-btn px-btn-neutral px-2 py-1 text-xs" title="編輯任務（亦可切換全角共通／隱藏）">
+              ✎
+            </button>
+          </div>
+        </div>
+      `);
+    });
+
+    listEl.innerHTML = htmlChunks.join('');
   }
 
   function renderMatrixView() {
     updateTaskFilterButtons();
+    updateTaskSortAndRegionControls();
     const headEl = document.getElementById('matrixHead');
     const bodyEl = document.getElementById('matrixBody');
     if (!headEl || !bodyEl) return;
@@ -1060,8 +1296,8 @@
       </tr>
     `;
 
-    const typeMatched = state.tasks.filter((t) => matchesTaskTypeFilter(t));
-    const globalHiddenInFilter = typeMatched.filter((t) => Boolean(t.hidden));
+    const filterMatched = state.tasks.filter((t) => matchesTaskFilters(t));
+    const globalHiddenInFilter = filterMatched.filter((t) => Boolean(t.hidden));
     const btnMatHidden = document.getElementById('btnMatrixShowHidden');
     if (btnMatHidden) {
       if (globalHiddenInFilter.length > 0 || showIgnoredTasks) {
@@ -1078,132 +1314,151 @@
       }
     }
 
-    const filtered = typeMatched.filter((t) => !t.hidden || showIgnoredTasks);
+    const sortedCandidates = getSortedTasksForDisplay(filterMatched, 'matrix');
+    const filtered = sortedCandidates.filter((t) => !t.hidden || showIgnoredTasks);
     if (filtered.length === 0) {
-      bodyEl.innerHTML = `<tr><td colspan="${state.characters.length + 1}" class="py-8 text-center text-xs text-ink-muted">尚無對應分類的有效任務</td></tr>`;
+      bodyEl.innerHTML = `<tr><td colspan="${state.characters.length + 1}" class="py-8 text-center text-xs text-ink-muted">尚無對應分類／地區的有效任務</td></tr>`;
       return;
     }
 
     const todayDungeon = getTodayWeekdayDungeonInfo(state.settings);
+    const sortMode = getTaskSortMode();
+    const showRegionHeaders = sortMode === 'region_asc' || sortMode === 'region_desc';
+    let lastMatrixRegion = null;
+    const rowChunks = [];
 
-    bodyEl.innerHTML = filtered
-      .map((t) => {
-        const max = getTaskMaxCount(t);
-        const isMulti = max > 1;
-        const isDaily = t.type === 'daily';
-        const isShared = isAccountSharedTask(t);
-        const globallyHidden = Boolean(t.hidden);
-        const badgeCls = isDaily ? 'px-badge px-tone-primary' : 'px-badge px-tone-gold';
-        const sharedBadgeHtml = isShared
-          ? `<span class="text-[10px] px-1.5 shrink-0 px-badge px-tone-info" title="全角色共通任務">🌐 共通</span>`
-          : '';
-        const taskIconHtml = DashData.renderTaskIcon
-          ? DashData.renderTaskIcon(t, 'w-4 h-4')
-          : '';
-        const weekdayBadgeHtml = isWeekdayDungeonTask(t)
-          ? `<div class="mt-0.5"><span class="text-[10px] px-1.5 py-0.5 px-badge px-tone-teal">${escapeHtml(todayDungeon.fullLabel)}</span></div>`
-          : '';
-        const multiMaxBadgeHtml = isMulti
-          ? `<span class="text-[10px] px-1 shrink-0 font-mono px-badge px-tone-info">共${max}次</span>`
-          : '';
-        const hiddenBadgeHtml = globallyHidden
-          ? `<button type="button" onclick="toggleTaskGlobalHidden('${t.id}')" class="text-[10px] px-1.5 py-0.5 shrink-0 px-btn px-btn-info font-bold" title="點擊恢復全角色顯示">🚫 全角隱藏・點此恢復</button>`
-          : '';
+    filtered.forEach((t) => {
+      const regInfo = getTaskRegionInfo(t);
+      if (showRegionHeaders && regInfo.region !== lastMatrixRegion) {
+        lastMatrixRegion = regInfo.region;
+        const regCount = filtered.filter((rt) => getTaskRegion(rt) === regInfo.region).length;
+        const regIcon = regInfo.isTown ? '🗺️' : '⚔️';
+        rowChunks.push(`
+          <tr class="bg-elevated border-y-2 border-line">
+            <td colspan="${state.characters.length + 1}" class="px-3 py-1.5 text-xs font-extrabold text-ink">
+              ${regIcon} ${escapeHtml(regInfo.region)} <span class="text-[11px] font-mono text-ink-muted font-normal">（共 ${regCount} 項）</span>
+            </td>
+          </tr>
+        `);
+      }
 
-        let cellsHtml = '';
-        if (isShared) {
-          if (globallyHidden) {
-            cellsHtml = `<td colspan="${state.characters.length}" class="px-2.5 py-2 text-center text-xs font-mono text-ink-muted px-matrix-shared-cell">— 全角色共通（已隱藏） —</td>`;
+      const max = getTaskMaxCount(t);
+      const isMulti = max > 1;
+      const isDaily = t.type === 'daily';
+      const isShared = isAccountSharedTask(t);
+      const globallyHidden = Boolean(t.hidden);
+      const badgeCls = isDaily ? 'px-badge px-tone-primary' : 'px-badge px-tone-gold';
+      const sharedBadgeHtml = isShared
+        ? `<span class="text-[10px] px-1.5 shrink-0 px-badge px-tone-info" title="全角色共通任務">🌐 共通</span>`
+        : '';
+      const taskIconHtml = DashData.renderTaskIcon
+        ? DashData.renderTaskIcon(t, 'w-4 h-4')
+        : '';
+      const weekdayBadgeHtml = isWeekdayDungeonTask(t)
+        ? `<div class="mt-0.5"><span class="text-[10px] px-1.5 py-0.5 px-badge px-tone-teal">${escapeHtml(todayDungeon.fullLabel)}</span></div>`
+        : '';
+      const multiMaxBadgeHtml = isMulti
+        ? `<span class="text-[10px] px-1 shrink-0 font-mono px-badge px-tone-info">共${max}次</span>`
+        : '';
+      const hiddenBadgeHtml = globallyHidden
+        ? `<button type="button" onclick="toggleTaskGlobalHidden('${t.id}')" class="text-[10px] px-1.5 py-0.5 shrink-0 px-btn px-btn-info font-bold" title="點擊恢復全角色顯示">🚫 全角隱藏・點此恢復</button>`
+        : '';
+
+      let cellsHtml = '';
+      if (isShared) {
+        if (globallyHidden) {
+          cellsHtml = `<td colspan="${state.characters.length}" class="px-2.5 py-2 text-center text-xs font-mono text-ink-muted px-matrix-shared-cell">— 全角色共通（已隱藏） —</td>`;
+        } else {
+          const count = getTaskCount(ACCOUNT_CHECK_KEY, t);
+          const done = count >= max;
+          if (isMulti) {
+            cellsHtml = `
+              <td colspan="${state.characters.length}" class="px-2.5 py-2 text-center px-matrix-shared-cell">
+                <div class="inline-flex items-center gap-1.5">
+                  <span class="text-[11px] font-bold text-crystal-ink mr-0.5">🌐 全角共用</span>
+                  <button type="button" aria-label="減少全角色共通 ${escapeHtml(t.title)} 1 次" onclick="adjustTaskCount('${ACCOUNT_CHECK_KEY}', '${t.id}', -1)" ${count <= 0 ? 'disabled' : ''} class="px-btn px-btn-neutral w-7 h-8 text-xs font-mono font-extrabold">−</button>
+                  <span class="inline-flex items-center justify-center px-2.5 h-8 min-w-[62px] text-xs font-mono font-extrabold ${
+                    done ? 'px-badge px-tone-primary' : count > 0 ? 'px-badge px-tone-gold' : 'px-slot text-ink-muted'
+                  }">${done ? `✓ ${count}/${max}` : `${count}/${max}`}</span>
+                  <button type="button" aria-label="新增全角色共通 ${escapeHtml(t.title)} 1 次" onclick="adjustTaskCount('${ACCOUNT_CHECK_KEY}', '${t.id}', 1)" ${done ? 'disabled' : ''} class="px-btn px-btn-primary w-7 h-8 text-xs font-mono font-extrabold">+</button>
+                </div>
+              </td>
+            `;
           } else {
-            const count = getTaskCount(ACCOUNT_CHECK_KEY, t);
-            const done = count >= max;
-            if (isMulti) {
-              cellsHtml = `
-                <td colspan="${state.characters.length}" class="px-2.5 py-2 text-center px-matrix-shared-cell">
-                  <div class="inline-flex items-center gap-1.5">
-                    <span class="text-[11px] font-bold text-crystal-ink mr-0.5">🌐 全角共用</span>
-                    <button type="button" aria-label="減少全角色共通 ${escapeHtml(t.title)} 1 次" onclick="adjustTaskCount('${ACCOUNT_CHECK_KEY}', '${t.id}', -1)" ${count <= 0 ? 'disabled' : ''} class="px-btn px-btn-neutral w-7 h-8 text-xs font-mono font-extrabold">−</button>
-                    <span class="inline-flex items-center justify-center px-2.5 h-8 min-w-[62px] text-xs font-mono font-extrabold ${
-                      done ? 'px-badge px-tone-primary' : count > 0 ? 'px-badge px-tone-gold' : 'px-slot text-ink-muted'
-                    }">${done ? `✓ ${count}/${max}` : `${count}/${max}`}</span>
-                    <button type="button" aria-label="新增全角色共通 ${escapeHtml(t.title)} 1 次" onclick="adjustTaskCount('${ACCOUNT_CHECK_KEY}', '${t.id}', 1)" ${done ? 'disabled' : ''} class="px-btn px-btn-primary w-7 h-8 text-xs font-mono font-extrabold">+</button>
-                  </div>
-                </td>
-              `;
-            } else {
-              cellsHtml = `
-                <td colspan="${state.characters.length}" class="px-2.5 py-2 text-center px-matrix-shared-cell">
-                  <button type="button" aria-label="全角色共通 ${escapeHtml(t.title)}" aria-pressed="${done}" onclick="toggleCheck('${ACCOUNT_CHECK_KEY}', '${t.id}')" class="px-btn ${
-                    done ? 'px-btn-primary' : 'px-btn-info-soft'
-                  } w-full max-w-md mx-auto py-1.5 px-3 text-xs font-extrabold inline-flex items-center justify-center gap-1.5">
-                    <span>${done ? '✓ 全角色共通已完成（點擊取消）' : '🌐 全角色共通・任一角完成點此勾選'}</span>
+            cellsHtml = `
+              <td colspan="${state.characters.length}" class="px-2.5 py-2 text-center px-matrix-shared-cell">
+                <button type="button" aria-label="全角色共通 ${escapeHtml(t.title)}" aria-pressed="${done}" onclick="toggleCheck('${ACCOUNT_CHECK_KEY}', '${t.id}')" class="px-btn ${
+                  done ? 'px-btn-primary' : 'px-btn-info-soft'
+                } w-full max-w-md mx-auto py-1.5 px-3 text-xs font-extrabold inline-flex items-center justify-center gap-1.5">
+                  <span>${done ? '✓ 全角色共通已完成（點擊取消）' : '🌐 全角色共通・任一角完成點此勾選'}</span>
+                </button>
+              </td>
+            `;
+          }
+        }
+      } else {
+        cellsHtml = state.characters
+          .map((c) => {
+            if (globallyHidden) {
+              return `<td class="px-2 py-2 text-center text-xs font-mono text-ink-muted">—</td>`;
+            }
+            if (isCharTaskIgnored(c.id, t.id)) {
+              return `
+                <td class="px-2 py-2 text-center">
+                  <button type="button" aria-label="恢復 ${escapeHtml(c.name)} 的 ${escapeHtml(t.title)}" onclick="toggleCharTaskIgnore('${c.id}', '${t.id}')" title="「${escapeHtml(c.name)}」已忽略此任務（點擊恢復顯示）" class="px-btn px-btn-neutral opacity-65 hover:opacity-100 text-ink-muted w-9 h-9 text-xs font-mono font-bold">
+                    —
                   </button>
                 </td>
               `;
             }
-          }
-        } else {
-          cellsHtml = state.characters
-            .map((c) => {
-              if (globallyHidden) {
-                return `<td class="px-2 py-2 text-center text-xs font-mono text-ink-muted">—</td>`;
-              }
-              if (isCharTaskIgnored(c.id, t.id)) {
-                return `
-                  <td class="px-2 py-2 text-center">
-                    <button type="button" aria-label="恢復 ${escapeHtml(c.name)} 的 ${escapeHtml(t.title)}" onclick="toggleCharTaskIgnore('${c.id}', '${t.id}')" title="「${escapeHtml(c.name)}」已忽略此任務（點擊恢復顯示）" class="px-btn px-btn-neutral opacity-65 hover:opacity-100 text-ink-muted w-9 h-9 text-xs font-mono font-bold">
-                      —
-                    </button>
-                  </td>
-                `;
-              }
-              const count = getTaskCount(c.id, t);
-              const done = count >= max;
-              if (isMulti) {
-                return `
-                  <td class="px-1.5 py-2 text-center">
-                    <div class="inline-flex items-center gap-0.5">
-                      <button type="button" aria-label="減少 ${escapeHtml(c.name)} ${escapeHtml(t.title)} 1 次" onclick="adjustTaskCount('${c.id}', '${t.id}', -1)" ${count <= 0 ? 'disabled' : ''} class="px-btn px-btn-neutral w-6 h-8 text-xs font-mono font-extrabold">−</button>
-                      <span class="inline-flex items-center justify-center px-1.5 h-8 min-w-[46px] text-[11px] font-mono font-extrabold ${
-                        done ? 'px-badge px-tone-primary' : count > 0 ? 'px-badge px-tone-gold' : 'px-slot text-ink-muted'
-                      }">${done ? `✓${count}` : `${count}/${max}`}</span>
-                      <button type="button" aria-label="新增 ${escapeHtml(c.name)} ${escapeHtml(t.title)} 1 次" onclick="adjustTaskCount('${c.id}', '${t.id}', 1)" ${done ? 'disabled' : ''} class="px-btn px-btn-primary w-6 h-8 text-xs font-mono font-extrabold">+</button>
-                    </div>
-                  </td>
-                `;
-              }
+            const count = getTaskCount(c.id, t);
+            const done = count >= max;
+            if (isMulti) {
               return `
-                <td class="px-2 py-2 text-center">
-                  <button type="button" aria-label="${escapeHtml(c.name)} ${escapeHtml(t.title)}" aria-pressed="${done}" onclick="toggleCheck('${c.id}', '${t.id}')" class="px-btn ${
-                    done ? 'px-btn-primary' : 'px-btn-neutral text-ink-muted'
-                  } w-9 h-9 text-sm font-extrabold">
-                    ${done ? '✓' : ''}
-                  </button>
+                <td class="px-1.5 py-2 text-center">
+                  <div class="inline-flex items-center gap-0.5">
+                    <button type="button" aria-label="減少 ${escapeHtml(c.name)} ${escapeHtml(t.title)} 1 次" onclick="adjustTaskCount('${c.id}', '${t.id}', -1)" ${count <= 0 ? 'disabled' : ''} class="px-btn px-btn-neutral w-6 h-8 text-xs font-mono font-extrabold">−</button>
+                    <span class="inline-flex items-center justify-center px-1.5 h-8 min-w-[46px] text-[11px] font-mono font-extrabold ${
+                      done ? 'px-badge px-tone-primary' : count > 0 ? 'px-badge px-tone-gold' : 'px-slot text-ink-muted'
+                    }">${done ? `✓${count}` : `${count}/${max}`}</span>
+                    <button type="button" aria-label="新增 ${escapeHtml(c.name)} ${escapeHtml(t.title)} 1 次" onclick="adjustTaskCount('${c.id}', '${t.id}', 1)" ${done ? 'disabled' : ''} class="px-btn px-btn-primary w-6 h-8 text-xs font-mono font-extrabold">+</button>
+                  </div>
                 </td>
               `;
-            })
-            .join('');
-        }
+            }
+            return `
+              <td class="px-2 py-2 text-center">
+                <button type="button" aria-label="${escapeHtml(c.name)} ${escapeHtml(t.title)}" aria-pressed="${done}" onclick="toggleCheck('${c.id}', '${t.id}')" class="px-btn ${
+                  done ? 'px-btn-primary' : 'px-btn-neutral text-ink-muted'
+                } w-9 h-9 text-sm font-extrabold">
+                  ${done ? '✓' : ''}
+                </button>
+              </td>
+            `;
+          })
+          .join('');
+      }
 
-        return `
-          <tr class="px-table-row ${globallyHidden ? 'opacity-65' : ''}">
-            <td class="sticky left-0 z-10 px-table-sticky px-3 py-2.5">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="text-[10px] px-1.5 shrink-0 ${badgeCls}">${isDaily ? '日' : '週'}</span>
-                ${sharedBadgeHtml}
-                ${taskIconHtml}
-                <span class="text-xs font-bold leading-snug ${globallyHidden ? 'line-through text-ink-muted' : ''}">${escapeHtml(t.title)}</span>
-                ${multiMaxBadgeHtml}
-                ${hiddenBadgeHtml}
-              </div>
-              ${weekdayBadgeHtml}
-              ${t.npc ? `<div class="text-[10px] text-ink-muted truncate mt-0.5">${escapeHtml(t.npc)}</div>` : ''}
-            </td>
-            ${cellsHtml}
-          </tr>
-        `;
-      })
-      .join('');
+      rowChunks.push(`
+        <tr class="px-table-row ${globallyHidden ? 'opacity-65' : ''}">
+          <td class="sticky left-0 z-10 px-table-sticky px-3 py-2.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[10px] px-1.5 shrink-0 ${badgeCls}">${isDaily ? '日' : '週'}</span>
+              ${sharedBadgeHtml}
+              ${taskIconHtml}
+              <span class="text-xs font-bold leading-snug ${globallyHidden ? 'line-through text-ink-muted' : ''}">${escapeHtml(t.title)}</span>
+              ${multiMaxBadgeHtml}
+              ${hiddenBadgeHtml}
+            </div>
+            ${weekdayBadgeHtml}
+            ${t.npc ? `<div class="text-[10px] text-ink-muted truncate mt-0.5">${escapeHtml(t.npc)}</div>` : ''}
+          </td>
+          ${cellsHtml}
+        </tr>
+      `);
+    });
+
+    bodyEl.innerHTML = rowChunks.join('');
   }
 
   // ===========================================================================
@@ -1813,6 +2068,47 @@
     const hidden = Boolean(document.getElementById('taskHiddenInput')?.checked);
     if (!title) return showToast('請輸入任務名稱', 'rose');
 
+    const npcSegments = npc
+      ? npc
+          .split('、')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
+    const isMultiNpcInput =
+      !id && npcSegments.length > 1 && npcSegments.every((p) => /^[^/→]+\/[^/→]+$/.test(p));
+
+    if (isMultiNpcInput) {
+      const stripLeadingToken = (text, token) => {
+        const s = String(text || '').trim();
+        const tok = String(token || '').trim();
+        return tok && s.startsWith(tok) ? s.slice(tok.length).trim() : s;
+      };
+      const stamp = Date.now();
+      npcSegments.forEach((seg, idx) => {
+        const [loc, npcName] = seg.split('/').map((s) => s.trim());
+        const cleanAction = stripLeadingToken(stripLeadingToken(title, loc), npcName);
+        const itemTitle = `${loc} ${npcName} ${cleanAction || title}`.trim();
+        const itemPayload =
+          maxCount > 1
+            ? { id: `t_${stamp}_${idx + 1}`, type, title: itemTitle, maxCount, npc: `${loc}/${npcName}`, content, note }
+            : { id: `t_${stamp}_${idx + 1}`, type, title: itemTitle, npc: `${loc}/${npcName}`, content, note };
+        if (iconSel && iconSel !== 'auto') itemPayload.iconKey = iconSel;
+        if (accountShared) itemPayload.accountShared = true;
+        if (hidden) itemPayload.hidden = true;
+        state.tasks.push(itemPayload);
+      });
+      if (getTaskSortMode() !== 'custom' && typeof window.MabiSync.sortTasksByMode === 'function') {
+        const sortTarget = getTaskSortMode() === 'uncompleted' ? 'type_region' : getTaskSortMode();
+        state.tasks = window.MabiSync.sortTasksByMode(state.tasks, sortTarget);
+      }
+      saveState();
+      resetTaskForm();
+      renderTaskModalList();
+      renderAll();
+      showToast(`已自動拆分為 ${npcSegments.length} 項獨立單一 NPC 任務！`, 'emerald');
+      return;
+    }
+
     const payload = maxCount > 1
       ? { id: id || 't_' + Date.now(), type, title, maxCount, npc, content, note }
       : { id: id || 't_' + Date.now(), type, title, npc, content, note };
@@ -1856,8 +2152,9 @@
       shouldResort = true;
       showToast(`已新增任務「${title}」`, 'emerald');
     }
-    if (shouldResort && typeof window.MabiSync.sortTasksByTypeAndRegion === 'function') {
-      state.tasks = window.MabiSync.sortTasksByTypeAndRegion(state.tasks);
+    if (shouldResort && getTaskSortMode() !== 'custom' && typeof window.MabiSync.sortTasksByMode === 'function') {
+      const sortTarget = getTaskSortMode() === 'uncompleted' ? 'type_region' : getTaskSortMode();
+      state.tasks = window.MabiSync.sortTasksByMode(state.tasks, sortTarget);
     }
     saveState();
     resetTaskForm();
@@ -1865,19 +2162,32 @@
     renderAll();
   }
 
+  function applyPermanentTaskSort(mode = 'type_region') {
+    if (typeof window.MabiSync?.sortTasksByMode !== 'function') return;
+    const allowed = VALID_TASK_SORT_MODES.has(mode) && mode !== 'custom' && mode !== 'uncompleted'
+      ? mode
+      : 'type_region';
+    state.tasks.forEach((t) => {
+      if (t && t.npc && typeof window.MabiSync.normalizeNpcLocationOrder === 'function') {
+        t.npc = window.MabiSync.normalizeNpcLocationOrder(t.npc);
+      }
+    });
+    state.tasks = window.MabiSync.sortTasksByMode(state.tasks, allowed);
+    state.settings.taskSortMode = allowed;
+    saveState();
+    renderTaskModalList();
+    renderAll();
+    const labelMap = {
+      type_region: '「每日 → 每週」與愛爾琳地區由北至南',
+      region_asc: '愛爾琳地區由北至南（同城鎮每日＋每週集中）',
+      region_desc: '愛爾琳地區由南至北（艾明馬夏 → 堤爾克那）',
+      title_asc: '任務名稱',
+    };
+    showToast(`已依${labelMap[allowed] || '地區順序'}重新排序並儲存！`, 'emerald');
+  }
+
   function sortAllTasksByRegion() {
-    if (typeof window.MabiSync.sortTasksByTypeAndRegion === 'function') {
-      state.tasks.forEach((t) => {
-        if (t && t.npc && typeof window.MabiSync.normalizeNpcLocationOrder === 'function') {
-          t.npc = window.MabiSync.normalizeNpcLocationOrder(t.npc);
-        }
-      });
-      state.tasks = window.MabiSync.sortTasksByTypeAndRegion(state.tasks);
-      saveState();
-      renderTaskModalList();
-      renderAll();
-      showToast('已依「每日 → 每週」與愛爾琳地區順序重新排序！', 'emerald');
-    }
+    applyPermanentTaskSort('type_region');
   }
 
   function moveTask(idx, dir) {
@@ -1886,9 +2196,14 @@
     const tmp = state.tasks[idx];
     state.tasks[idx] = state.tasks[target];
     state.tasks[target] = tmp;
+    const switchedToCustom = state.settings.taskSortMode !== 'custom';
+    state.settings.taskSortMode = 'custom';
     saveState();
     renderTaskModalList();
     renderAll();
+    if (switchedToCustom) {
+      showToast('已調整任務順序（排序模式已自動切為「✋ 自訂順序」）', 'sky');
+    }
   }
 
   function confirmDeleteTask(taskId) {
@@ -2505,7 +2820,12 @@
     switchMainTab,
     selectCharacter,
     setTaskTypeFilter,
+    setTaskRegionFilter,
+    setTaskSortMode,
+    getTaskRegion,
+    getTaskSortMode,
     toggleHideCompleted,
+    checkRegionForSelectedChar,
     checkAllForSelectedChar,
     toggleCheck,
     getTaskMaxCount,
@@ -2533,6 +2853,7 @@
     loadTaskIntoForm,
     saveTaskForm,
     updateTaskFormIconPreview,
+    applyPermanentTaskSort,
     sortAllTasksByRegion,
     moveTask,
     confirmDeleteTask,

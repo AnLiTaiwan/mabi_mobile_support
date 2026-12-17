@@ -370,10 +370,65 @@
     '貝爾法斯特',
   ];
 
+  const NON_TOWN_REGION_LABEL = '選單／野外';
+
   function getLocationRegionRank(locText, unknownRank = 500) {
     const clean = String(locText || '').trim();
     const idx = TASK_REGION_ORDER.findIndex((r) => clean.includes(r));
     return idx >= 0 ? idx : unknownRank;
+  }
+
+  function extractTaskRegionInfo(task) {
+    const rawNpc = String(task?.npc || '').trim();
+    const rawTitle = String(task?.title || '').trim();
+
+    if (rawNpc) {
+      const firstSeg = rawNpc.split('、')[0].trim();
+      if (/^[^/→]+\/[^/→]+$/.test(firstSeg)) {
+        const [locPart, npcPart] = firstSeg.split('/').map((s) => s.trim());
+        const idx = TASK_REGION_ORDER.findIndex((r) => locPart.includes(r));
+        return {
+          region: idx >= 0 ? TASK_REGION_ORDER[idx] : locPart || NON_TOWN_REGION_LABEL,
+          npcName: npcPart || '',
+          isTown: true,
+          regionRank: idx >= 0 ? idx : 500,
+        };
+      }
+      const npcStartIdx = TASK_REGION_ORDER.findIndex((r) => rawNpc.startsWith(r));
+      if (npcStartIdx >= 0) {
+        return {
+          region: TASK_REGION_ORDER[npcStartIdx],
+          npcName: '',
+          isTown: true,
+          regionRank: npcStartIdx,
+        };
+      }
+    }
+
+    if (rawTitle) {
+      const titleIdx = TASK_REGION_ORDER.findIndex(
+        (r) => rawTitle.startsWith(r) || rawTitle.includes(r)
+      );
+      if (titleIdx >= 0) {
+        const rest = rawTitle.startsWith(TASK_REGION_ORDER[titleIdx])
+          ? rawTitle.slice(TASK_REGION_ORDER[titleIdx].length).trim()
+          : '';
+        const maybeNpc = rest ? rest.split(/\s+/)[0] : '';
+        return {
+          region: TASK_REGION_ORDER[titleIdx],
+          npcName: maybeNpc,
+          isTown: true,
+          regionRank: titleIdx,
+        };
+      }
+    }
+
+    return {
+      region: NON_TOWN_REGION_LABEL,
+      npcName: '',
+      isTown: false,
+      regionRank: 999,
+    };
   }
 
   function normalizeNpcLocationOrder(npcText) {
@@ -399,6 +454,7 @@
 
   function getTaskRegionSortKey(task, originalIndex = 0) {
     const typeRank = task?.type === 'daily' ? 0 : 1;
+    const info = extractTaskRegionInfo(task);
     const rawNpc = String(task?.npc || '').trim();
     const segments = rawNpc
       ? rawNpc
@@ -406,62 +462,109 @@
           .map((s) => s.trim())
           .filter(Boolean)
       : [];
-    const isLocationNpcFormat =
-      segments.length > 0 && segments.every((p) => /^[^/→]+\/[^/→]+$/.test(p));
+    const isMultiLoc =
+      segments.length > 1 && segments.every((p) => /^[^/→]+\/[^/→]+$/.test(p));
+    const secondaryRank = isMultiLoc
+      ? getLocationRegionRank(segments[1].split('/')[0], 500)
+      : info.regionRank;
 
-    if (!isLocationNpcFormat) {
-      const fallbackIdx = TASK_REGION_ORDER.findIndex((r) => rawNpc.startsWith(r));
-      if (fallbackIdx >= 0) {
-        return {
-          typeRank,
-          hasNpcRank: 0,
-          primaryRegionRank: fallbackIdx,
-          segmentCount: 1,
-          secondaryRegionRank: fallbackIdx,
-          originalIndex,
-        };
-      }
-      return {
-        typeRank,
-        hasNpcRank: 1,
-        primaryRegionRank: 999,
-        segmentCount: 999,
-        secondaryRegionRank: 999,
-        originalIndex,
-      };
-    }
-
-    const segRanks = segments.map((seg) => getLocationRegionRank(seg.split('/')[0], 500));
     return {
       typeRank,
-      hasNpcRank: 0,
-      primaryRegionRank: segRanks[0],
-      segmentCount: segments.length,
-      secondaryRegionRank: segRanks[1] ?? segRanks[0],
+      hasNpcRank: info.isTown ? 0 : 1,
+      primaryRegionRank: info.regionRank,
+      segmentCount: isMultiLoc ? segments.length : 1,
+      secondaryRegionRank: secondaryRank,
+      npcName: info.npcName,
+      region: info.region,
       originalIndex,
     };
   }
 
-  function sortTasksByTypeAndRegion(tasks) {
+  function sortTasksByMode(tasks, mode = 'type_region', options = {}) {
     if (!Array.isArray(tasks)) return [];
-    return tasks
-      .map((task, idx) => ({
+    if (mode === 'custom') return [...tasks];
+
+    const isCompletedFn =
+      typeof options.isCompletedFn === 'function' ? options.isCompletedFn : null;
+
+    // Track first appearance index of each (region + npcName) pair so same-NPC daily+weekly tasks stay adjacent in region modes
+    const npcOrderMap = new Map();
+    const entries = tasks.map((task, idx) => {
+      const key = getTaskRegionSortKey(task, idx);
+      const npcGroupKey = `${key.region}::${key.npcName || task?.id || idx}`;
+      if (!npcOrderMap.has(npcGroupKey)) {
+        npcOrderMap.set(npcGroupKey, idx);
+      }
+      return {
         task,
-        key: getTaskRegionSortKey(task, idx),
-      }))
-      .sort((a, b) => {
-        const ka = a.key;
-        const kb = b.key;
+        key,
+        npcGroupIdx: npcOrderMap.get(npcGroupKey),
+        doneRank: isCompletedFn ? (isCompletedFn(task) ? 1 : 0) : 0,
+      };
+    });
+
+    entries.sort((a, b) => {
+      const ka = a.key;
+      const kb = b.key;
+
+      if (mode === 'region_asc') {
         return (
+          ka.hasNpcRank - kb.hasNpcRank ||
+          ka.primaryRegionRank - kb.primaryRegionRank ||
+          a.npcGroupIdx - b.npcGroupIdx ||
+          ka.typeRank - kb.typeRank ||
+          ka.originalIndex - kb.originalIndex
+        );
+      }
+
+      if (mode === 'region_desc') {
+        return (
+          ka.hasNpcRank - kb.hasNpcRank ||
+          (ka.hasNpcRank === 0 ? kb.primaryRegionRank - ka.primaryRegionRank : 0) ||
+          a.npcGroupIdx - b.npcGroupIdx ||
+          ka.typeRank - kb.typeRank ||
+          ka.originalIndex - kb.originalIndex
+        );
+      }
+
+      if (mode === 'uncompleted') {
+        return (
+          a.doneRank - b.doneRank ||
           ka.typeRank - kb.typeRank ||
           ka.hasNpcRank - kb.hasNpcRank ||
           ka.primaryRegionRank - kb.primaryRegionRank ||
-          ka.segmentCount - kb.segmentCount ||
-          ka.secondaryRegionRank - kb.secondaryRegionRank ||
           ka.originalIndex - kb.originalIndex
         );
-      })
-      .map((entry) => entry.task);
+      }
+
+      if (mode === 'title_asc') {
+        const cmp = String(a.task?.title || '').localeCompare(
+          String(b.task?.title || ''),
+          'zh-Hant'
+        );
+        return (
+          cmp ||
+          ka.typeRank - kb.typeRank ||
+          ka.originalIndex - kb.originalIndex
+        );
+      }
+
+      // Default: 'type_region' (Daily -> Weekly, then Erinn region North -> South)
+      return (
+        ka.typeRank - kb.typeRank ||
+        ka.hasNpcRank - kb.hasNpcRank ||
+        ka.primaryRegionRank - kb.primaryRegionRank ||
+        ka.segmentCount - kb.segmentCount ||
+        ka.secondaryRegionRank - kb.secondaryRegionRank ||
+        ka.originalIndex - kb.originalIndex
+      );
+    });
+
+    return entries.map((entry) => entry.task);
+  }
+
+  function sortTasksByTypeAndRegion(tasks) {
+    return sortTasksByMode(tasks, 'type_region');
   }
 
   function createBaseHubState() {
@@ -477,6 +580,7 @@
         weeklyDay: 1,
         theme: 'dark',
         hideCompleted: false,
+        taskSortMode: 'type_region', // 'type_region' | 'region_asc' | 'region_desc' | 'uncompleted' | 'title_asc' | 'custom'
         abyssHoleAnchorIso: '2026-12-16T06:35:00.000Z', // 2026-12-16 15:35 JST (14:35 TST)
         abyssHoleTz: 'auto', // 'auto' | 'Asia/Tokyo' | 'Asia/Taipei'
       },
@@ -850,7 +954,12 @@
     // One-time task update (2026-12 v6): add weekly rawhide shop sweep + Light Armor & Blacksmithing bulletin scrolls
     if (!merged.migratedTasksV6_CraftingWeekly && Array.isArray(merged.tasks)) {
       const hasRawhideSweep = merged.tasks.some(
-        (t) => t && (t.id === 't_w12' || String(t.title || '').includes('買滿生皮'))
+        (t) =>
+          t &&
+          (t.id === 't_w12' ||
+            String(t.id || '').startsWith('t_w12_') ||
+            String(t.title || '').includes('買滿生皮') ||
+            String(t.title || '').includes('買滿每週生皮'))
       );
       if (!hasRawhideSweep) {
         const rawhideTask = {
@@ -874,7 +983,11 @@
       const newScrollTasks = [];
       if (
         !merged.tasks.some(
-          (t) => t && (t.id === 't_w13' || String(t.title || '').includes('輕甲製作佈告欄'))
+          (t) =>
+            t &&
+            (t.id === 't_w13' ||
+              String(t.id || '').startsWith('t_w13_') ||
+              String(t.title || '').includes('輕甲製作'))
         )
       ) {
         newScrollTasks.push({
@@ -888,7 +1001,9 @@
       }
       if (
         !merged.tasks.some(
-          (t) => t && (t.id === 't_w14' || String(t.title || '').includes('鍛造技術佈告欄'))
+          (t) =>
+            t &&
+            (t.id === 't_w14' || String(t.title || '').includes('鍛造技術'))
         )
       ) {
         newScrollTasks.push({
@@ -1081,6 +1196,392 @@
         }
       });
       merged.migratedTasksV10_AccountSharedEmulsifier = true;
+    }
+
+    // One-time task update (2026-12 v11):
+    // 1. Split all multi-NPC / multi-town tasks (t_d4, t_w11, t_w12, t_w13, plus any custom multi-NPC task)
+    //    into independent single-NPC tasks, propagating completion status & per-char ignore flags to all split children.
+    // 2. Unify task titles & descriptions to "{地點} {NPC} {動作}" format.
+    if (!merged.migratedTasksV11_SplitMultiNpcAndFormat && Array.isArray(merged.tasks)) {
+      const BUILTIN_SPLIT_MAP = {
+        t_d4: [
+          {
+            id: 't_d4_tir_caitin',
+            type: 'daily',
+            title: '堤爾克那 凱琳 買滿糖與料理食材',
+            npc: '堤爾克那/凱琳',
+            content: '於食品店買滿每日限購：糖、高麗菜、鹽、食用油（各 30 個）',
+            note: '囤入公用保管箱，供應料理 20～30 級衝等',
+          },
+          {
+            id: 't_d4_dun_glynis',
+            type: 'daily',
+            title: '杜巴頓 格麗娜 買滿糖與胡椒食材',
+            npc: '杜巴頓/格麗娜',
+            content: '於食品店買滿每日限購：糖、胡椒、檸檬、高麗菜、食用油',
+            note: '囤入公用保管箱，供應料理 20～30 級衝等',
+          },
+          {
+            id: 't_d4_dun_walter',
+            type: 'daily',
+            title: '杜巴頓 瓦爾特 買滿空瓶與基礎雜貨',
+            npc: '杜巴頓/瓦爾特',
+            content: '於雜貨店買滿每日限購：空瓶、布料等基礎耗材',
+            note: '空瓶可至水井裝水，供應料理與藥水製作',
+          },
+          {
+            id: 't_d4_col_connor',
+            type: 'daily',
+            title: '庫漢 康納 買滿胡椒與料理食材',
+            npc: '庫漢/康納',
+            content: '於旅館商店買滿每日限購：胡椒等料理調味食材',
+            note: '囤入公用保管箱，供應料理 20～30 級衝等',
+          },
+          {
+            id: 't_d4_ban_jennifer',
+            type: 'daily',
+            title: '班克爾 珍妮佛 買滿辣椒粉與白蘿蔔',
+            npc: '班克爾/珍妮佛',
+            content: '於酒館商店買滿每日限購：辣椒粉、白蘿蔔、大蒜、檸檬',
+            note: '製作鱸魚辣魚湯（每週換銀合金錠）必備食材',
+          },
+        ],
+        t_w11: [
+          {
+            id: 't_w11_tir_lisa',
+            type: 'weekly',
+            accountShared: true,
+            title: '堤爾克那 麗莎 採買強化秘藥乳化劑',
+            npc: '堤爾克那/麗莎',
+            content: '於麗莎的魔法教室買滿每週限購強化秘藥乳化劑（全帳號共通額度）',
+            note: '全角色共用購買額度（任一角色買滿即全角完成，可放公用保管箱給本尊）',
+          },
+          {
+            id: 't_w11_dun_stewart',
+            type: 'weekly',
+            accountShared: true,
+            title: '杜巴頓 史帝華 採買強化秘藥乳化劑',
+            npc: '杜巴頓/史帝華',
+            content: '於史帝華的魔法教室買滿每週限購強化秘藥乳化劑（全帳號共通額度）',
+            note: '全角色共用購買額度（任一角色買滿即全角完成，可放公用保管箱給本尊）',
+          },
+        ],
+        t_w12: [
+          {
+            id: 't_w12_tir_malcolm',
+            type: 'weekly',
+            title: '堤爾克那 麥爾坎 買滿每週生皮 (30張)',
+            npc: '堤爾克那/麥爾坎',
+            content: '於雜貨店買滿每週限購生皮 ×30（可加工製成 9 張皮革+）',
+            note: '生皮放入公用保管箱集中加工，供應輕甲與鍛造衝等',
+          },
+          {
+            id: 't_w12_dun_walter',
+            type: 'weekly',
+            title: '杜巴頓 瓦爾特 買滿每週生皮 (30張)',
+            npc: '杜巴頓/瓦爾特',
+            content: '於雜貨店買滿每週限購生皮 ×30（可加工製成 9 張皮革+）',
+            note: '生皮放入公用保管箱集中加工，供應輕甲與鍛造衝等',
+          },
+          {
+            id: 't_w12_ema_delia',
+            type: 'weekly',
+            title: '艾明馬夏 黛蓮 買滿每週生皮 (30張)',
+            npc: '艾明馬夏/黛蓮',
+            content: '於雜貨店買滿每週限購生皮 ×30（可加工製成 9 張皮革+）',
+            note: '生皮放入公用保管箱集中加工，供應輕甲與鍛造衝等',
+          },
+        ],
+        t_w13: [
+          {
+            id: 't_w13_col_lightarmor',
+            type: 'weekly',
+            iconKey: 'bulletin',
+            title: '庫漢 任務佈告欄 完成每週輕甲製作卷軸',
+            npc: '庫漢/任務佈告欄',
+            content: '購買並完成「厚皮甲靴 ×2」佈告欄卷軸（每週限購 3 張）',
+            note: '單角 3 張共耗皮革+×12、鋼錠×6；材料放公用倉由分身各自製作回報',
+          },
+          {
+            id: 't_w13_ema_lightarmor',
+            type: 'weekly',
+            iconKey: 'bulletin',
+            title: '艾明馬夏 任務佈告欄 完成每週輕甲製作卷軸',
+            npc: '艾明馬夏/任務佈告欄',
+            content: '購買並完成「皮甲靴S ×2」佈告欄卷軸（每週限購 3 張）',
+            note: '單角 3 張共耗高級皮革×18、鋼錠×12；材料放公用倉由分身各自製作回報',
+          },
+        ],
+      };
+
+      const UNIFIED_SINGLE_TASK_UPDATES = {
+        t_d1: {
+          oldTitles: ['炒蔬菜換高級木材 (×2)'],
+          title: '杜加德走廊 艾爾文 以炒蔬菜換高級木材 (×2)',
+          npc: '杜加德走廊/艾爾文',
+          content: '交付炒蔬菜 ×1 兌換高級木材 ×4（每日限換 2 次）',
+          note: '本尊先煮好放公用保管箱，分身領出直接兌換',
+        },
+        t_d2: {
+          oldTitles: ['蘋果鮮奶油蛋糕換高級布料+ (×1)'],
+          title: '杜巴頓 潔米 以蘋果鮮奶油蛋糕換高級布料+ (×1)',
+          npc: '杜巴頓/潔米',
+          content: '交付蘋果鮮奶油蛋糕 ×1 兌換高級布料+ ×4（每日限換 1 次）',
+          note: '料理 Lv.20 解鎖配方後每日必換',
+        },
+        t_d3: {
+          oldTitles: ['沙威瑪換卓越繃帶'],
+          title: '萊爾特丘陵 休馬斯 以沙威瑪換卓越繃帶',
+          npc: '萊爾特丘陵/休馬斯',
+          content: '交付沙威瑪兌換卓越繃帶（每日限換）',
+          note: '大幅節省高難度副本與深淵補品開銷',
+        },
+        t_d5: {
+          oldTitles: ['清日常副本＋分解裝備零件'],
+          title: '基礎地下城 通關日常副本並分解裝備',
+          npc: '選單 → 地下城／每日任務',
+          content: '清完每日副本並分解汰換裝備，收集裝備零件與鍊金術碎屑',
+          note: '供應本尊製作卓越自動恢復藥水與魔法榴彈',
+        },
+        t_d_weekday: {
+          oldTitles: ['週幾地下城'],
+          title: '兼職選單 挑戰今日週幾地下城',
+          npc: '選單 → 兼職 → 週幾地下城（Lv.32+）',
+          content: '一四：閃耀洞穴(金幣)｜二五：璀璨宅邸(寶石)｜三六：燦爛遺跡(再燃燒催化劑)｜日：三選一',
+          note: '每日限入場 1 次（06:00 換日），可用金幣額外領取最多 3 次戰利品',
+        },
+        t_d_blackhole: {
+          oldTitles: ['黑色坑洞（每日免費 1 次）'],
+          title: '野外狩獵場 通關每日免費黑色坑洞 (1次)',
+          npc: '各狩獵場隨機出現（除狼之森林外）',
+          content: '清掉每日免費 1 次黑色坑洞探險（優先扣除，未打隔日 06:00 自動消失）',
+          note: '亦可開啟無主的黑色坑洞戰利品扣次；用完當日 1 次後再進才會扣每週超額',
+        },
+        t_w4: {
+          oldTitles: ['每週手工藝布告欄卷軸', '每週手工藝佈告欄卷軸', '堤爾克那每週佈告欄卷軸'],
+          title: '堤爾克那 任務佈告欄 完成每週手工藝卷軸',
+          npc: '堤爾克那/任務佈告欄',
+          content: '購買並完成「專業營火套組(×3)」或「魔法榴彈部件(×3)」佈告欄卷軸',
+          note: '單角每週穩拿 1,710+ 手工藝經驗與改良箱',
+        },
+        t_w14: {
+          oldTitles: ['每週鍛造技術佈告欄卷軸'],
+          title: '杜巴頓 任務佈告欄 完成每週鍛造技術卷軸',
+          npc: '杜巴頓/任務佈告欄',
+          content: '購買並完成「新月佩劍 ×2」佈告欄卷軸（每週限購 3 張）',
+          note: '單角 6 把共耗鋼錠×12、皮革+×12；須由接卷軸的分身親自製作回報',
+        },
+        t_w1: {
+          oldTitles: ['庫漢買滿淨淨蘑菇汁液 (30次)'],
+          title: '庫漢 基利安 買滿淨淨蘑菇汁液 (30次)',
+          npc: '庫漢/基利安',
+          content: '於藥水商店買滿每週限購淨淨蘑菇汁液 ×30（750 金幣／瓶）',
+          note: '省下 2 小時煮汁液時間，供應紫水製作全分身必買',
+        },
+        t_w3: {
+          oldTitles: ['鱸魚辣魚湯換銀合金錠 (×1)'],
+          title: '班克爾 艾頓 以鱸魚辣魚湯換銀合金錠 (×1)',
+          npc: '班克爾/艾頓',
+          content: '交付鱸魚辣魚湯 ×1 兌換銀合金錠 ×10（每週限換 1 次）',
+          note: '料理 Lv.20+ 可製作鱸魚辣魚湯，大幅補充高階金屬缺口',
+        },
+        t_w2: {
+          oldTitles: ['艾明馬夏商店汁液掃貨'],
+          title: '艾明馬夏 安格妮絲 買滿柔柔蘑菇汁液',
+          npc: '艾明馬夏/安格妮絲',
+          content: '於醫療所商店買滿每週限購柔柔蘑菇汁液等藥水耗材',
+          note: '主線推進至艾明馬夏後每週必清',
+        },
+        t_w6: {
+          oldTitles: ['深淵'],
+          title: '深淵選單 挑戰每週深淵地下城',
+          npc: '選單 → 深淵（Lv.65+）',
+          content: '通關領取每週 3 次深淵戰利品與結算獎勵（化石袋／特殊貨幣）',
+          note: '每週一 06:00 重置，依各分身戰力挑戰最高難度',
+        },
+        t_w7: {
+          oldTitles: ['團隊副本'],
+          title: '團隊副本 討伐每週團隊首領 (1次)',
+          npc: '選單 → 團隊副本',
+          content: '討伐格里斯貝恩／塔巴勒塔斯（每角色每週 1 次通關戰利品）',
+          note: '各難度共用每週 1 次獎勵次數，每週一 06:00 重置',
+        },
+        t_w15: {
+          oldTitles: ['野外首領'],
+          title: '野外首領 討伐每週野外首領',
+          npc: '選單 → 野外首領（每日 12:00／18:00／20:00／22:00）',
+          content: '討伐佩里／腐化根獸／克拉瑪／索爾蒙哥等領取每週首通討伐戰利品',
+          note: '出現後維持 30 分鐘，每週一 06:00 重置；魔物討伐證明可兌換附魔與物資',
+        },
+        t_w8: {
+          oldTitles: ['會員兼職'],
+          title: '兼職選單 完成每週生活會員兼職 (1次)',
+          npc: '選單 → 兼職（生活會員專屬）',
+          content: '完成每角色每週 1 次會員兼職，領取會員兼職謝禮箱（金塊／金幣）',
+          note: '謝禮箱可存入公用保管箱集中給本尊，每週一 06:00 重置',
+        },
+        t_w9: {
+          oldTitles: ['黑色坑洞（每週超額 7 次）', '黑色坑洞'],
+          title: '野外狩獵場 通關每週超額黑色坑洞 (7次)',
+          npc: '各狩獵場隨機出現（當日免費 1 次用完後扣除）',
+          content: '累積完成每週 7 次超額黑色坑洞探險獎勵（整週任意時間皆可消化）',
+          note: '每週一 06:00 重置；通往深淵的黑色坑洞（紫洞）不扣探險次數',
+        },
+        t_w10: {
+          oldTitles: ['召喚結界（每週 7 次）', '召喚結界'],
+          title: '野外狩獵場 討伐每週不祥召喚結界 (7次)',
+          npc: '各狩獵場每整點出現（不祥的召喚結界）',
+          content: '累積完成每週 7 次召喚結界首領戰利品（符文／寶石等）',
+          note: '亦可開啟無主的召喚結界戰利品扣次，每週一 06:00 重置',
+        },
+      };
+
+      const existingIds = new Set(merged.tasks.filter(Boolean).map((t) => t.id));
+
+      function propagateSplitTaskProgress(oldTask, childDefs) {
+        const oldId = oldTask.id;
+        const oldMax = Math.max(1, Math.floor(Number(oldTask.maxCount) || 1));
+
+        // Propagate completion checks across every character and __account__
+        Object.keys(merged.checks || {}).forEach((ownerKey) => {
+          const ownerMap = merged.checks[ownerKey];
+          if (!ownerMap || ownerMap[oldId] === undefined) return;
+          const prevVal = ownerMap[oldId];
+          const wasCompleted =
+            prevVal === true || (typeof prevVal === 'number' && prevVal >= oldMax);
+          const partialCount =
+            typeof prevVal === 'number' && Number.isFinite(prevVal) && prevVal > 0
+              ? Math.floor(prevVal)
+              : 0;
+
+          if (wasCompleted || partialCount > 0) {
+            childDefs.forEach((child) => {
+              const cMax = Math.max(1, Math.floor(Number(child.maxCount) || 1));
+              const targetOwner = child.accountShared ? '__account__' : ownerKey;
+              if (!merged.checks[targetOwner]) merged.checks[targetOwner] = {};
+              if (wasCompleted) {
+                merged.checks[targetOwner][child.id] = cMax > 1 ? cMax : true;
+              } else if (!merged.checks[targetOwner][child.id]) {
+                merged.checks[targetOwner][child.id] =
+                  cMax > 1 ? Math.min(cMax, partialCount) : true;
+              }
+            });
+          }
+
+          delete ownerMap[oldId];
+          if (Object.keys(ownerMap).length === 0) {
+            delete merged.checks[ownerKey];
+          }
+        });
+
+        // Propagate per-character ignore settings
+        Object.keys(merged.charIgnoredTasks || {}).forEach((cid) => {
+          const ignMap = merged.charIgnoredTasks[cid];
+          if (!ignMap || !ignMap[oldId]) return;
+          childDefs.forEach((child) => {
+            if (!child.accountShared) {
+              ignMap[child.id] = true;
+            }
+          });
+          delete ignMap[oldId];
+          if (Object.keys(ignMap).length === 0) {
+            delete merged.charIgnoredTasks[cid];
+          }
+        });
+      }
+
+      const nextTasks = [];
+      merged.tasks.forEach((t) => {
+        if (!t || typeof t !== 'object') return;
+
+        // 1. Built-in multi-NPC tasks -> split into curated single-NPC tasks
+        if (BUILTIN_SPLIT_MAP[t.id]) {
+          const children = BUILTIN_SPLIT_MAP[t.id].map((def) => {
+            const child = deepClone(def);
+            if (t.type) child.type = t.type;
+            if (t.hidden) child.hidden = true;
+            if (t.accountShared !== undefined) {
+              if (t.accountShared) child.accountShared = true;
+              else delete child.accountShared;
+            }
+            if (t.iconKey && !child.iconKey) child.iconKey = t.iconKey;
+            return child;
+          });
+          propagateSplitTaskProgress(t, children);
+          children.forEach((child) => {
+            if (!existingIds.has(child.id)) {
+              existingIds.add(child.id);
+              nextTasks.push(child);
+            }
+          });
+          return;
+        }
+
+        // 2. Any custom multi-NPC task ("地點A/NPC甲、地點B/NPC乙") -> split into independent single-NPC tasks
+        const stripLeadingToken = (text, token) => {
+          const s = String(text || '').trim();
+          const tok = String(token || '').trim();
+          return tok && s.startsWith(tok) ? s.slice(tok.length).trim() : s;
+        };
+        const rawNpc = String(t.npc || '').trim();
+        const npcParts = rawNpc
+          ? rawNpc
+              .split('、')
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : [];
+        if (npcParts.length > 1 && npcParts.every((p) => /^[^/→]+\/[^/→]+$/.test(p))) {
+          const baseTitle = String(t.title || '').trim();
+          const children = npcParts.map((seg, idx) => {
+            const [loc, npcName] = seg.split('/').map((s) => s.trim());
+            let newId = `${t.id}_s${idx + 1}`;
+            while (existingIds.has(newId)) newId += '_x';
+            const cleanAction = stripLeadingToken(stripLeadingToken(baseTitle, loc), npcName);
+            const child = {
+              ...deepClone(t),
+              id: newId,
+              npc: `${loc}/${npcName}`,
+              title: `${loc} ${npcName} ${cleanAction || baseTitle}`.trim(),
+            };
+            return child;
+          });
+          propagateSplitTaskProgress(t, children);
+          children.forEach((child) => {
+            existingIds.add(child.id);
+            nextTasks.push(child);
+          });
+          return;
+        }
+
+        // 3. Built-in single-NPC / system tasks -> unify to "{地點} {NPC} {動作}" format
+        const spec = UNIFIED_SINGLE_TASK_UPDATES[t.id];
+        if (spec) {
+          const curTitle = String(t.title || '').trim();
+          if (!curTitle || spec.oldTitles.includes(curTitle) || curTitle === spec.title) {
+            t.title = spec.title;
+            t.npc = spec.npc;
+            t.content = spec.content;
+            t.note = spec.note;
+          }
+          nextTasks.push(t);
+          return;
+        }
+
+        // 4. Custom single-NPC task ("地點/NPC") -> ensure title follows "{地點} {NPC} {動作}" if not already
+        if (npcParts.length === 1 && /^[^/→]+\/[^/→]+$/.test(npcParts[0])) {
+          const [loc, npcName] = npcParts[0].split('/').map((s) => s.trim());
+          const curTitle = String(t.title || '').trim();
+          if (loc && npcName && curTitle && !curTitle.startsWith(loc)) {
+            const cleanAction = stripLeadingToken(curTitle, npcName);
+            t.title = `${loc} ${npcName} ${cleanAction || curTitle}`.trim();
+          }
+        }
+
+        nextTasks.push(t);
+      });
+
+      merged.tasks = sortTasksByMode(nextTasks, 'type_region');
+      merged.migratedTasksV11_SplitMultiNpcAndFormat = true;
     }
 
     if (!Array.isArray(merged.iconSignatures)) {
@@ -2846,7 +3347,10 @@
     syncStripArrows,
     ensureActiveChildVisible,
     TASK_REGION_ORDER,
+    NON_TOWN_REGION_LABEL,
+    extractTaskRegionInfo,
     normalizeNpcLocationOrder,
+    sortTasksByMode,
     sortTasksByTypeAndRegion,
     getSyncConfig: () => syncConfig,
     getSyncStatus: () => ({ status: syncStatus, message: syncMessage }),
