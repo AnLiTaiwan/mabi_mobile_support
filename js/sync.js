@@ -31,7 +31,7 @@
   let syncStatus = 'offline';
   let syncMessage = '目前為本機離線存檔模式（尚未設定 Firebase 或無網路連線）';
 
-  // Firebase runtime handles
+  // Firebase runtime handles & stale-tab protection state
   let fbSdk = null;
   let fbApp = null;
   let fbDb = null;
@@ -40,6 +40,13 @@
   let isApplyingRemote = false;
   let pushDebounceTimer = null;
   let confirmCallback = null;
+  let initialCloudSyncSettled = false;
+  let isReconcilingCloud = false;
+  let activeReconcilePromise = null;
+  let lastCloudCheckAt = 0;
+  let lastHiddenAt = 0;
+  let pendingConflictRecord = null;
+  let inFlightPushUpdatedAt = 0;
 
   // ===========================================================================
   // Utility Helpers (DOM, Escaping, Toasts, Modals)
@@ -102,6 +109,7 @@
   function openModal(id) {
     if (id === 'syncModal') ensureSyncModalMounted();
     if (id === 'confirmModal') ensureConfirmModalMounted();
+    if (id === 'cloudConflictModal') ensureCloudConflictModalMounted();
     if (id === 'onboardingModal') ensureOnboardingModalMounted();
     const el = document.getElementById(id);
     if (!el) return;
@@ -182,6 +190,104 @@
     openModal('confirmModal');
   }
 
+  function summarizeStateForConflict(rawPayload) {
+    try {
+      const obj = typeof rawPayload === 'string' ? JSON.parse(rawPayload) : rawPayload;
+      const chars = Array.isArray(obj?.characters) ? obj.characters : [];
+      const names = chars
+        .slice(0, 4)
+        .map((c) => c?.name || '未命名')
+        .join('、');
+      const more = chars.length > 4 ? ` 等 ${chars.length} 位` : ` 共 ${chars.length} 位`;
+      return chars.length > 0 ? `${names}（${more}）` : '尚無角色資料';
+    } catch (_) {
+      return '雲端存檔資料';
+    }
+  }
+
+  function formatTimestampZh(ts) {
+    const n = Number(ts || 0);
+    if (!n || !Number.isFinite(n)) return '尚未與此雲端代碼同步';
+    try {
+      return new Date(n).toLocaleString('zh-TW', { hour12: false });
+    } catch (_) {
+      return new Date(n).toISOString();
+    }
+  }
+
+  function ensureCloudConflictModalMounted() {
+    let modal = document.getElementById('cloudConflictModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'cloudConflictModal';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      modal.setAttribute('aria-labelledby', 'cloudConflictModalTitle');
+      modal.className =
+        'hidden fixed inset-0 z-[78] px-modal-backdrop flex items-center justify-center p-3';
+      modal.innerHTML = `
+        <div class="px-modal-shell w-full max-w-md p-4 space-y-3.5">
+          <div class="flex items-start justify-between gap-2 border-b-2 border-line pb-2.5">
+            <div>
+              <h3 id="cloudConflictModalTitle" class="text-sm sm:text-base font-extrabold font-display tracking-wide text-gold-ink">🛡️ 雲端新版本保護（已攔截舊分頁覆蓋）</h3>
+              <p class="text-[11px] text-ink-muted mt-0.5">偵測到其他裝置已更新雲端存檔，系統已自動暫停舊分頁覆蓋。</p>
+            </div>
+          </div>
+          <p class="text-xs text-ink-sub leading-relaxed">
+            雲端目前有比此分頁上次同步時更新的存檔（例如您在電腦版更新過資料），而此分頁也有未同步的本機操作。請選擇要保留哪一份資料：
+          </p>
+          <div class="p-3 px-slot space-y-2 text-xs">
+            <div class="space-y-0.5">
+              <div class="font-extrabold text-mana-ink">☁️ 雲端最新存檔（其他裝置）</div>
+              <div id="conflictCloudMeta" class="text-[11px] text-ink-sub font-mono"></div>
+            </div>
+            <div class="border-t border-line pt-2 space-y-0.5">
+              <div class="font-extrabold text-gold-ink">📱 此分頁本機狀態</div>
+              <div id="conflictLocalMeta" class="text-[11px] text-ink-sub font-mono"></div>
+            </div>
+          </div>
+          <div class="flex flex-col sm:flex-row-reverse items-stretch sm:items-center justify-start gap-2 pt-1">
+            <button type="button" id="btnConflictUseCloud" onclick="MabiSync.resolveCloudConflictUseCloud()" class="px-btn px-btn-primary px-3.5 py-2 text-xs font-extrabold flex-1">
+              ⬇ 載入雲端最新資料（推薦）
+            </button>
+            <button type="button" id="btnConflictForceLocal" onclick="MabiSync.resolveCloudConflictForceLocal()" class="px-btn px-btn-danger-soft px-3 py-2 text-xs font-bold">
+              ⬆ 強制以本機覆蓋雲端
+            </button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+    }
+  }
+
+  function openCloudConflictModal(remoteRecord) {
+    if (!remoteRecord || !remoteRecord.payload) return;
+    pendingConflictRecord = remoteRecord;
+    if (pushDebounceTimer) {
+      clearTimeout(pushDebounceTimer);
+      pushDebounceTimer = null;
+    }
+    ensureCloudConflictModalMounted();
+    const cloudMetaEl = document.getElementById('conflictCloudMeta');
+    const localMetaEl = document.getElementById('conflictLocalMeta');
+    const knownBaseTs = getKnownRemoteBaseTs();
+    if (cloudMetaEl) {
+      cloudMetaEl.textContent = `更新時間：${formatTimestampZh(remoteRecord.updatedAt)} ｜ 角色：${summarizeStateForConflict(
+        remoteRecord.payload
+      )}`;
+    }
+    if (localMetaEl) {
+      localMetaEl.textContent = `上次同步基底：${formatTimestampZh(knownBaseTs)} ｜ 角色：${summarizeStateForConflict(
+        state
+      )}`;
+    }
+    setSyncStatus(
+      'error',
+      `⚠️ 偵測到雲端有其他裝置較新的存檔（${formatTimestampZh(remoteRecord.updatedAt)}），已攔截舊分頁自動覆蓋。`
+    );
+    openModal('cloudConflictModal');
+  }
+
   // ===========================================================================
   // Base Schema & Local Persistence (mabi_mobile_hub_v1)
   // ===========================================================================
@@ -221,11 +327,18 @@
       }
     } catch (_) {}
 
+    const resolvedSyncId = sanitizeSyncId(parsed?.syncId) || legacySyncId || generateSyncId();
+    const parsedRemoteSyncId = sanitizeSyncId(parsed?.lastRemoteSyncId);
+    const sameRoom = !parsedRemoteSyncId || parsedRemoteSyncId === resolvedSyncId;
+
     const cfg = {
-      syncId: sanitizeSyncId(parsed?.syncId) || legacySyncId || generateSyncId(),
+      syncId: resolvedSyncId,
       provider: parsed?.provider === 'rtdb' ? 'rtdb' : 'firestore',
       autoSync: parsed?.autoSync !== false,
       lastSyncedAt: parsed?.lastSyncedAt || null,
+      lastRemoteUpdatedAt: sameRoom ? Number(parsed?.lastRemoteUpdatedAt) || 0 : 0,
+      lastRemoteSyncId: sameRoom && parsed?.lastRemoteUpdatedAt ? resolvedSyncId : parsedRemoteSyncId || '',
+      hasUnsyncedUserEdit: Boolean(parsed?.hasUnsyncedUserEdit),
       firebaseConfig: parsed?.firebaseConfig || envFbCfg || null,
     };
 
@@ -1188,6 +1301,9 @@
   }
 
   async function loadFirebaseModules(provider) {
+    if (typeof window !== 'undefined' && typeof window.__mabiFirebaseModuleLoader === 'function') {
+      return window.__mabiFirebaseModuleLoader(provider);
+    }
     const appMod = await import(`${FIREBASE_CDN_BASE}/firebase-app.js`);
     let authMod = null;
     try {
@@ -1203,12 +1319,276 @@
     }
   }
 
+  function getKnownRemoteBaseTs() {
+    if (!syncConfig || !syncConfig.syncId) return 0;
+    if (syncConfig.lastRemoteSyncId && syncConfig.lastRemoteSyncId !== syncConfig.syncId) {
+      return 0;
+    }
+    return Number(syncConfig.lastRemoteUpdatedAt || 0);
+  }
+
+  function recordKnownRemoteVersion(remoteTs, syncedRoomId = syncConfig?.syncId, options = {}) {
+    if (!syncConfig) return;
+    const mode = options?.mode || 'pull';
+    const ts = Number(remoteTs || 0);
+    if (ts > 0) {
+      syncConfig.lastRemoteUpdatedAt = ts;
+      syncConfig.lastRemoteSyncId = sanitizeSyncId(syncedRoomId);
+    }
+    if (mode === 'pull' || Number(state?.updatedAt || 0) <= ts) {
+      syncConfig.hasUnsyncedUserEdit = false;
+    }
+    syncConfig.lastSyncedAt = new Date().toISOString();
+    pendingConflictRecord = null;
+    lastCloudCheckAt = Date.now();
+    persistSyncConfig();
+  }
+
+  function shouldExpectAutoCloudSync() {
+    return (
+      hasValidFirebaseConfig(syncConfig?.firebaseConfig) &&
+      syncConfig?.autoSync !== false &&
+      (typeof navigator === 'undefined' || navigator.onLine !== false)
+    );
+  }
+
+  function isCloudSyncPending() {
+    if (!shouldExpectAutoCloudSync()) return false;
+    return !initialCloudSyncSettled || isReconcilingCloud;
+  }
+
+  function syncFromLocalStorageIfNewer() {
+    try {
+      const rawCfg = localStorage.getItem(SYNC_CFG_KEY);
+      if (rawCfg) {
+        const parsedCfg = JSON.parse(rawCfg);
+        if (parsedCfg && typeof parsedCfg === 'object') {
+          syncConfig = {
+            ...syncConfig,
+            ...parsedCfg,
+            syncId: sanitizeSyncId(parsedCfg.syncId) || syncConfig?.syncId,
+          };
+          updateSyncIndicators();
+        }
+      }
+    } catch (_) {}
+
+    try {
+      const rawState = localStorage.getItem(STORAGE_KEY);
+      if (!rawState) return false;
+      const incoming = JSON.parse(rawState);
+      if (Number(incoming?.updatedAt || 0) > Number(state?.updatedAt || 0)) {
+        state = ensureBaseStateIntegrity(incoming);
+        applyTheme();
+        if (state.onboardingCompleted) closeModal('onboardingModal');
+        notifyStateListeners('storage');
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  async function reconcileRemoteVsLocal(
+    remote,
+    { allowPush = true, settleInitialBeforeApply = false } = {}
+  ) {
+    const remoteExists = Boolean(remote && remote.payload);
+    const remoteTs = remoteExists ? Number(remote.updatedAt || 0) : 0;
+    const localTs = Number(state?.updatedAt || 0);
+    const knownBaseTs = getKnownRemoteBaseTs();
+    const userDirty = Boolean(syncConfig?.hasUnsyncedUserEdit);
+
+    // 1. Empty cloud room: initialize cloud if user already onboarded locally
+    if (!remoteExists) {
+      if (state?.onboardingCompleted && allowPush) {
+        if (!state.updatedAt) {
+          state.updatedAt = Date.now();
+          persistLocalState();
+        }
+        await writeRemoteRecord(syncConfig.syncId, state);
+        return 'pushed';
+      }
+      lastCloudCheckAt = Date.now();
+      return 'empty';
+    }
+
+    // 2. Fresh un-onboarded tab connecting to an existing cloud room -> always pull
+    if (!state?.onboardingCompleted) {
+      if (settleInitialBeforeApply) {
+        initialCloudSyncSettled = true;
+        isReconcilingCloud = false;
+      }
+      recordKnownRemoteVersion(remoteTs, syncConfig.syncId, { mode: 'pull' });
+      applyIncomingRemotePayload(remote.payload, remoteTs);
+      return 'pulled';
+    }
+
+    // 3. No unsynced user edit on this tab -> pull whenever cloud is newer or advanced past knownBaseTs
+    if (!userDirty) {
+      if (remoteTs > localTs || (knownBaseTs > 0 && remoteTs !== knownBaseTs)) {
+        if (settleInitialBeforeApply) {
+          initialCloudSyncSettled = true;
+          isReconcilingCloud = false;
+        }
+        recordKnownRemoteVersion(remoteTs, syncConfig.syncId, { mode: 'pull' });
+        applyIncomingRemotePayload(remote.payload, remoteTs);
+        return 'pulled';
+      }
+      if (localTs === remoteTs) {
+        recordKnownRemoteVersion(remoteTs, syncConfig.syncId, { mode: 'pull' });
+        return 'in_sync';
+      }
+      // localTs > remoteTs without userDirty: safe to push only if we previously synced this exact remoteTs
+      if (knownBaseTs > 0 && remoteTs <= knownBaseTs) {
+        if (allowPush) {
+          await writeRemoteRecord(syncConfig.syncId, state);
+          return 'pushed';
+        }
+        return 'dirty_ready';
+      }
+      // Unverified room collision (knownBaseTs === 0 while cloud already has data) -> protect cloud!
+      openCloudConflictModal(remote);
+      return 'conflict';
+    }
+
+    // 4. User explicitly edited locally (`userDirty === true`):
+    //    Verify optimistic concurrency (`remoteTs <= knownBaseTs`) before allowing auto-push!
+    if (knownBaseTs > 0 && remoteTs <= knownBaseTs) {
+      if (allowPush) {
+        state.updatedAt = Math.max(Number(state.updatedAt || 0), remoteTs + 1, Date.now());
+        persistLocalState();
+        await writeRemoteRecord(syncConfig.syncId, state);
+        return 'pushed';
+      }
+      return 'dirty_ready';
+    }
+
+    // Remote has advanced beyond what this tab last synced -> block silent overwrite!
+    openCloudConflictModal(remote);
+    return 'conflict';
+  }
+
+  async function resolveCloudConflictUseCloud() {
+    let targetRecord = pendingConflictRecord;
+    closeModal('cloudConflictModal');
+    pendingConflictRecord = null;
+    if (pushDebounceTimer) {
+      clearTimeout(pushDebounceTimer);
+      pushDebounceTimer = null;
+    }
+
+    try {
+      if (fbDb || fbRtdb) {
+        const latest = await fetchRemoteRecord(syncConfig.syncId);
+        if (latest && latest.payload) targetRecord = latest;
+      }
+    } catch (_) {}
+
+    if (!targetRecord || !targetRecord.payload) {
+      showToast('無法取得雲端存檔，請稍後再試', 'rose');
+      return false;
+    }
+
+    const rTs = Number(targetRecord.updatedAt || Date.now());
+    recordKnownRemoteVersion(rTs);
+    applyIncomingRemotePayload(targetRecord.payload, rTs);
+    if (syncConfig?.autoSync && (fbDb || fbRtdb)) {
+      attachRemoteListener();
+    }
+    setSyncStatus(
+      'synced',
+      `✅ 已載入雲端最新存檔（代碼：${syncConfig.syncId}｜${
+        syncConfig.provider === 'rtdb' ? 'Realtime DB' : 'Firestore'
+      }）`
+    );
+    showToast('✅ 已載入雲端最新資料，其他裝置的進度已完整保留！', 'emerald');
+    return true;
+  }
+
+  async function resolveCloudConflictForceLocal() {
+    closeModal('cloudConflictModal');
+    pendingConflictRecord = null;
+    return pushToCloudManual({ force: true });
+  }
+
+  async function reconcileCloudOnResume(reason = 'resume') {
+    syncFromLocalStorageIfNewer();
+
+    if (!hasValidFirebaseConfig(syncConfig?.firebaseConfig)) {
+      initialCloudSyncSettled = true;
+      return false;
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      initialCloudSyncSettled = true;
+      return false;
+    }
+
+    if (pushDebounceTimer) {
+      clearTimeout(pushDebounceTimer);
+      pushDebounceTimer = null;
+    }
+
+    if (activeReconcilePromise) {
+      return activeReconcilePromise;
+    }
+
+    isReconcilingCloud = true;
+    activeReconcilePromise = (async () => {
+      try {
+        if (!fbDb && !fbRtdb) {
+          return await connectFirebase({ silentPull: true });
+        }
+        const remote = await fetchRemoteRecord(syncConfig.syncId);
+        const outcome = await reconcileRemoteVsLocal(remote, {
+          allowPush: Boolean(syncConfig?.autoSync),
+          settleInitialBeforeApply: true,
+        });
+
+        const wasLongHidden = lastHiddenAt > 0 && Date.now() - lastHiddenAt > 30000;
+        if (syncConfig?.autoSync && (!unsubscribeRemote || wasLongHidden)) {
+          attachRemoteListener();
+        }
+        lastHiddenAt = 0;
+
+        if (outcome === 'pulled') {
+          setSyncStatus(
+            'synced',
+            `✅ 已從雲端同步最新變更（代碼：${syncConfig.syncId}｜${
+              syncConfig.provider === 'rtdb' ? 'Realtime DB' : 'Firestore'
+            }）`
+          );
+          if (reason !== 'init') {
+            showToast('☁️ 已自動同步其他裝置的最新雲端存檔！', 'sky');
+          }
+        } else if (outcome !== 'conflict') {
+          setSyncStatus(
+            'synced',
+            `✅ 雲端已連線同步（代碼：${syncConfig.syncId}｜${
+              syncConfig.provider === 'rtdb' ? 'Realtime DB' : 'Firestore'
+            }）`
+          );
+        }
+        return outcome !== 'conflict';
+      } catch (err) {
+        console.warn(`[MabiSync] Cloud resume reconcile (${reason}) failed:`, err);
+        return false;
+      } finally {
+        isReconcilingCloud = false;
+        initialCloudSyncSettled = true;
+        activeReconcilePromise = null;
+      }
+    })();
+
+    return activeReconcilePromise;
+  }
+
   async function connectFirebase(options = { silentPull: true }) {
     detachRemoteListener();
     fbDb = null;
     fbRtdb = null;
 
     if (!hasValidFirebaseConfig(syncConfig?.firebaseConfig)) {
+      initialCloudSyncSettled = true;
       setSyncStatus(
         'offline',
         '💾 本機離線模式運作中（mabi_mobile_hub_v1）。貼上自備免費 Firebase 設定即可開啟跨裝置雲端同步。'
@@ -1217,10 +1597,14 @@
     }
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      initialCloudSyncSettled = true;
       setSyncStatus('offline', '📡 偵測到目前無網路連線，已自動切換為本機離線存檔模式。');
       return false;
     }
 
+    if (options.silentPull) {
+      isReconcilingCloud = true;
+    }
     setSyncStatus('syncing', `⏳ 正在連線至 Firebase (${syncConfig.provider === 'rtdb' ? 'Realtime DB' : 'Firestore'})...`);
 
     try {
@@ -1256,31 +1640,32 @@
         fbDb = fbSdk.fsMod.getFirestore(fbApp);
       }
 
+      let outcome = 'noop';
       if (options.silentPull) {
         const remote = await fetchRemoteRecord(syncConfig.syncId);
-        if (remote && remote.payload) {
-          if (!state.onboardingCompleted || Number(remote.updatedAt || 0) > Number(state.updatedAt || 0)) {
-            applyIncomingRemotePayload(remote.payload, remote.updatedAt);
-          } else if (state.onboardingCompleted && Number(state.updatedAt || 0) > Number(remote.updatedAt || 0)) {
-            await writeRemoteRecord(syncConfig.syncId, state);
-          }
-        } else if (state.onboardingCompleted) {
-          await writeRemoteRecord(syncConfig.syncId, state);
-        }
+        outcome = await reconcileRemoteVsLocal(remote, {
+          allowPush: Boolean(syncConfig.autoSync),
+          settleInitialBeforeApply: true,
+        });
       }
+
+      initialCloudSyncSettled = true;
+      isReconcilingCloud = false;
 
       if (syncConfig.autoSync) {
         attachRemoteListener();
       }
 
-      syncConfig.lastSyncedAt = new Date().toISOString();
-      persistSyncConfig();
-      setSyncStatus(
-        'synced',
-        `✅ 雲端已連線同步（代碼：${syncConfig.syncId}｜${
-          syncConfig.provider === 'rtdb' ? 'Realtime DB' : 'Firestore'
-        }）`
-      );
+      if (outcome !== 'conflict') {
+        syncConfig.lastSyncedAt = new Date().toISOString();
+        persistSyncConfig();
+        setSyncStatus(
+          'synced',
+          `✅ 雲端已連線同步（代碼：${syncConfig.syncId}｜${
+            syncConfig.provider === 'rtdb' ? 'Realtime DB' : 'Firestore'
+          }）`
+        );
+      }
       return true;
     } catch (err) {
       console.warn('[MabiSync] Firebase connection error, falling back to localStorage:', err);
@@ -1289,6 +1674,9 @@
         `⚠️ Firebase 連線失敗（${err?.code || err?.message || '請檢查設定或資料庫權限規則'}），已安全退回本機存檔模式。`
       );
       return false;
+    } finally {
+      initialCloudSyncSettled = true;
+      isReconcilingCloud = false;
     }
   }
 
@@ -1317,20 +1705,30 @@
   }
 
   async function writeRemoteRecord(roomId, stateObj) {
+    const targetTs = Number(stateObj.updatedAt || Date.now());
     const record = {
       payload: JSON.stringify(stateObj),
-      updatedAt: Number(stateObj.updatedAt || Date.now()),
+      updatedAt: targetTs,
       syncedAtIso: new Date().toISOString(),
     };
-    if (syncConfig.provider === 'rtdb' && fbRtdb && fbSdk?.rtdbMod) {
-      await fbSdk.rtdbMod.set(getRtdbRef(roomId), record);
-      return;
+    inFlightPushUpdatedAt = targetTs;
+    try {
+      if (syncConfig.provider === 'rtdb' && fbRtdb && fbSdk?.rtdbMod) {
+        await fbSdk.rtdbMod.set(getRtdbRef(roomId), record);
+        recordKnownRemoteVersion(targetTs, roomId, { mode: 'push' });
+        return;
+      }
+      if (fbDb && fbSdk?.fsMod) {
+        await fbSdk.fsMod.setDoc(getFirestoreDocRef(roomId), record, { merge: true });
+        recordKnownRemoteVersion(targetTs, roomId, { mode: 'push' });
+        return;
+      }
+      throw new Error('尚未連線至雲端資料庫');
+    } finally {
+      if (inFlightPushUpdatedAt === targetTs) {
+        inFlightPushUpdatedAt = 0;
+      }
     }
-    if (fbDb && fbSdk?.fsMod) {
-      await fbSdk.fsMod.setDoc(getFirestoreDocRef(roomId), record, { merge: true });
-      return;
-    }
-    throw new Error('尚未連線至雲端資料庫');
   }
 
   function applyIncomingRemotePayload(payloadStr, remoteUpdatedAt) {
@@ -1353,6 +1751,35 @@
     }
   }
 
+  function handleIncomingRemoteSnapshot(data, roomId) {
+    if (!data?.payload || isApplyingRemote) return;
+    const incomingTs = Number(data.updatedAt || 0);
+    const localTs = Number(state?.updatedAt || 0);
+    const knownBaseTs = Math.max(getKnownRemoteBaseTs(), inFlightPushUpdatedAt);
+
+    // Ignore our own in-flight / already-known push echo
+    if (incomingTs > 0 && incomingTs === inFlightPushUpdatedAt) {
+      return;
+    }
+    if (incomingTs <= localTs && knownBaseTs > 0 && incomingTs <= knownBaseTs) {
+      return;
+    }
+
+    if (syncConfig?.hasUnsyncedUserEdit) {
+      if (incomingTs > knownBaseTs) {
+        openCloudConflictModal(data);
+      }
+      return;
+    }
+
+    if (incomingTs <= localTs && incomingTs <= knownBaseTs) return;
+
+    recordKnownRemoteVersion(incomingTs, roomId, { mode: 'pull' });
+    applyIncomingRemotePayload(data.payload, incomingTs);
+    closeModal('cloudConflictModal');
+    setSyncStatus('synced', `✅ 已接收雲端即時更新（代碼：${roomId}）`);
+  }
+
   function attachRemoteListener() {
     detachRemoteListener();
     if (!syncConfig?.autoSync) return;
@@ -1363,13 +1790,7 @@
         getRtdbRef(roomId),
         (snap) => {
           if (!snap.exists()) return;
-          const data = snap.val();
-          if (!data?.payload) return;
-          if (Number(data.updatedAt || 0) <= Number(state?.updatedAt || 0)) return;
-          applyIncomingRemotePayload(data.payload, data.updatedAt);
-          syncConfig.lastSyncedAt = new Date().toISOString();
-          persistSyncConfig();
-          setSyncStatus('synced', `✅ 已接收雲端即時更新（代碼：${roomId}）`);
+          handleIncomingRemoteSnapshot(snap.val(), roomId);
         },
         (err) => {
           console.warn('[MabiSync] RTDB listener error:', err);
@@ -1381,13 +1802,7 @@
         getFirestoreDocRef(roomId),
         (snap) => {
           if (!snap.exists()) return;
-          const data = snap.data();
-          if (!data?.payload) return;
-          if (Number(data.updatedAt || 0) <= Number(state?.updatedAt || 0)) return;
-          applyIncomingRemotePayload(data.payload, data.updatedAt);
-          syncConfig.lastSyncedAt = new Date().toISOString();
-          persistSyncConfig();
-          setSyncStatus('synced', `✅ 已接收雲端即時更新（代碼：${roomId}）`);
+          handleIncomingRemoteSnapshot(snap.data(), roomId);
         },
         (err) => {
           console.warn('[MabiSync] Firestore listener error:', err);
@@ -1402,29 +1817,58 @@
   // ===========================================================================
   function saveState(options = {}) {
     if (!state) return;
-    const immediateCloud = options === true || Boolean(options?.immediateCloud);
-    state.updatedAt = Date.now();
+    const isObj = options !== null && typeof options === 'object';
+    const localOnly = Boolean(isObj && options.localOnly);
+    const immediateCloud = options === true || Boolean(isObj && options.immediateCloud);
+
+    // System housekeeping (e.g. 06:00 auto-reset or local tab view switch) persists to localStorage
+    // without advancing updatedAt or marking cloud state dirty, preventing stale-tab cloud overwrites.
+    if (localOnly) {
+      persistLocalState();
+      return;
+    }
+
+    const knownBaseTs = getKnownRemoteBaseTs();
+    state.updatedAt = Math.max(Date.now(), knownBaseTs > 0 ? knownBaseTs + 1 : 0);
     persistLocalState();
 
     if (isApplyingRemote) return;
+    if (syncConfig) {
+      syncConfig.hasUnsyncedUserEdit = true;
+      persistSyncConfig();
+    }
+
     if (!hasValidFirebaseConfig(syncConfig?.firebaseConfig)) return;
     if (!fbDb && !fbRtdb) return;
     if (!syncConfig.autoSync && !immediateCloud) return;
+    if (pendingConflictRecord) return;
 
-    if (pushDebounceTimer) clearTimeout(pushDebounceTimer);
+    if (pushDebounceTimer) {
+      clearTimeout(pushDebounceTimer);
+      pushDebounceTimer = null;
+    }
 
     const doPush = async () => {
+      pushDebounceTimer = null;
+      if (isReconcilingCloud && activeReconcilePromise) {
+        try {
+          await activeReconcilePromise;
+        } catch (_) {}
+        if (!syncConfig?.hasUnsyncedUserEdit || pendingConflictRecord) return;
+      }
+
       try {
-        setSyncStatus('syncing', '⏳ 正在同步變更至雲端...');
-        await writeRemoteRecord(syncConfig.syncId, state);
-        syncConfig.lastSyncedAt = new Date().toISOString();
-        persistSyncConfig();
-        setSyncStatus(
-          'synced',
-          `✅ 雲端已同步（代碼：${syncConfig.syncId}｜${
-            syncConfig.provider === 'rtdb' ? 'Realtime DB' : 'Firestore'
-          }）`
-        );
+        setSyncStatus('syncing', '⏳ 正在檢查雲端版本並同步變更...');
+        const remote = await fetchRemoteRecord(syncConfig.syncId);
+        const outcome = await reconcileRemoteVsLocal(remote, { allowPush: true });
+        if (outcome === 'pushed' || outcome === 'in_sync') {
+          setSyncStatus(
+            'synced',
+            `✅ 雲端已同步（代碼：${syncConfig.syncId}｜${
+              syncConfig.provider === 'rtdb' ? 'Realtime DB' : 'Firestore'
+            }）`
+          );
+        }
       } catch (err) {
         console.warn('[MabiSync] Auto push failed:', err);
         setSyncStatus('error', `⚠️ 雲端寫入失敗（${err?.code || err?.message || '離線'}），已保存於本機。`);
@@ -1438,7 +1882,8 @@
     }
   }
 
-  async function pushToCloudManual() {
+  async function pushToCloudManual(options = {}) {
+    const force = Boolean(options && options.force);
     if (!hasValidFirebaseConfig(syncConfig?.firebaseConfig)) {
       showToast('請先在下方填入並儲存 Firebase 設定', 'amber');
       return false;
@@ -1449,11 +1894,18 @@
     }
     try {
       setSyncStatus('syncing', '⏳ 正在手動推送本機資料至雲端...');
-      state.updatedAt = Date.now();
+      const remote = await fetchRemoteRecord(syncConfig.syncId);
+      const remoteTs = remote?.payload ? Number(remote.updatedAt || 0) : 0;
+      const knownBaseTs = getKnownRemoteBaseTs();
+
+      if (!force && remote?.payload && remoteTs > knownBaseTs && remoteTs > Number(state?.updatedAt || 0)) {
+        openCloudConflictModal(remote);
+        return false;
+      }
+
+      state.updatedAt = Math.max(Date.now(), remoteTs + 1);
       persistLocalState();
       await writeRemoteRecord(syncConfig.syncId, state);
-      syncConfig.lastSyncedAt = new Date().toISOString();
-      persistSyncConfig();
       setSyncStatus('synced', `✅ 已手動推送至雲端（代碼：${syncConfig.syncId}）`);
       showToast(`已成功推送本機資料至雲端 (${syncConfig.syncId})！`, 'emerald');
       return true;
@@ -1481,9 +1933,10 @@
         showToast(`雲端代碼 ${syncConfig.syncId} 尚無資料，可先點擊「推送至雲端」`, 'amber');
         return false;
       }
-      applyIncomingRemotePayload(remote.payload, remote.updatedAt || Date.now());
-      syncConfig.lastSyncedAt = new Date().toISOString();
-      persistSyncConfig();
+      const rTs = Number(remote.updatedAt || Date.now());
+      recordKnownRemoteVersion(rTs);
+      applyIncomingRemotePayload(remote.payload, rTs);
+      closeModal('cloudConflictModal');
       setSyncStatus('synced', `✅ 已從雲端拉取最新資料（代碼：${syncConfig.syncId}）`);
       showToast(`已從雲端 (${syncConfig.syncId}) 拉取並套用資料！`, 'emerald');
       return true;
@@ -1708,11 +2161,17 @@
       '產生新代碼後，本機目前資料會保留並綁定至新的雲端房間代碼（舊雲端房間不會被刪除）。確定要產生新代碼嗎？',
       async () => {
         syncConfig.syncId = generateSyncId();
+        syncConfig.lastRemoteUpdatedAt = 0;
+        syncConfig.lastRemoteSyncId = syncConfig.syncId;
+        syncConfig.hasUnsyncedUserEdit = false;
+        pendingConflictRecord = null;
+        closeModal('cloudConflictModal');
         persistSyncConfig();
         populateSyncModalFields();
         if (hasValidFirebaseConfig(syncConfig.firebaseConfig)) {
           await connectFirebase({ silentPull: false });
-          await pushToCloudManual();
+          await pushToCloudManual({ force: true });
+          if (syncConfig.autoSync) attachRemoteListener();
         } else {
           showToast(`已更新本機同步代碼為 ${syncConfig.syncId}`, 'emerald');
         }
@@ -1728,6 +2187,11 @@
       return;
     }
     syncConfig.syncId = cleaned;
+    syncConfig.lastRemoteUpdatedAt = 0;
+    syncConfig.lastRemoteSyncId = cleaned;
+    syncConfig.hasUnsyncedUserEdit = false;
+    pendingConflictRecord = null;
+    closeModal('cloudConflictModal');
     persistSyncConfig();
     if (input) input.value = '';
     const display = document.getElementById('currentSyncIdDisplay');
@@ -1753,6 +2217,7 @@
     persistSyncConfig();
     if (syncConfig.autoSync && (fbDb || fbRtdb)) {
       attachRemoteListener();
+      reconcileCloudOnResume('toggle_autosync');
       showToast('已開啟雲端即時自動同步', 'emerald');
     } else {
       detachRemoteListener();
@@ -1826,6 +2291,8 @@
         detachRemoteListener();
         fbDb = null;
         fbRtdb = null;
+        pendingConflictRecord = null;
+        closeModal('cloudConflictModal');
         syncConfig.firebaseConfig = null;
         persistSyncConfig();
         populateSyncModalFields();
@@ -1888,6 +2355,10 @@
       () => {
         state = applyNormalizers(createBaseHubState());
         persistLocalState();
+        if (syncConfig) {
+          syncConfig.hasUnsyncedUserEdit = false;
+          persistSyncConfig();
+        }
         applyTheme();
         notifyStateListeners('reset');
         closeModal('syncModal');
@@ -2130,13 +2601,35 @@
       statusListeners.push(options.onSyncStatusChange);
     }
 
+    initialCloudSyncSettled = false;
+    isReconcilingCloud = false;
+    activeReconcilePromise = null;
+    pendingConflictRecord = null;
+
     syncConfig = loadSyncConfig();
     const { data, migratedFrom } = readRawLocalState();
+
+    // Seamlessly seed lastRemoteUpdatedAt for browsers upgrading from v24 that already synced earlier,
+    // preserving their true historical sync baseline before any local timers or clicks can run.
+    if (
+      !syncConfig.lastRemoteUpdatedAt &&
+      syncConfig.lastSyncedAt &&
+      hasValidFirebaseConfig(syncConfig.firebaseConfig)
+    ) {
+      const seededTs = Number(data?.updatedAt || 0) || Date.parse(syncConfig.lastSyncedAt) || 0;
+      if (seededTs > 0) {
+        syncConfig.lastRemoteUpdatedAt = seededTs;
+        syncConfig.lastRemoteSyncId = syncConfig.syncId;
+        persistSyncConfig();
+      }
+    }
+
     state = ensureBaseStateIntegrity(data);
     persistLocalState();
 
     applyTheme();
     ensureConfirmModalMounted();
+    ensureCloudConflictModalMounted();
     ensureSyncModalMounted();
     updateSyncIndicators();
 
@@ -2148,7 +2641,7 @@
       openOnboardingModal();
     }
 
-    // Cross-tab live synchronization & Escape modal dismissal
+    // Cross-tab live synchronization, mobile wake-up cloud pull, & Escape modal dismissal
     if (!window.__mabiSyncStorageBound) {
       window.__mabiSyncStorageBound = true;
       window.addEventListener('keydown', (e) => {
@@ -2193,9 +2686,33 @@
         }
       });
 
+      // Mobile / secondary tab foreground resume protection: pull newer cloud data BEFORE any timer/push can overwrite it
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) {
+            lastHiddenAt = Date.now();
+          } else {
+            reconcileCloudOnResume('visibilitychange');
+          }
+        });
+      }
+
+      window.addEventListener('pageshow', (e) => {
+        if (e?.persisted || (lastCloudCheckAt > 0 && Date.now() - lastCloudCheckAt > 5000)) {
+          reconcileCloudOnResume('pageshow');
+        }
+      });
+
+      window.addEventListener('focus', () => {
+        syncFromLocalStorageIfNewer();
+        if (lastCloudCheckAt > 0 && Date.now() - lastCloudCheckAt > 15000) {
+          reconcileCloudOnResume('focus');
+        }
+      });
+
       window.addEventListener('online', () => {
         if (hasValidFirebaseConfig(syncConfig?.firebaseConfig)) {
-          connectFirebase({ silentPull: true });
+          reconcileCloudOnResume('online');
         }
       });
       window.addEventListener('offline', () => {
@@ -2226,6 +2743,13 @@
         syncStripArrows('charCardStrip', 'btnDashCharPrev', 'btnDashCharNext');
       });
     }
+
+    // Fail-safe timeout so slow cellular networks never block local daily countdown resets indefinitely
+    setTimeout(() => {
+      if (!initialCloudSyncSettled) {
+        initialCloudSyncSettled = true;
+      }
+    }, 6000);
 
     // Kick off optional Firebase connection asynchronously without blocking page render
     connectFirebase({ silentPull: true });
@@ -2289,6 +2813,11 @@
     getState,
     replaceState,
     saveState,
+    isCloudSyncPending,
+    reconcileCloudOnResume,
+    syncFromLocalStorageIfNewer,
+    resolveCloudConflictUseCloud,
+    resolveCloudConflictForceLocal,
     applyTheme,
     toggleTheme,
     escapeHtml,

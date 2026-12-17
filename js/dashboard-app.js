@@ -384,6 +384,10 @@
 
   function checkAutoReset(now = new Date()) {
     if (!state) return;
+    // Wait for initial boot / foreground wake-up cloud pull to finish before running 06:00 auto-reset,
+    // so a days-old mobile tab pulls newer PC cloud data first instead of resetting stale data.
+    if (window.MabiSync?.isCloudSyncPending?.()) return;
+
     const curDailyKey = getCurrentResetPeriodKey('daily', state.settings, now);
     const curWeeklyKey = getCurrentResetPeriodKey('weekly', state.settings, now);
     let didResetDaily = false;
@@ -403,7 +407,8 @@
     }
 
     if (didResetDaily || didResetWeekly) {
-      saveState();
+      // Persist deterministic 06:00 housekeeping locally without advancing updatedAt or pushing stale state to cloud
+      saveState({ localOnly: true });
       renderAll();
       const label =
         didResetDaily && didResetWeekly ? '每日與每週清單' : didResetDaily ? '每日清單' : '每週清單';
@@ -445,8 +450,12 @@
   // ===========================================================================
   // 3. Persistence & Top-Level Navigation
   // ===========================================================================
-  function saveState(immediateCloud = false) {
-    window.MabiSync.saveState({ immediateCloud });
+  function saveState(options = false) {
+    if (options && typeof options === 'object') {
+      window.MabiSync.saveState(options);
+    } else {
+      window.MabiSync.saveState({ immediateCloud: Boolean(options) });
+    }
   }
 
   function switchMainTab(tab, updateHash = true) {
@@ -479,7 +488,7 @@
   function selectCharacter(charId) {
     if (!state.characters.some((c) => c.id === charId)) return;
     state.selectedCharId = charId;
-    saveState();
+    saveState({ localOnly: true });
     renderAll();
   }
 
@@ -2246,6 +2255,11 @@
         lastRenderedAbyssScheduleKey = '';
         renderAll();
         updateCountdowns();
+      },
+      onSyncStatusChange: () => {
+        if (state && !window.MabiSync?.isCloudSyncPending?.()) {
+          updateCountdowns();
+        }
       },
     });
 
