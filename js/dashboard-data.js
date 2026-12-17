@@ -212,13 +212,22 @@
       note: '每週一 06:00 重置，依各分身戰力挑戰最高難度',
     },
     {
-      id: 't_w7',
+      id: 't_w7_glas',
       type: 'weekly',
       iconKey: 'raid',
-      title: '團隊副本 討伐每週團隊首領 (1次)',
-      npc: '選單 → 團隊副本',
-      content: '討伐格里斯貝恩／塔巴勒塔斯（每角色每週 1 次通關戰利品）',
-      note: '各難度共用每週 1 次獎勵次數，每週一 06:00 重置',
+      title: '團隊副本 討伐格里斯貝恩 (1次)',
+      npc: '選單 → 團隊副本（8人／單人）',
+      content: '通關領取每角色每週 1 次格里斯貝恩戰利品（遠征的證明／符文／咆哮之魂時裝）',
+      note: '入門／困難／非常困難共用每週 1 次獎勵（與白魅魔次數分開計算），每週一 06:00 重置',
+    },
+    {
+      id: 't_w7_succubus',
+      type: 'weekly',
+      iconKey: 'raid',
+      title: '團隊副本 討伐白魅魔 (1次)',
+      npc: '選單 → 團隊副本（4人／單人）',
+      content: '通關領取每角色每週 1 次白魅魔戰利品（與格里斯貝恩獎勵次數分開計算）',
+      note: '各難度共用每週 1 次獎勵，隊伍共享復活次數限制，每週一 06:00 重置',
     },
     {
       id: 't_w15',
@@ -547,7 +556,7 @@
     const combined = `${title} ${npc}`;
 
     if (id === "t_w15" || /野外首領/.test(combined)) return "fieldboss";
-    if (id === "t_w7" || /團隊副本/.test(combined)) return "raid";
+    if (id === "t_w7" || id.startsWith("t_w7_") || /團隊副本|格里斯貝恩|白魅魔/.test(combined)) return "raid";
     if (id === "t_w6" || /深淵/.test(combined)) return "abyss";
     if (id === "t_d_blackhole" || id === "t_w9" || /黑色坑洞|黑洞/.test(combined)) return "blackhole";
     if (id === "t_w10" || /召喚結界|招喚結界|結界/.test(combined)) return "barrier";

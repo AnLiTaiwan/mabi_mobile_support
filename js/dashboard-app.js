@@ -62,6 +62,7 @@
       merged.migratedTasksV9_FieldBoss = true;
       merged.migratedTasksV10_AccountSharedEmulsifier = true;
       merged.migratedTasksV11_SplitMultiNpcAndFormat = true;
+      merged.migratedTasksV12_SplitRaidBosses = true;
     }
     if (!merged.charIgnoredTasks || typeof merged.charIgnoredTasks !== 'object') {
       merged.charIgnoredTasks = {};
