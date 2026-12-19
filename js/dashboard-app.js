@@ -990,6 +990,245 @@
     });
   }
 
+  // ===========================================================================
+  // 4B. Task Note [!] Trigger Badge & Floating Mini-Window Popover
+  // ===========================================================================
+  let activeNoteTriggerEl = null;
+  let activeNotePinned = false;
+  let noteHideTimerId = null;
+  let noteEventsBound = false;
+
+  function renderTaskNoteTrigger(t) {
+    const rawNote = String(t?.note || '').trim();
+    if (!rawNote) return '';
+    const titleStr = String(t?.title || '任務提示').trim();
+    return `<button type="button" class="px-note-trigger" data-task-id="${escapeHtml(
+      t?.id || ''
+    )}" data-task-title="${escapeHtml(titleStr)}" data-task-note="${escapeHtml(
+      rawNote
+    )}" aria-label="${escapeHtml(
+      titleStr
+    )} 提示說明" aria-haspopup="true" aria-expanded="false" onclick="event.stopPropagation(); toggleTaskNotePopover(event, this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.stopPropagation();}">!</button>`;
+  }
+
+  function clearNoteHideTimer() {
+    if (noteHideTimerId) {
+      clearTimeout(noteHideTimerId);
+      noteHideTimerId = null;
+    }
+  }
+
+  function ensureTaskNotePopoverMounted() {
+    let pop = document.getElementById('pxTaskNotePopover');
+    if (!pop) {
+      pop = document.createElement('div');
+      pop.id = 'pxTaskNotePopover';
+      pop.setAttribute('role', 'tooltip');
+      pop.setAttribute('aria-hidden', 'true');
+      pop.className = 'px-note-popover hidden';
+      pop.innerHTML = `
+        <div class="px-note-popover-arrow" aria-hidden="true"></div>
+        <div class="px-note-popover-head">
+          <span class="px-note-popover-icon" aria-hidden="true">!</span>
+          <span id="pxTaskNotePopoverTitle" class="truncate">任務提示</span>
+        </div>
+        <div id="pxTaskNotePopoverBody" class="px-note-popover-body"></div>
+      `;
+      pop.addEventListener('mouseenter', () => {
+        clearNoteHideTimer();
+      });
+      pop.addEventListener('mouseleave', () => {
+        if (!activeNotePinned) {
+          scheduleHideTaskNotePopover(90);
+        }
+      });
+      document.body.appendChild(pop);
+    }
+    return pop;
+  }
+
+  function positionTaskNotePopover(triggerEl) {
+    const pop = document.getElementById('pxTaskNotePopover');
+    if (!pop || !triggerEl || typeof triggerEl.getBoundingClientRect !== 'function') return;
+
+    const rect = triggerEl.getBoundingClientRect();
+    const vw = Number(window.innerWidth) || 1024;
+    const vh = Number(window.innerHeight) || 768;
+    const margin = 10;
+    const gap = 8;
+
+    const popW = Number(pop.offsetWidth) || 260;
+    const popH = Number(pop.offsetHeight) || 84;
+
+    const triggerCenterX = rect.left + rect.width / 2;
+    let left = Math.round(triggerCenterX - popW / 2);
+    left = Math.max(margin, Math.min(vw - popW - margin, left));
+
+    let placement = 'top';
+    let top = Math.round(rect.top - popH - gap);
+    if (top < margin && rect.bottom + popH + gap <= vh - margin) {
+      placement = 'bottom';
+      top = Math.round(rect.bottom + gap);
+    } else if (top < margin) {
+      placement = 'bottom';
+      top = Math.max(margin, Math.round(rect.bottom + gap));
+    }
+
+    const arrowLeft = Math.max(12, Math.min(popW - 20, Math.round(triggerCenterX - left - 4)));
+    pop.setAttribute('data-placement', placement);
+    pop.style.left = `${left}px`;
+    pop.style.top = `${top}px`;
+    pop.style.setProperty('--arrow-left', `${arrowLeft}px`);
+  }
+
+  function showTaskNotePopover(triggerEl, options = {}) {
+    if (!triggerEl) return;
+    const noteText = String(triggerEl.getAttribute('data-task-note') || '').trim();
+    if (!noteText) return;
+
+    clearNoteHideTimer();
+    const pop = ensureTaskNotePopoverMounted();
+    if (activeNoteTriggerEl && activeNoteTriggerEl !== triggerEl) {
+      activeNoteTriggerEl.setAttribute('aria-expanded', 'false');
+      activeNoteTriggerEl.removeAttribute('aria-describedby');
+    }
+
+    activeNoteTriggerEl = triggerEl;
+    activeNotePinned = Boolean(options.pinned);
+
+    const titleEl = document.getElementById('pxTaskNotePopoverTitle');
+    const bodyEl = document.getElementById('pxTaskNotePopoverBody');
+    if (titleEl) {
+      titleEl.textContent = triggerEl.getAttribute('data-task-title') || '任務提示';
+    }
+    if (bodyEl) {
+      bodyEl.textContent = noteText;
+    }
+
+    triggerEl.setAttribute('aria-expanded', 'true');
+    triggerEl.setAttribute('aria-describedby', 'pxTaskNotePopover');
+    pop.classList.remove('hidden');
+    pop.setAttribute('aria-hidden', 'false');
+
+    positionTaskNotePopover(triggerEl);
+  }
+
+  function hideTaskNotePopover() {
+    clearNoteHideTimer();
+    const pop = document.getElementById('pxTaskNotePopover');
+    if (pop) {
+      pop.classList.add('hidden');
+      pop.setAttribute('aria-hidden', 'true');
+    }
+    if (activeNoteTriggerEl) {
+      activeNoteTriggerEl.setAttribute('aria-expanded', 'false');
+      activeNoteTriggerEl.removeAttribute('aria-describedby');
+      activeNoteTriggerEl = null;
+    }
+    activeNotePinned = false;
+  }
+
+  function scheduleHideTaskNotePopover(delayMs = 90) {
+    clearNoteHideTimer();
+    noteHideTimerId = setTimeout(() => {
+      noteHideTimerId = null;
+      hideTaskNotePopover();
+    }, delayMs);
+  }
+
+  function toggleTaskNotePopover(ev, triggerEl) {
+    if (ev && typeof ev.stopPropagation === 'function') {
+      ev.stopPropagation();
+    }
+    if (!triggerEl) return;
+    if (activeNoteTriggerEl === triggerEl && activeNotePinned) {
+      hideTaskNotePopover();
+      return;
+    }
+    showTaskNotePopover(triggerEl, { pinned: true });
+  }
+
+  function bindTaskNotePopoverEvents() {
+    if (noteEventsBound) return;
+    noteEventsBound = true;
+
+    const findTrigger = (target) => {
+      if (!target || typeof target.closest !== 'function') return null;
+      return target.closest('.px-note-trigger');
+    };
+
+    document.addEventListener('mouseover', (ev) => {
+      const trigger = findTrigger(ev.target);
+      if (!trigger) return;
+      if (activeNoteTriggerEl === trigger) {
+        clearNoteHideTimer();
+        return;
+      }
+      showTaskNotePopover(trigger, { pinned: false });
+    });
+
+    document.addEventListener('mouseout', (ev) => {
+      const trigger = findTrigger(ev.target);
+      if (!trigger || trigger !== activeNoteTriggerEl) return;
+      if (ev.relatedTarget && typeof trigger.contains === 'function' && trigger.contains(ev.relatedTarget)) {
+        return;
+      }
+      if (!activeNotePinned) {
+        scheduleHideTaskNotePopover(90);
+      }
+    });
+
+    document.addEventListener('focusin', (ev) => {
+      const trigger = findTrigger(ev.target);
+      if (!trigger) return;
+      showTaskNotePopover(trigger, { pinned: false });
+    });
+
+    document.addEventListener('focusout', (ev) => {
+      const trigger = findTrigger(ev.target);
+      if (!trigger || trigger !== activeNoteTriggerEl) return;
+      if (!activeNotePinned) {
+        scheduleHideTaskNotePopover(60);
+      }
+    });
+
+    document.addEventListener('click', (ev) => {
+      if (!activeNoteTriggerEl) return;
+      const trigger = findTrigger(ev.target);
+      if (trigger) return;
+      const pop = document.getElementById('pxTaskNotePopover');
+      if (pop && typeof pop.contains === 'function' && pop.contains(ev.target)) return;
+      hideTaskNotePopover();
+    });
+
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && activeNoteTriggerEl) {
+        hideTaskNotePopover();
+      }
+    });
+
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (!activeNoteTriggerEl) return;
+        if (activeNotePinned && document.contains(activeNoteTriggerEl)) {
+          positionTaskNotePopover(activeNoteTriggerEl);
+        } else {
+          hideTaskNotePopover();
+        }
+      },
+      true
+    );
+
+    window.addEventListener('resize', () => {
+      if (activeNoteTriggerEl && document.contains(activeNoteTriggerEl)) {
+        positionTaskNotePopover(activeNoteTriggerEl);
+      } else if (activeNoteTriggerEl) {
+        hideTaskNotePopover();
+      }
+    });
+  }
+
   function renderSingleView() {
     updateTaskFilterButtons();
     updateTaskSortAndRegionControls();
@@ -1151,6 +1390,7 @@
         : '';
       const globallyHidden = Boolean(t.hidden);
       const charIgnored = isCharTaskIgnored(cid, t.id);
+      const noteTriggerHtml = renderTaskNoteTrigger(t);
 
       if (globallyHidden || charIgnored) {
         const ignoreBadgeHtml = globallyHidden
@@ -1169,6 +1409,7 @@
                 ${sharedBadgeHtml}
                 ${taskIconHtml}
                 <span class="text-sm font-extrabold text-ink-muted line-through">${escapeHtml(t.title)}</span>
+                ${noteTriggerHtml}
                 ${ignoreBadgeHtml}
                 ${weekdayBadgeHtml}
               </div>
@@ -1244,13 +1485,13 @@
               ${sharedBadgeHtml}
               ${taskIconHtml}
               <span class="text-sm font-extrabold ${done ? 'line-through text-ink-muted' : 'text-ink'}">${escapeHtml(t.title)}</span>
+              ${noteTriggerHtml}
               ${isShared && done ? '<span class="text-[10px] font-bold text-mana-ink">（全角已完成）</span>' : ''}
               ${countBadgeHtml}
               ${weekdayBadgeHtml}
             </div>
             ${t.npc ? `<div class="text-xs text-ink-sub mt-1">📍 ${escapeHtml(t.npc)}</div>` : ''}
             ${t.content ? `<div class="text-xs text-ink mt-0.5">${escapeHtml(t.content)}</div>` : ''}
-            ${t.note ? `<div class="text-[11px] text-ink-muted mt-1">💡 ${escapeHtml(t.note)}</div>` : ''}
             ${multiControlsHtml}
           </div>
           <div class="flex items-center gap-1 shrink-0">
@@ -1348,6 +1589,7 @@
       const isDaily = t.type === 'daily';
       const isShared = isAccountSharedTask(t);
       const globallyHidden = Boolean(t.hidden);
+      const noteTriggerHtml = renderTaskNoteTrigger(t);
       const badgeCls = isDaily ? 'px-badge px-tone-primary' : 'px-badge px-tone-gold';
       const sharedBadgeHtml = isShared
         ? `<span class="text-[10px] px-1.5 shrink-0 px-badge px-tone-info" title="全角色共通任務">🌐 共通</span>`
@@ -1448,6 +1690,7 @@
               ${sharedBadgeHtml}
               ${taskIconHtml}
               <span class="text-xs font-bold leading-snug ${globallyHidden ? 'line-through text-ink-muted' : ''}">${escapeHtml(t.title)}</span>
+              ${noteTriggerHtml}
               ${multiMaxBadgeHtml}
               ${hiddenBadgeHtml}
             </div>
@@ -2238,6 +2481,7 @@
         const isDaily = t.type === 'daily';
         const isShared = isAccountSharedTask(t);
         const globallyHidden = Boolean(t.hidden);
+        const noteTriggerHtml = renderTaskNoteTrigger(t);
         const ignoredCharNames = state.characters
           .filter((c) => isCharTaskIgnored(c.id, t.id))
           .map((c) => c.name);
@@ -2273,6 +2517,7 @@
                 ${sharedBadgeHtml}
                 ${taskIconHtml}
                 <span class="font-bold truncate ${globallyHidden ? 'line-through text-ink-muted' : ''}">${escapeHtml(t.title)}</span>
+                ${noteTriggerHtml}
                 ${multiBadgeHtml}
                 ${globalHiddenBadgeHtml}
                 ${charIgnoredBadgeHtml}
@@ -2539,6 +2784,7 @@
   // ===========================================================================
   function renderAll() {
     if (!state) return;
+    if (activeNoteTriggerEl) hideTaskNotePopover();
     if (activeMainTab === 'single') renderSingleView();
     else if (activeMainTab === 'matrix') renderMatrixView();
     else if (activeMainTab === 'inventory') renderInventoryView();
@@ -2554,6 +2800,7 @@
   }
 
   function bootApp() {
+    bindTaskNotePopoverEvents();
     const hourSel = document.getElementById('settingResetHour');
     const minSel = document.getElementById('settingResetMinute');
     const pad = (n) => String(n).padStart(2, '0');
@@ -2843,6 +3090,9 @@
     toggleTaskAccountShared,
     clearTaskCharIgnores,
     handleTaskRowClick,
+    showTaskNotePopover,
+    hideTaskNotePopover,
+    toggleTaskNotePopover,
     openCharModal,
     addCharacter,
     updateCharacter,
