@@ -13,8 +13,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
   <!-- 載入 Tailwind CSS 與共用復古像素語意代幣 -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="./js/theme-config.js?v=28"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=28" />
+  <script src="./js/theme-config.js?v=29"></script>
+  <link rel="stylesheet" href="./css/theme.css?v=29" />
 </head>
 <body class="min-h-screen bg-canvas text-ink">
 
@@ -37,16 +37,16 @@
       <!-- 中央（桌面/平板 >=640px）：四大主導覽分頁 -->
       <nav class="hidden sm:grid grid-cols-4 gap-1 p-1 px-nav-tray flex-1 max-w-md mx-1 lg:mx-2" aria-label="主導覽">
         <button type="button" onclick="switchMainTab('single')" id="tabSingle" data-main-tab="single" class="main-nav-tab py-1 px-1.5 lg:px-2 text-xs font-bold px-nav-tab truncate">
-          👤 單角清單
+          單角清單
         </button>
         <button type="button" onclick="switchMainTab('matrix')" id="tabMatrix" data-main-tab="matrix" class="main-nav-tab py-1 px-1.5 lg:px-2 text-xs font-bold px-nav-tab truncate">
-          📊 總覽矩陣
+          總覽矩陣
         </button>
         <button type="button" onclick="switchMainTab('inventory')" id="tabInventory" data-main-tab="inventory" class="main-nav-tab py-1 px-1.5 lg:px-2 text-xs font-bold px-nav-tab truncate">
-          🎒 背包倉庫
+          背包倉庫
         </button>
         <a href="./runes.html" id="tabRunes" class="py-1 px-1.5 lg:px-2 text-center text-xs font-bold px-nav-tab truncate">
-          🔮 符文配裝
+          符文配裝
         </a>
       </nav>
 
@@ -72,15 +72,15 @@
         </button>
 
         <button type="button" onclick="openCharModal()" class="px-btn px-btn-neutral px-1.5 sm:px-2 py-1.5 text-xs" title="管理角色" aria-label="管理角色">
-          👥 <span class="hidden xl:inline">角色</span>
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" shape-rendering="crispEdges" class="w-3.5 h-3.5 inline-block shrink-0"><path d="M5 2h6v4H5V2zM3 8h10v6H3V8zm2 2v2h6v-2H5z"/></svg> <span class="hidden xl:inline">角色</span>
         </button>
 
         <button type="button" onclick="openTaskModal()" class="px-btn px-btn-neutral px-1.5 sm:px-2 py-1.5 text-xs" title="管理任務清單" aria-label="管理任務清單">
-          📝 <span class="hidden xl:inline">任務</span>
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" shape-rendering="crispEdges" class="w-3.5 h-3.5 inline-block shrink-0"><path d="M3 2h10v12H3V2zm2 3h6v1H5V5zm0 3h6v1H5V8zm0 3h4v1H5v-1z"/></svg> <span class="hidden xl:inline">任務</span>
         </button>
 
         <button type="button" onclick="toggleTheme()" id="btnThemeToggle" class="px-btn px-btn-neutral px-1.5 sm:px-2 py-1.5 text-xs" title="切換深色/淺色護眼模式" aria-label="切換深色或淺色模式">
-          🌙
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" shape-rendering="crispEdges" class="w-3.5 h-3.5 inline-block"><path d="M6 2h3v2H7v2H6v4h1v2h2v1h3v1H6v-1H4v-2H3V5h1V3h2V2z"/></svg>
         </button>
       </div>
 
@@ -106,7 +106,7 @@
       <div class="flex items-center gap-1.5 shrink-0 ml-auto">
         <span class="hidden md:inline text-[10px] px-1.5 py-0.5 px-badge px-tone-neutral">36h15m・不扣黑洞次數</span>
         <button type="button" onclick="event.stopPropagation(); openAbyssHoleModal()" class="px-btn px-btn-info-soft px-2 py-0.5 text-[11px] font-bold">
-          ⏱️ 時程 / 校正
+          時程 / 校正
         </button>
       </div>
     </div>
@@ -114,7 +114,7 @@
     <!-- ==================== 視圖一：單角專注模式 ==================== -->
     <section id="viewSingle" class="space-y-2.5">
       <!-- 獨立 100% 全寬角色卡片橫向列（支援滑鼠滾輪橫捲與細捲軸） -->
-      <div id="charCardStrip" class="flex gap-2 overflow-x-auto pb-1 snap-x px-hscroll"></div>
+      <div id="charCardStrip" data-char-strip="true" class="flex gap-2 overflow-x-auto pb-1 px-hscroll"></div>
 
       <!-- 單角控制列：篩選、地區／排序、隱藏已完成、一鍵全勾 -->
       <div class="px-window p-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -123,7 +123,7 @@
             <button type="button" onclick="setTaskTypeFilter('all')" data-filter="all" class="task-filter-btn px-2.5 py-1 text-xs font-bold">全部</button>
             <button type="button" onclick="setTaskTypeFilter('daily')" data-filter="daily" class="task-filter-btn px-2.5 py-1 text-xs font-bold">每日</button>
             <button type="button" onclick="setTaskTypeFilter('weekly')" data-filter="weekly" class="task-filter-btn px-2.5 py-1 text-xs font-bold">每週</button>
-            <button type="button" onclick="setTaskTypeFilter('shared')" data-filter="shared" class="task-filter-btn px-2.5 py-1 text-xs font-bold" title="只看全角色共通任務（全帳號共用進度）">🌐 共通</button>
+            <button type="button" onclick="setTaskTypeFilter('shared')" data-filter="shared" class="task-filter-btn px-2.5 py-1 text-xs font-bold" title="只看全角色共通任務（全帳號共用進度）">共通</button>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             <select id="singleTaskRegionFilter" aria-label="依地區篩選任務" onchange="setTaskRegionFilter(this.value)" class="px-2 py-1 text-xs font-bold px-input"></select>
@@ -158,7 +158,7 @@
             <button type="button" onclick="setTaskTypeFilter('all')" data-filter="all" class="task-filter-btn px-2.5 py-1 text-xs font-bold">全部</button>
             <button type="button" onclick="setTaskTypeFilter('daily')" data-filter="daily" class="task-filter-btn px-2.5 py-1 text-xs font-bold">每日</button>
             <button type="button" onclick="setTaskTypeFilter('weekly')" data-filter="weekly" class="task-filter-btn px-2.5 py-1 text-xs font-bold">每週</button>
-            <button type="button" onclick="setTaskTypeFilter('shared')" data-filter="shared" class="task-filter-btn px-2.5 py-1 text-xs font-bold" title="只看全角色共通任務（全帳號共用進度）">🌐 共通</button>
+            <button type="button" onclick="setTaskTypeFilter('shared')" data-filter="shared" class="task-filter-btn px-2.5 py-1 text-xs font-bold" title="只看全角色共通任務（全帳號共用進度）">共通</button>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             <select id="matrixTaskRegionFilter" aria-label="矩陣依地區篩選任務" onchange="setTaskRegionFilter(this.value)" class="px-2 py-1 text-xs font-bold px-input"></select>
@@ -167,7 +167,7 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" id="btnMatrixShowHidden" onclick="toggleShowIgnoredTasks()" class="hidden px-btn px-btn-neutral px-2.5 py-1 text-xs font-bold"></button>
-          <span class="text-[11px] text-ink-muted">點格子勾選｜「🌐 全角色共通」任一角勾選即全帳號同步｜「—」代表單角忽略</span>
+          <span class="text-[11px] text-ink-muted">點格子勾選｜「全角色共通」任一角勾選即全帳號同步｜「—」代表單角忽略</span>
         </div>
       </div>
 
@@ -188,7 +188,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="inline-flex p-1 gap-1 px-nav-tray">
             <button type="button" onclick="setInvSubView('compare')" id="btnInvCompare" class="px-2.5 py-1 text-xs font-bold px-nav-tab">倉庫對照</button>
-            <button type="button" onclick="setInvSubView('grid')" id="btnInvGrid" class="px-2.5 py-1 text-xs font-bold px-nav-tab">📦 格狀</button>
+            <button type="button" onclick="setInvSubView('grid')" id="btnInvGrid" class="px-2.5 py-1 text-xs font-bold px-nav-tab">格狀檢視</button>
             <button type="button" onclick="setInvSubView('overview')" id="btnInvOverview" class="px-2.5 py-1 text-xs font-bold px-nav-tab">全帳號</button>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
@@ -198,7 +198,7 @@
             </label>
             <span id="sharedLowStockCount" class="hidden text-xs font-bold px-2 py-1 px-badge px-tone-warn"></span>
             <button type="button" onclick="openOcrScannerForActiveInv()" class="px-btn px-btn-gold px-2.5 py-1 text-xs font-extrabold" title="支援 PC 即時擷取遊戲視窗或 Ctrl+V 貼上截圖自動辨識數量">
-              📸 畫面辨識入庫
+              畫面辨識入庫
             </button>
             <button type="button" onclick="openItemModal()" class="px-btn px-btn-primary px-2.5 py-1 text-xs">
               ＋ 物品
@@ -220,10 +220,10 @@
         <!-- 公用保管箱 -->
         <div class="px-window p-3 space-y-2">
           <div class="flex items-center justify-between gap-2 border-b-2 border-line pb-1.5">
-            <h2 class="text-sm font-extrabold flex items-center gap-1.5">🏦 公用保管箱</h2>
+            <h2 class="text-sm font-extrabold flex items-center gap-1.5">公用保管箱</h2>
             <div class="flex items-center gap-1.5">
               <span class="text-[11px] text-ink-muted hidden sm:inline">全帳號共用</span>
-              <button type="button" onclick="openOcrScannerModal('shared')" class="px-btn px-btn-gold-soft px-2 py-0.5 text-[11px] font-bold" title="擷取畫面更新公用保管箱">📸 掃描保管箱</button>
+              <button type="button" onclick="openOcrScannerModal('shared')" class="px-btn px-btn-gold-soft px-2 py-0.5 text-[11px] font-bold" title="擷取畫面更新公用保管箱">掃描保管箱</button>
             </div>
           </div>
           <div id="sharedStorageList" class="max-h-[68vh] overflow-y-auto pr-0.5"></div>
@@ -232,10 +232,10 @@
         <!-- 角色背包 -->
         <div class="px-window p-3 space-y-2">
           <div class="flex items-center justify-between gap-2 border-b-2 border-line pb-1.5">
-            <h2 class="text-sm font-extrabold flex items-center gap-1.5 shrink-0">🎒 角色背包</h2>
+            <h2 class="text-sm font-extrabold flex items-center gap-1.5 shrink-0">角色背包</h2>
             <div class="flex items-center gap-1.5 min-w-0">
               <select id="invCharSelect" aria-label="切換背包檢視角色" onchange="selectCharacter(this.value)" class="px-2 py-1 text-xs font-bold px-input max-w-[150px]"></select>
-              <button type="button" onclick="openOcrScannerForChar()" class="px-btn px-btn-gold-soft px-2 py-0.5 text-[11px] font-bold shrink-0" title="擷取畫面更新當前角色背包">📸 掃描背包</button>
+              <button type="button" onclick="openOcrScannerForChar()" class="px-btn px-btn-gold-soft px-2 py-0.5 text-[11px] font-bold shrink-0" title="擷取畫面更新當前角色背包">掃描背包</button>
             </div>
           </div>
           <div id="charBackpackList" class="max-h-[68vh] overflow-y-auto pr-0.5"></div>
@@ -254,16 +254,16 @@
   <!-- 手機版（<640px）底部固定單手拇指導覽列 -->
   <nav class="sm:hidden fixed bottom-0 inset-x-0 z-30 px-bottom-nav grid grid-cols-4 gap-1 p-1.5" aria-label="手機主導覽">
     <button type="button" onclick="switchMainTab('single')" data-main-tab="single" class="main-nav-tab py-2 px-1 text-xs px-nav-tab truncate">
-      👤 單角
+      單角
     </button>
     <button type="button" onclick="switchMainTab('matrix')" data-main-tab="matrix" class="main-nav-tab py-2 px-1 text-xs px-nav-tab truncate">
-      📊 矩陣
+      矩陣
     </button>
     <button type="button" onclick="switchMainTab('inventory')" data-main-tab="inventory" class="main-nav-tab py-2 px-1 text-xs px-nav-tab truncate">
-      🎒 倉庫
+      倉庫
     </button>
     <a href="./runes.html" class="py-2 px-1 text-center text-xs px-nav-tab truncate">
-      🔮 符文
+      符文
     </a>
   </nav>
 
@@ -275,7 +275,7 @@
   <div id="charModal" role="dialog" aria-modal="true" aria-labelledby="charModalTitle" class="hidden fixed inset-0 z-50 px-modal-backdrop flex items-center justify-center p-3">
     <div class="px-modal-shell w-full max-w-xl max-h-[88vh] flex flex-col">
       <div class="px-4 py-3 px-modal-header flex items-center justify-between">
-        <h3 id="charModalTitle" class="text-sm sm:text-base font-extrabold">👥 角色與職業管理（跨頁同步）</h3>
+        <h3 id="charModalTitle" class="text-sm sm:text-base font-extrabold">角色與職業管理（跨頁同步）</h3>
         <button type="button" onclick="closeModal('charModal')" aria-label="關閉角色視窗" class="px-btn px-btn-neutral w-8 h-8 font-bold">✕</button>
       </div>
       <div class="p-4 overflow-y-auto space-y-4">
@@ -299,7 +299,7 @@
   <div id="taskModal" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle" class="hidden fixed inset-0 z-50 px-modal-backdrop flex items-center justify-center p-3">
     <div class="px-modal-shell w-full max-w-xl max-h-[90vh] flex flex-col">
       <div class="px-4 py-3 px-modal-header flex items-center justify-between">
-        <h3 id="taskModalTitle" class="text-sm sm:text-base font-extrabold">📝 每日／每週任務管理</h3>
+        <h3 id="taskModalTitle" class="text-sm sm:text-base font-extrabold">每日／每週任務管理</h3>
         <button type="button" onclick="closeModal('taskModal')" aria-label="關閉任務視窗" class="px-btn px-btn-neutral w-8 h-8 font-bold">✕</button>
       </div>
       <div class="p-4 overflow-y-auto space-y-4">
@@ -330,7 +330,7 @@
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
               <label class="inline-flex items-center gap-1.5 text-xs font-bold text-crystal-ink cursor-pointer select-none" title="勾選後全帳號所有角色共用同一份完成進度（例如：採買強化秘藥乳化劑）">
                 <input type="checkbox" id="taskAccountSharedInput" class="px-check" />
-                <span>🌐 全角色共通任務（全帳號共用進度）</span>
+                <span>全角色共通任務（全帳號共用進度）</span>
               </label>
               <label class="inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer select-none">
                 <input type="checkbox" id="taskHiddenInput" class="px-check" />
@@ -343,9 +343,9 @@
         <div class="flex flex-wrap items-center justify-between gap-2 px-1">
           <span class="text-[11px] text-ink-muted">一鍵重排任務清單順序（愛爾琳地區由北至南／同城鎮集中）：</span>
           <div class="flex flex-wrap items-center gap-1">
-            <button type="button" onclick="applyPermanentTaskSort('type_region')" class="px-btn px-btn-neutral px-2 py-1 text-[11px]" title="先排每日、再排每週，同週期內依地區北→南排序">↕ 每日→每週(北→南)</button>
-            <button type="button" onclick="applyPermanentTaskSort('region_asc')" class="px-btn px-btn-neutral px-2 py-1 text-[11px]" title="依愛爾琳地區由北至南排序，同一城鎮的每日與每週任務集中在一起">🗺️ 地區北→南</button>
-            <button type="button" onclick="applyPermanentTaskSort('region_desc')" class="px-btn px-btn-neutral px-2 py-1 text-[11px]" title="依愛爾琳地區由南至北（艾明馬夏→堤爾克那）排序">🗺️ 地區南→北</button>
+            <button type="button" onclick="applyPermanentTaskSort('type_region')" class="px-btn px-btn-neutral px-2 py-1 text-[11px]" title="先排每日、再排每週，同週期內依地區北→南排序">每日→每週(北→南)</button>
+            <button type="button" onclick="applyPermanentTaskSort('region_asc')" class="px-btn px-btn-neutral px-2 py-1 text-[11px]" title="依愛爾琳地區由北至南排序，同一城鎮的每日與每週任務集中在一起">地區北→南</button>
+            <button type="button" onclick="applyPermanentTaskSort('region_desc')" class="px-btn px-btn-neutral px-2 py-1 text-[11px]" title="依愛爾琳地區由南至北（艾明馬夏→堤爾克那）排序">地區南→北</button>
           </div>
         </div>
         <div id="taskModalList" class="space-y-2"></div>
@@ -357,7 +357,7 @@
   <div id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle" class="hidden fixed inset-0 z-50 px-modal-backdrop flex items-center justify-center p-3">
     <div class="px-modal-shell w-full max-w-md">
       <div class="px-4 py-3 px-modal-header flex items-center justify-between">
-        <h3 id="settingsModalTitle" class="text-sm sm:text-base font-extrabold">⚙️ 系統自動重置設定</h3>
+        <h3 id="settingsModalTitle" class="text-sm sm:text-base font-extrabold">系統自動重置設定</h3>
         <button type="button" onclick="closeModal('settingsModal')" aria-label="關閉設定視窗" class="px-btn px-btn-neutral w-8 h-8 font-bold">✕</button>
       </div>
       <div class="p-4 space-y-4 text-xs sm:text-sm">
@@ -392,10 +392,10 @@
           <div class="font-bold">手動測試重置（立即清空對應勾選）</div>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" onclick="manualTestReset('daily')" class="px-btn px-btn-primary-soft py-2 px-3 text-xs">
-              🔄 測試每日重置
+              測試每日重置
             </button>
             <button type="button" onclick="manualTestReset('weekly')" class="px-btn px-btn-gold-soft py-2 px-3 text-xs">
-              🔄 測試每週重置
+              測試每週重置
             </button>
           </div>
           <div id="lastResetInfo" class="text-[11px] text-ink-muted"></div>
@@ -408,24 +408,24 @@
   <div id="transferModal" role="dialog" aria-modal="true" aria-labelledby="transferModalTitle" class="hidden fixed inset-0 z-50 px-modal-backdrop flex items-center justify-center p-3">
     <div class="px-modal-shell w-full max-w-md">
       <div class="px-4 py-3 px-modal-header flex items-center justify-between">
-        <h3 id="transferModalTitle" class="text-sm sm:text-base font-extrabold">🔁 物品快速轉移</h3>
+        <h3 id="transferModalTitle" class="text-sm sm:text-base font-extrabold">物品快速轉移</h3>
         <button type="button" onclick="closeModal('transferModal')" aria-label="關閉轉移視窗" class="px-btn px-btn-neutral w-8 h-8 font-bold">✕</button>
       </div>
       <div class="p-4 space-y-3 text-xs sm:text-sm">
         <input type="hidden" id="transferItemId" />
         <div class="flex items-center gap-2.5 p-2.5 px-slot">
-          <span id="transferItemIcon" class="text-2xl">📦</span>
+          <span id="transferItemIcon" class="inline-flex items-center justify-center w-10 h-10 shrink-0"></span>
           <div>
             <div class="font-bold flex items-center gap-1.5">
               <span id="transferItemName"></span>
-              <span id="transferBoundBadge" class="hidden text-[10px] px-1.5 py-0.5 px-badge px-tone-danger">🔒角色綁定</span>
+              <span id="transferBoundBadge" class="hidden text-[10px] px-1.5 py-0.5 px-badge px-tone-danger">角色綁定</span>
             </div>
             <div id="transferItemCat" class="text-[11px] text-ink-muted"></div>
           </div>
         </div>
 
         <div id="transferBoundWarning" class="hidden p-2.5 px-badge px-tone-danger text-xs w-full">
-          ⚠️ 提醒：此物品在遊戲中通常為「角色綁定」無法存入公用保管箱，僅供手動紀錄調整使用。
+          提醒：此物品在遊戲中通常為「角色綁定」無法存入公用保管箱，僅供手動紀錄調整使用。
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -459,7 +459,7 @@
   <div id="itemModal" role="dialog" aria-modal="true" aria-labelledby="itemModalTitle" class="hidden fixed inset-0 z-50 px-modal-backdrop flex items-center justify-center p-3">
     <div class="px-modal-shell w-full max-w-lg max-h-[88vh] flex flex-col">
       <div class="px-4 py-3 px-modal-header flex items-center justify-between">
-        <h3 id="itemModalTitle" class="text-sm sm:text-base font-extrabold">📦 倉庫物品管理</h3>
+        <h3 id="itemModalTitle" class="text-sm sm:text-base font-extrabold">倉庫物品管理</h3>
         <button type="button" onclick="closeModal('itemModal')" aria-label="關閉物品管理視窗" class="px-btn px-btn-neutral w-8 h-8 font-bold">✕</button>
       </div>
       <div class="p-4 overflow-y-auto space-y-4">
@@ -470,21 +470,21 @@
           </div>
           <input type="hidden" id="editItemId" />
           <div class="flex gap-2">
-            <input type="text" id="itemIconInput" value="📦" aria-label="物品圖示" class="w-12 text-center px-2 py-1.5 text-sm px-input" title="Emoji 圖示" />
+            <input type="text" id="itemIconInput" value="" placeholder="自動" maxlength="2" aria-label="自訂簡碼圖示（留空自動套用實機圖示）" class="w-14 text-center px-2 py-1.5 text-xs font-mono px-input" title="留空自動顯示遊戲實機圖示，自訂物品可填 1~2 字簡碼" />
             <input type="text" id="itemNameInput" placeholder="物品名稱" class="flex-1 px-3 py-1.5 text-xs sm:text-sm px-input" />
           </div>
           <div class="grid grid-cols-2 gap-2">
             <select id="itemCatInput" aria-label="物品分類" class="px-2.5 py-1.5 text-xs px-input">
-              <option value="金屬與礦石">⛏️ 金屬與礦石</option>
-              <option value="木材與原木">🪵 木材與原木</option>
-              <option value="皮革與生皮">🧥 皮革與生皮</option>
-              <option value="布料與絲綢">🧵 布料與絲綢</option>
-              <option value="藥草與蘑菇">🌿 藥草與蘑菇</option>
-              <option value="藥品加工與昆蟲">🧪 藥品加工與昆蟲</option>
-              <option value="農漁食材與調味">🥕 農漁食材與調味</option>
-              <option value="常用換物料理">🍽️ 常用換物料理</option>
-              <option value="魔力石與副本耗材">💎 魔力石與副本耗材</option>
-              <option value="其他">📦 其他</option>
+              <option value="金屬與礦石">金屬與礦石</option>
+              <option value="木材與原木">木材與原木</option>
+              <option value="皮革與生皮">皮革與生皮</option>
+              <option value="布料與絲綢">布料與絲綢</option>
+              <option value="藥草與蘑菇">藥草與蘑菇</option>
+              <option value="藥品加工與昆蟲">藥品加工與昆蟲</option>
+              <option value="農漁食材與調味">農漁食材與調味</option>
+              <option value="常用換物料理">常用換物料理</option>
+              <option value="魔力石與副本耗材">魔力石與副本耗材</option>
+              <option value="其他">其他</option>
             </select>
             <input type="number" id="itemLowStockInput" min="0" value="0" aria-label="低庫存警戒值" placeholder="低庫存警戒值(0不提醒)" class="px-2.5 py-1.5 text-xs px-input" />
           </div>
@@ -499,7 +499,7 @@
         <div class="flex flex-wrap items-center gap-2">
           <input type="text" id="itemModalSearch" aria-label="篩選物品清單" oninput="renderItemModalList()" placeholder="篩選下方清單..." class="flex-1 min-w-[140px] px-3 py-1.5 text-xs px-input" />
           <button type="button" onclick="syncOfficialItems()" class="px-btn px-btn-info px-3 py-1.5 text-xs shrink-0" title="補齊所有官方實際材料且保留現有數量">
-            🔄 補齊官方全材料庫
+            補齊官方全材料庫
           </button>
         </div>
         <div id="itemModalList" class="space-y-1.5"></div>
@@ -547,16 +547,16 @@
         <!-- 維修後一鍵校正區塊 -->
         <div class="p-3 px-slot space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="font-extrabold text-ink">🛠️ 伺服器維修後／地圖預告一鍵校正基準</span>
+            <span class="font-extrabold text-ink">伺服器維修後／地圖預告一鍵校正基準</span>
             <span id="abyssAnchorInfoText" class="text-[11px] font-mono text-ink-muted"></span>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <button type="button" onclick="calibrateAbyssHoleNow('open')" class="px-btn px-btn-primary py-2 px-3 text-xs font-extrabold">
-              🔥 現在剛開洞！（設此刻為開洞起點）
+              現在剛開洞（設此刻為開洞起點）
             </button>
             <button type="button" onclick="calibrateAbyssHoleNow('closed')" class="px-btn px-btn-gold-soft py-2 px-3 text-xs font-extrabold">
-              🏁 剛剛關門！（設此刻起算 36h 後下一場）
+              剛剛關門（設此刻起算 36h 後下一場）
             </button>
           </div>
 
@@ -594,14 +594,14 @@
         <!-- 近期 8 場預估時程表 -->
         <div class="space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="font-extrabold text-ink">📅 近期 8 場預估開洞時程表（同步對照 JST 日本 ／ TST 台灣時間）</span>
+            <span class="font-extrabold text-ink">近期 8 場預估開洞時程表（同步對照 JST 日本 ／ TST 台灣時間）</span>
             <button type="button" onclick="copyAbyssHoleSchedule()" class="px-btn px-btn-neutral px-2.5 py-1 text-[11px] font-bold">
-              📋 複製時程分享
+              複製時程分享
             </button>
           </div>
           <div id="abyssScheduleList" class="space-y-1.5"></div>
           <div class="text-[11px] text-ink-muted leading-relaxed">
-            ⚠️ 提醒：伺服器例行或臨時維護可能重置／偏移紫洞冷卻時間；維護後只要在狩獵場看到提前 1 小時預告，點上方即可一鍵校正並透過雲端同步至所有裝置。
+            提醒：伺服器例行或臨時維護可能重置／偏移紫洞冷卻時間；維護後只要在狩獵場看到提前 1 小時預告，點上方即可一鍵校正並透過雲端同步至所有裝置。
           </div>
         </div>
       </div>
@@ -611,11 +611,12 @@
   <!-- ===================================================================== -->
   <!-- 共用資料與雲端同步模組（支援 file:/// 離線直開與 GitHub Pages 部署）      -->
   <!-- ===================================================================== -->
-  <script src="./js/runes-data.js?v=28"></script>
-  <script src="./js/dashboard-data.js?v=28"></script>
-  <script src="./js/sync.js?v=28"></script>
-  <script src="./js/dashboard-app.js?v=28"></script>
-  <script src="./js/ocr-pretrained-data.js?v=28"></script>
-  <script src="./js/inventory-scanner.js?v=28"></script>
+  <script src="./js/runes-data.js?v=29"></script>
+  <script src="./js/item-icons-data.js?v=29"></script>
+  <script src="./js/dashboard-data.js?v=29"></script>
+  <script src="./js/sync.js?v=29"></script>
+  <script src="./js/dashboard-app.js?v=29"></script>
+  <script src="./js/ocr-pretrained-data.js?v=29"></script>
+  <script src="./js/inventory-scanner.js?v=29"></script>
 </body>
 </html>

@@ -32,17 +32,19 @@
   let countdownTimerId = null;
 
   const TASK_SORT_MODES = [
-    { value: 'type_region', label: '⇅ 排序：每日→每週（北→南）' },
-    { value: 'region_asc', label: '🗺️ 地區排序：北→南（同城集中）' },
-    { value: 'region_desc', label: '🗺️ 地區排序：南→北（艾明→堤村）' },
-    { value: 'uncompleted', label: '⏳ 未完成優先（依地區）' },
-    { value: 'title_asc', label: '🔤 任務名稱排序' },
-    { value: 'custom', label: '✋ 自訂順序（任務管理 ↑↓）' },
+    { value: 'type_region', label: '排序：每日→每週（北→南）' },
+    { value: 'region_asc', label: '地區排序：北→南（同城集中）' },
+    { value: 'region_desc', label: '地區排序：南→北（艾明→堤村）' },
+    { value: 'uncompleted', label: '未完成優先（依地區）' },
+    { value: 'title_asc', label: '任務名稱排序' },
+    { value: 'custom', label: '自訂順序（任務管理 ↑↓）' },
   ];
   const VALID_TASK_SORT_MODES = new Set(TASK_SORT_MODES.map((m) => m.value));
 
   // Shared MabiSync helpers
   const escapeHtml = (s) => window.MabiSync.escapeHtml(s);
+  const renderItemGraphic = (item, sizeCls = 'w-6 h-6') =>
+    DashData.renderItemIcon ? DashData.renderItemIcon(item, sizeCls) : '';
   const showToast = (msg, tone) => window.MabiSync.showToast(msg, tone);
   const openModal = (id) => window.MabiSync.openModal(id);
   const closeModal = (id) => window.MabiSync.closeModal(id);
@@ -70,6 +72,24 @@
     if (!Array.isArray(merged.items) || merged.items.length === 0) {
       merged.items = window.MabiSync.deepClone(DEFAULT_ITEMS);
       merged.migratedOfficialItemsV2_RealOcr = true;
+    }
+
+    if (!merged.migratedOfficialItemsV3_RealIcons210 && Array.isArray(merged.items)) {
+      const existingIds = new Set(merged.items.map((it) => it && it.id));
+      for (const defIt of DEFAULT_ITEMS) {
+        if (!existingIds.has(defIt.id)) {
+          merged.items.push(window.MabiSync.deepClone(defIt));
+          existingIds.add(defIt.id);
+        }
+      }
+      const emojiRe = /[\u{1F000}-\u{1FAFF}\u2600-\u27BF\u2300-\u23FF\u2B50]/u;
+      merged.items.forEach((it) => {
+        if (!it || typeof it !== 'object') return;
+        if (String(it.id || '').startsWith('i_') || emojiRe.test(String(it.icon || ''))) {
+          it.icon = '';
+        }
+      });
+      merged.migratedOfficialItemsV3_RealIcons210 = true;
     } else if (!merged.migratedOfficialItemsV2_RealOcr) {
       const existingIds = new Set(merged.items.map((it) => it && it.id));
       const stem = merged.items.find((it) => it && it.id === 'i_long_stem');
@@ -310,15 +330,15 @@
       if (mBadge && mCd && mWin) {
         if (info.status === 'open') {
           mBadge.className = 'px-2 py-0.5 text-xs font-extrabold px-badge px-tone-danger';
-          mBadge.textContent = '🔥 紫洞現正開放中（15 分鐘內可壓秒進場）';
+          mBadge.textContent = '紫洞現正開放中（15 分鐘內可壓秒進場）';
           mCd.textContent = `剩餘 ${formatDurationCompact(info.remainMs, false)} 關閉入口`;
         } else if (info.status === 'notice') {
           mBadge.className = 'px-2 py-0.5 text-xs font-extrabold px-badge px-tone-gold';
-          mBadge.textContent = '🔔 狩獵場地圖預告中（1 小時內開洞）';
+          mBadge.textContent = '狩獵場地圖預告中（1 小時內開洞）';
           mCd.textContent = `倒數 ${formatDurationCompact(info.remainMs, false)} 開啟`;
         } else {
           mBadge.className = 'px-2 py-0.5 text-xs font-extrabold px-badge px-tone-teal';
-          mBadge.textContent = '⏳ 冷卻中';
+          mBadge.textContent = '冷卻中';
           mCd.textContent = `倒數 ${formatDurationCompact(info.remainMs, true)} 開啟`;
         }
         const jstWin = formatAbyssWindow(info.startMs, info.endMs, 'Asia/Tokyo', 'JST');
@@ -366,13 +386,13 @@
   }
 
   const WEEKDAY_DUNGEON_SCHEDULE = {
-    0: { dayName: '週日', dungeon: '自選地下城', reward: '🌟 三選一自選獎勵', fullLabel: '今日（週日）：🌟 三選一自選獎勵' },
-    1: { dayName: '週一', dungeon: '閃耀洞穴', reward: '🪙 金幣', fullLabel: '今日（週一）：閃耀洞穴・🪙 金幣' },
-    2: { dayName: '週二', dungeon: '璀璨宅邸', reward: '💎 寶石', fullLabel: '今日（週二）：璀璨宅邸・💎 寶石' },
-    3: { dayName: '週三', dungeon: '燦爛遺跡', reward: '🧪 再燃燒催化劑', fullLabel: '今日（週三）：燦爛遺跡・🧪 再燃燒催化劑' },
-    4: { dayName: '週四', dungeon: '閃耀洞穴', reward: '🪙 金幣', fullLabel: '今日（週四）：閃耀洞穴・🪙 金幣' },
-    5: { dayName: '週五', dungeon: '璀璨宅邸', reward: '💎 寶石', fullLabel: '今日（週五）：璀璨宅邸・💎 寶石' },
-    6: { dayName: '週六', dungeon: '燦爛遺跡', reward: '🧪 再燃燒催化劑', fullLabel: '今日（週六）：燦爛遺跡・🧪 再燃燒催化劑' },
+    0: { dayName: '週日', dungeon: '自選地下城', reward: '三選一自選獎勵', fullLabel: '今日（週日）：三選一自選獎勵' },
+    1: { dayName: '週一', dungeon: '閃耀洞穴', reward: '金幣', fullLabel: '今日（週一）：閃耀洞穴・金幣' },
+    2: { dayName: '週二', dungeon: '璀璨宅邸', reward: '寶石', fullLabel: '今日（週二）：璀璨宅邸・寶石' },
+    3: { dayName: '週三', dungeon: '燦爛遺跡', reward: '再燃燒催化劑', fullLabel: '今日（週三）：燦爛遺跡・再燃燒催化劑' },
+    4: { dayName: '週四', dungeon: '閃耀洞穴', reward: '金幣', fullLabel: '今日（週四）：閃耀洞穴・金幣' },
+    5: { dayName: '週五', dungeon: '璀璨宅邸', reward: '寶石', fullLabel: '今日（週五）：璀璨宅邸・寶石' },
+    6: { dayName: '週六', dungeon: '燦爛遺跡', reward: '再燃燒催化劑', fullLabel: '今日（週六）：燦爛遺跡・再燃燒催化劑' },
   };
 
   function getTodayWeekdayDungeonInfo(settings, now = new Date()) {
@@ -428,7 +448,7 @@
       renderAll();
       const label =
         didResetDaily && didResetWeekly ? '每日與每週清單' : didResetDaily ? '每日清單' : '每週清單';
-      showToast(`⏰ 系統時間已到，已自動刷新${label}！`, 'amber');
+      showToast(`系統時間已到，已自動刷新${label}！`, 'amber');
     }
   }
 
@@ -733,16 +753,16 @@
       const opts = [
         `<option value="all"${
           taskRegionFilter === 'all' ? ' selected' : ''
-        }>📍 全部地區 (${activeDone}/${activeTotal})</option>`,
+        }>全部地區 (${activeDone}/${activeTotal})</option>`,
         ...regions.map((r) => {
           const rActive = r.tasks.filter((t) => isTaskActiveForChar(cid, t));
           const rDone = rActive.filter((t) => isTaskChecked(cid, t)).length;
-          const prefix = r.isTown ? '🗺️' : '⚔️';
+          
           const countText =
             rActive.length > 0 ? `${rDone}/${rActive.length}` : `0/${r.tasks.length}`;
           return `<option value="${escapeHtml(r.region)}"${
             r.region === taskRegionFilter ? ' selected' : ''
-          }>${prefix} ${escapeHtml(r.region)} (${countText})</option>`;
+          }>${escapeHtml(r.region)} (${countText})</option>`;
         }),
       ];
       singleSel.innerHTML = opts.join('');
@@ -755,13 +775,13 @@
       const opts = [
         `<option value="all"${
           taskRegionFilter === 'all' ? ' selected' : ''
-        }>📍 全部地區 (${visibleTotal})</option>`,
+        }>全部地區 (${visibleTotal})</option>`,
         ...regions.map((r) => {
           const rVis = r.tasks.filter((t) => !t.hidden || showIgnoredTasks).length;
-          const prefix = r.isTown ? '🗺️' : '⚔️';
+          
           return `<option value="${escapeHtml(r.region)}"${
             r.region === taskRegionFilter ? ' selected' : ''
-          }>${prefix} ${escapeHtml(r.region)} (${rVis})</option>`;
+          }>${escapeHtml(r.region)} (${rVis})</option>`;
         }),
       ];
       matrixSel.innerHTML = opts.join('');
@@ -985,7 +1005,7 @@
       btn.setAttribute('aria-pressed', String(isAct));
       if (fKey === 'shared') {
         btn.textContent =
-          activeShared.length > 0 ? `🌐 共通 (${sharedDone}/${activeShared.length})` : '🌐 共通';
+          activeShared.length > 0 ? `共通 (${sharedDone}/${activeShared.length})` : '共通';
       }
     });
   }
@@ -1246,7 +1266,7 @@
           const dPct = p.dailyPct;
           const wPct = p.weeklyPct;
           return `
-            <button type="button" aria-pressed="${isSelected}" onclick="selectCharacter('${c.id}')" class="snap-start shrink-0 w-44 sm:w-48 text-left p-2.5 px-card ${
+            <button type="button" aria-pressed="${isSelected}" onclick="selectCharacter('${c.id}')" class="shrink-0 w-44 sm:w-48 text-left p-2.5 px-card ${
               isSelected ? 'px-card-active' : ''
             }">
               <div class="flex items-center justify-between gap-1">
@@ -1300,8 +1320,8 @@
           showIgnoredTasks ? 'px-btn-gold-soft' : 'px-btn-neutral text-ink-sub'
         } px-2.5 py-1 text-xs font-bold`;
         btnIgnored.textContent = showIgnoredTasks
-          ? `👁️ 收合已忽略 (${inactiveInFilter.length})`
-          : `🙈 已忽略 (${inactiveInFilter.length})`;
+          ? `收合已忽略 (${inactiveInFilter.length})`
+          : `已忽略 (${inactiveInFilter.length})`;
       } else {
         btnIgnored.classList.add('hidden');
       }
@@ -1321,11 +1341,11 @@
     if (filtered.length === 0) {
       const ignoredHintHtml =
         inactiveInFilter.length > 0 && !showIgnoredTasks
-          ? `<div class="mt-2.5"><button type="button" onclick="toggleShowIgnoredTasks()" class="px-btn px-btn-neutral px-3 py-1 text-xs font-bold">🙈 檢視已忽略／隱藏任務 (${inactiveInFilter.length})</button></div>`
+          ? `<div class="mt-2.5"><button type="button" onclick="toggleShowIgnoredTasks()" class="px-btn px-btn-neutral px-3 py-1 text-xs font-bold">檢視已忽略／隱藏任務 (${inactiveInFilter.length})</button></div>`
           : '';
       listEl.innerHTML = `
         <div class="px-window p-8 text-center text-xs sm:text-sm text-ink-muted">
-          <div>🎉 此分類／地區有效任務已全數完成（或尚無任務）！</div>
+          <div>此分類／地區有效任務已全數完成（或尚無任務）</div>
           ${ignoredHintHtml}
         </div>
       `;
@@ -1347,7 +1367,7 @@
         );
         const regDoneCount = regActiveTasks.filter((rt) => isTaskChecked(cid, rt)).length;
         const allRegDone = regActiveTasks.length > 0 && regDoneCount >= regActiveTasks.length;
-        const regIcon = regInfo.isTown ? '🗺️' : '⚔️';
+        
         const quickCheckBtnHtml =
           regActiveTasks.length > 0 && !allRegDone
             ? `<button type="button" onclick="checkRegionForSelectedChar('${escapeHtml(
@@ -1360,7 +1380,6 @@
             htmlChunks.length > 0 ? 'mt-3' : ''
           }">
             <div class="flex items-center gap-1.5 min-w-0">
-              <span>${regIcon}</span>
               <span class="text-ink truncate">${escapeHtml(regInfo.region)}</span>
               <span class="text-[11px] font-mono ${
                 allRegDone ? 'text-mana-ink' : 'text-ink-muted'
@@ -1377,10 +1396,10 @@
       const regionPillHtml = regInfo.isTown
         ? `<span class="text-[10px] px-1.5 py-0.5 shrink-0 px-badge px-tone-neutral" title="所屬地區：${escapeHtml(
             regInfo.region
-          )}">📍 ${escapeHtml(regInfo.region)}</span>`
+          )}">${escapeHtml(regInfo.region)}</span>`
         : '';
       const sharedBadgeHtml = isShared
-        ? `<span class="text-[10px] px-1.5 py-0.5 shrink-0 px-badge px-tone-info" title="全帳號共用進度：任一角色完成即全角色同步完成">🌐 全角共通</span>`
+        ? `<span class="text-[10px] px-1.5 py-0.5 shrink-0 px-badge px-tone-info" title="全帳號共用進度：任一角色完成即全角色同步完成">全角共通</span>`
         : '';
       const taskIconHtml = DashData.renderTaskIcon
         ? DashData.renderTaskIcon(t, 'w-[18px] h-[18px]')
@@ -1394,8 +1413,8 @@
 
       if (globallyHidden || charIgnored) {
         const ignoreBadgeHtml = globallyHidden
-          ? `<span class="text-[10px] px-1.5 py-0.5 shrink-0 px-badge px-tone-danger">🚫 全角色隱藏</span>`
-          : `<span class="text-[10px] px-1.5 py-0.5 shrink-0 px-badge px-tone-neutral">🙈 本角已忽略</span>`;
+          ? `<span class="text-[10px] px-1.5 py-0.5 shrink-0 px-badge px-tone-danger">全角色隱藏</span>`
+          : `<span class="text-[10px] px-1.5 py-0.5 shrink-0 px-badge px-tone-neutral">本角已忽略</span>`;
         const restoreBtnHtml = globallyHidden
           ? `<button type="button" onclick="event.stopPropagation(); toggleTaskGlobalHidden('${t.id}')" class="px-btn px-btn-info px-2.5 py-1 text-xs font-bold shrink-0" title="恢復所有角色顯示此任務">↩ 全角恢復</button>`
           : `<button type="button" onclick="event.stopPropagation(); toggleCharTaskIgnore('${cid}', '${t.id}')" class="px-btn px-btn-primary-soft px-2.5 py-1 text-xs font-bold shrink-0" title="恢復目前角色顯示此任務">↩ 恢復</button>`;
@@ -1413,7 +1432,7 @@
                 ${ignoreBadgeHtml}
                 ${weekdayBadgeHtml}
               </div>
-              ${t.npc ? `<div class="text-xs text-ink-muted mt-1">📍 ${escapeHtml(t.npc)}</div>` : ''}
+              ${t.npc ? `<div class="text-xs text-ink-muted mt-1">${escapeHtml(t.npc)}</div>` : ''}
               ${t.content ? `<div class="text-xs text-ink-sub mt-0.5">${escapeHtml(t.content)}</div>` : ''}
             </div>
             <div class="flex items-center gap-1 shrink-0">
@@ -1458,8 +1477,8 @@
         : '';
 
       const ignoreOrHideBtnHtml = isShared
-        ? `<button type="button" onclick="event.stopPropagation(); toggleTaskGlobalHidden('${t.id}')" aria-label="全角色隱藏共通任務 ${escapeHtml(t.title)}" class="px-btn px-btn-neutral px-2 py-1 text-xs text-ink-muted hover:text-ink" title="全角色隱藏此共通任務（不計入進度，可隨時恢復）">🚫</button>`
-        : `<button type="button" onclick="event.stopPropagation(); toggleCharTaskIgnore('${cid}', '${t.id}')" aria-label="對此角色忽略任務 ${escapeHtml(t.title)}" class="px-btn px-btn-neutral px-2 py-1 text-xs text-ink-muted hover:text-ink" title="對此角色忽略／隱藏（不計入本角進度，不影響其他角色）">🙈</button>`;
+        ? `<button type="button" onclick="event.stopPropagation(); toggleTaskGlobalHidden('${t.id}')" aria-label="全角色隱藏共通任務 ${escapeHtml(t.title)}" class="px-btn px-btn-neutral px-2 py-1 text-xs text-ink-muted hover:text-ink" title="全角色隱藏此共通任務（不計入進度，可隨時恢復）">隱藏</button>`
+        : `<button type="button" onclick="event.stopPropagation(); toggleCharTaskIgnore('${cid}', '${t.id}')" aria-label="對此角色忽略任務 ${escapeHtml(t.title)}" class="px-btn px-btn-neutral px-2 py-1 text-xs text-ink-muted hover:text-ink" title="對此角色忽略／隱藏（不計入本角進度，不影響其他角色）">忽略</button>`;
 
       htmlChunks.push(`
         <div role="checkbox" tabindex="0" aria-checked="${done ? 'true' : isMulti && count > 0 ? 'mixed' : 'false'}" onclick="handleTaskRowClick('${cid}', '${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleTaskRowClick('${cid}','${t.id}');}" class="cursor-pointer select-none p-3 sm:p-3.5 flex items-start gap-3 ${
@@ -1490,7 +1509,7 @@
               ${countBadgeHtml}
               ${weekdayBadgeHtml}
             </div>
-            ${t.npc ? `<div class="text-xs text-ink-sub mt-1">📍 ${escapeHtml(t.npc)}</div>` : ''}
+            ${t.npc ? `<div class="text-xs text-ink-sub mt-1">${escapeHtml(t.npc)}</div>` : ''}
             ${t.content ? `<div class="text-xs text-ink mt-0.5">${escapeHtml(t.content)}</div>` : ''}
             ${multiControlsHtml}
           </div>
@@ -1549,8 +1568,8 @@
           showIgnoredTasks ? 'px-btn-gold-soft' : 'px-btn-neutral text-ink-sub'
         } px-2.5 py-1 text-xs font-bold`;
         btnMatHidden.textContent = showIgnoredTasks
-          ? `👁️ 收合全角隱藏 (${globalHiddenInFilter.length})`
-          : `🚫 全角隱藏 (${globalHiddenInFilter.length})`;
+          ? `收合全角隱藏 (${globalHiddenInFilter.length})`
+          : `全角隱藏 (${globalHiddenInFilter.length})`;
       } else {
         btnMatHidden.classList.add('hidden');
       }
@@ -1574,11 +1593,11 @@
       if (showRegionHeaders && regInfo.region !== lastMatrixRegion) {
         lastMatrixRegion = regInfo.region;
         const regCount = filtered.filter((rt) => getTaskRegion(rt) === regInfo.region).length;
-        const regIcon = regInfo.isTown ? '🗺️' : '⚔️';
+        
         rowChunks.push(`
           <tr class="bg-elevated border-y-2 border-line">
             <td colspan="${state.characters.length + 1}" class="px-3 py-1.5 text-xs font-extrabold text-ink">
-              ${regIcon} ${escapeHtml(regInfo.region)} <span class="text-[11px] font-mono text-ink-muted font-normal">（共 ${regCount} 項）</span>
+              ${escapeHtml(regInfo.region)} <span class="text-[11px] font-mono text-ink-muted font-normal">（共 ${regCount} 項）</span>
             </td>
           </tr>
         `);
@@ -1592,7 +1611,7 @@
       const noteTriggerHtml = renderTaskNoteTrigger(t);
       const badgeCls = isDaily ? 'px-badge px-tone-primary' : 'px-badge px-tone-gold';
       const sharedBadgeHtml = isShared
-        ? `<span class="text-[10px] px-1.5 shrink-0 px-badge px-tone-info" title="全角色共通任務">🌐 共通</span>`
+        ? `<span class="text-[10px] px-1.5 shrink-0 px-badge px-tone-info" title="全角色共通任務">共通</span>`
         : '';
       const taskIconHtml = DashData.renderTaskIcon
         ? DashData.renderTaskIcon(t, 'w-4 h-4')
@@ -1604,7 +1623,7 @@
         ? `<span class="text-[10px] px-1 shrink-0 font-mono px-badge px-tone-info">共${max}次</span>`
         : '';
       const hiddenBadgeHtml = globallyHidden
-        ? `<button type="button" onclick="toggleTaskGlobalHidden('${t.id}')" class="text-[10px] px-1.5 py-0.5 shrink-0 px-btn px-btn-info font-bold" title="點擊恢復全角色顯示">🚫 全角隱藏・點此恢復</button>`
+        ? `<button type="button" onclick="toggleTaskGlobalHidden('${t.id}')" class="text-[10px] px-1.5 py-0.5 shrink-0 px-btn px-btn-info font-bold" title="點擊恢復全角色顯示">全角隱藏・點此恢復</button>`
         : '';
 
       let cellsHtml = '';
@@ -1618,7 +1637,7 @@
             cellsHtml = `
               <td colspan="${state.characters.length}" class="px-2.5 py-2 text-center px-matrix-shared-cell">
                 <div class="inline-flex items-center gap-1.5">
-                  <span class="text-[11px] font-bold text-crystal-ink mr-0.5">🌐 全角共用</span>
+                  <span class="text-[11px] font-bold text-crystal-ink mr-0.5">全角共用</span>
                   <button type="button" aria-label="減少全角色共通 ${escapeHtml(t.title)} 1 次" onclick="adjustTaskCount('${ACCOUNT_CHECK_KEY}', '${t.id}', -1)" ${count <= 0 ? 'disabled' : ''} class="px-btn px-btn-neutral w-7 h-8 text-xs font-mono font-extrabold">−</button>
                   <span class="inline-flex items-center justify-center px-2.5 h-8 min-w-[62px] text-xs font-mono font-extrabold ${
                     done ? 'px-badge px-tone-primary' : count > 0 ? 'px-badge px-tone-gold' : 'px-slot text-ink-muted'
@@ -1633,7 +1652,7 @@
                 <button type="button" aria-label="全角色共通 ${escapeHtml(t.title)}" aria-pressed="${done}" onclick="toggleCheck('${ACCOUNT_CHECK_KEY}', '${t.id}')" class="px-btn ${
                   done ? 'px-btn-primary' : 'px-btn-info-soft'
                 } w-full max-w-md mx-auto py-1.5 px-3 text-xs font-extrabold inline-flex items-center justify-center gap-1.5">
-                  <span>${done ? '✓ 全角色共通已完成（點擊取消）' : '🌐 全角色共通・任一角完成點此勾選'}</span>
+                  <span>${done ? '✓ 全角色共通已完成（點擊取消）' : '全角色共通・任一角完成點此勾選'}</span>
                 </button>
               </td>
             `;
@@ -1796,10 +1815,10 @@
         isLow ? 'px-badge px-tone-warn w-full my-1' : 'px-row-item'
       }">
         <div class="flex items-center gap-2 min-w-0 flex-1">
-          <span class="text-base shrink-0">${escapeHtml(item.icon || '📦')}</span>
+          ${renderItemGraphic(item, 'w-7 h-7')}
           <div class="min-w-0 flex items-center gap-1.5 flex-wrap">
             <span class="text-xs font-extrabold text-ink truncate">${escapeHtml(item.name)}</span>
-            ${item.bound ? '<span class="text-[10px] px-1 px-badge px-tone-danger" title="角色綁定">🔒</span>' : ''}
+            ${item.bound ? '<span class="text-[10px] px-1 px-badge px-tone-danger" title="角色綁定">綁定</span>' : ''}
             ${isLow ? `<span class="text-[10px] px-1 px-badge px-tone-warn">低於 ${item.lowStockAlert}</span>` : ''}
           </div>
         </div>
@@ -1810,7 +1829,7 @@
           <input type="number" min="0" aria-label="${escapeHtml(item.name)} 數量" value="${count}" onchange="setItemCount('${locKey}', '${item.id}', this.value)" class="w-13 sm:w-14 text-center py-0.5 text-xs font-mono font-extrabold px-input" />
           <button type="button" onclick="adjustItemCount('${locKey}', '${item.id}', 1)" class="px-btn px-btn-neutral w-6 py-0.5 text-xs">+</button>
           <button type="button" onclick="adjustItemCount('${locKey}', '${item.id}', 10)" class="px-btn px-btn-neutral px-1.5 py-0.5 text-[11px]">+10</button>
-          <button type="button" onclick="openTransferModal('${item.id}', '${locKey}')" aria-label="轉移 ${escapeHtml(item.name)}" class="px-btn px-btn-info-soft px-1.5 py-0.5 text-xs" title="快速轉移">🔁</button>
+          <button type="button" onclick="openTransferModal('${item.id}', '${locKey}')" aria-label="轉移 ${escapeHtml(item.name)}" class="px-btn px-btn-info-soft px-1.5 py-0.5 text-xs" title="快速轉移">轉移</button>
         </div>
       </div>
     `;
@@ -1844,7 +1863,7 @@
     ).length;
     const lowBadge = document.getElementById('sharedLowStockCount');
     if (lowCount > 0) {
-      lowBadge.textContent = `⚠️ ${lowCount} 低庫存`;
+      lowBadge.textContent = `${lowCount} 項低庫存`;
       lowBadge.classList.remove('hidden');
     } else {
       lowBadge.classList.add('hidden');
@@ -1852,15 +1871,19 @@
 
     // Single-row horizontal scrollable category pills
     const catBar = document.getElementById('invCategoryBar');
-    const allCats = [{ key: 'all', icon: '🗂️', label: '全部' }, ...ITEM_CATEGORIES];
+    const allCats = [{ key: 'all', label: '全部' }, ...ITEM_CATEGORIES];
     catBar.innerHTML = allCats
       .map((c) => {
         const isAct = invCategory === c.key;
+        const catIconHtml =
+          c.key !== 'all' && DashData.renderCategoryIcon
+            ? DashData.renderCategoryIcon(c.key, 'w-4 h-4')
+            : '';
         return `
           <button type="button" aria-pressed="${isAct}" onclick="setInvCategory('${c.key}')" class="px-btn ${
             isAct ? 'px-btn-primary' : 'px-btn-neutral'
-          } px-2.5 py-1 text-[11px] shrink-0">
-            ${c.icon} ${c.label}
+          } px-2.5 py-1 text-[11px] shrink-0 inline-flex items-center gap-1.5">
+            ${catIconHtml}<span>${escapeHtml(c.label)}</span>
           </button>
         `;
       })
@@ -1901,23 +1924,31 @@
       }
       const gridItems = getFilteredItemsForInventory(invNonZeroOnly ? invGridTarget : null);
       const locs = [
-        { key: 'shared', label: '🏦 公用保管箱' },
-        ...state.characters.map((c) => ({ key: c.id, label: `🎒 ${c.name}` })),
+        { key: 'shared', label: '公用保管箱', cls: null },
+        ...state.characters.map((c) => ({
+          key: c.id,
+          label: c.name,
+          cls: window.MabiRunesData?.findClassById(c.classId || 'warrior') || null,
+        })),
       ];
       const totalStackCount = gridItems.filter((item) => getItemCount(invGridTarget, item.id) > 0).length;
 
       document.getElementById('invGridContainer').innerHTML = `
         <div class="px-window p-3.5 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-line pb-2.5">
-            <div class="flex flex-wrap items-center gap-1.5">
+            <div id="invGridLocStrip" data-char-strip="true" class="flex items-center gap-1.5 overflow-x-auto pb-0.5 px-hscroll max-w-full">
               ${locs
-                .map(
-                  (loc) => `
+                .map((loc) => {
+                  const clsIconHtml =
+                    loc.cls && window.MabiRunesData?.renderClassIcon
+                      ? window.MabiRunesData.renderClassIcon(loc.cls, 'w-3.5 h-3.5')
+                      : '';
+                  return `
                 <button type="button" aria-pressed="${invGridTarget === loc.key}" onclick="setInvGridTarget('${loc.key}')" class="px-btn ${
-                  invGridTarget === loc.key ? 'px-btn-primary' : 'px-btn-neutral'
-                } px-3 py-1.5 text-xs">${escapeHtml(loc.label)}</button>
-              `
-                )
+                    invGridTarget === loc.key ? 'px-btn-primary' : 'px-btn-neutral'
+                  } px-3 py-1.5 text-xs shrink-0 inline-flex items-center gap-1.5">${clsIconHtml}<span>${escapeHtml(loc.label)}</span></button>
+              `;
+                })
                 .join('')}
             </div>
             <div class="flex items-center gap-2">
@@ -1925,7 +1956,7 @@
                 有庫存種類：<strong class="text-mana-ink">${totalStackCount}</strong> / ${gridItems.length}
               </div>
               <button type="button" onclick="openOcrScannerModal('${invGridTarget}')" class="px-btn px-btn-gold-soft px-2.5 py-1 text-xs font-bold">
-                📸 掃描此倉
+                掃描此倉
               </button>
             </div>
           </div>
@@ -1948,11 +1979,11 @@
                         ? 'px-card px-card-active'
                         : 'px-slot opacity-85'
                     }">
-                      <div class="flex items-start justify-between gap-1">
-                        <span class="text-2xl leading-none">${escapeHtml(item.icon || '📦')}</span>
-                        <span class="text-[9px] px-1.5 py-0.5 px-badge ${
+                      <div class="relative flex items-center justify-center pt-1 pb-0.5">
+                        ${renderItemGraphic(item, 'w-11 h-11')}
+                        <span class="absolute top-0 right-0 text-[9px] px-1.5 py-0.5 px-badge ${
                           item.bound ? 'px-tone-danger' : 'px-tone-primary'
-                        }">${item.bound ? '🔒綁' : '倉'}</span>
+                        }">${item.bound ? '綁' : '倉'}</span>
                       </div>
                       <div class="text-[11px] font-bold text-ink leading-tight line-clamp-2 min-h-[28px]">${escapeHtml(item.name)}</div>
                       <div class="flex items-center gap-1">
@@ -1961,7 +1992,7 @@
                         <button type="button" onclick="adjustItemCount('${invGridTarget}', '${item.id}', 1)" class="px-btn px-btn-neutral w-6 h-6 text-xs shrink-0">+</button>
                       </div>
                       <button type="button" onclick="openTransferModal('${item.id}', '${invGridTarget}')" class="px-btn px-btn-info-soft w-full py-1 text-[10px]">
-                        🔁 轉移
+                        轉移
                       </button>
                     </div>
                   `;
@@ -1983,7 +2014,7 @@
                 <tr>
                   <th class="sticky left-0 z-30 px-table-sticky px-3 py-2.5 font-extrabold min-w-[160px]">材料名稱</th>
                   <th class="px-2.5 py-2.5 text-center font-extrabold text-mana-ink min-w-[80px]">全帳號合計</th>
-                  <th class="px-2.5 py-2.5 text-center font-extrabold min-w-[80px]">🏦 公用倉</th>
+                  <th class="px-2.5 py-2.5 text-center font-extrabold min-w-[80px]">公用倉</th>
                   ${state.characters
                     .map((c) => {
                       const cls = window.MabiRunesData?.findClassById(c.classId || 'warrior');
@@ -2010,8 +2041,7 @@
                           return `
                             <tr class="px-table-row">
                               <td class="sticky left-0 z-10 px-table-sticky px-3 py-2 font-bold">
-                                <span class="mr-1">${escapeHtml(item.icon || '📦')}</span>${escapeHtml(item.name)}
-                                ${item.bound ? '<span class="text-[10px] text-ruby-ink ml-0.5">🔒</span>' : ''}
+                                <span class="inline-flex items-center gap-1.5">${renderItemGraphic(item, 'w-5 h-5')}<span>${escapeHtml(item.name)}</span>${item.bound ? '<span class="text-[10px] px-1 px-badge px-tone-danger">綁</span>' : ''}</span>
                               </td>
                               <td class="px-2.5 py-2 text-center font-mono font-extrabold text-mana-ink">${total}</td>
                               <td class="px-2.5 py-2 text-center font-mono ${sharedCnt > 0 ? 'font-bold text-ink' : 'text-ink-muted'}">${sharedCnt}</td>
@@ -2248,8 +2278,8 @@
     renderAll();
     showToast(
       nextShared
-        ? `🌐 已設為全角色共通任務：「${t.title}」（全帳號共用進度）`
-        : `👤 已改回單一角色獨立任務：「${t.title}」`,
+        ? `已設為全角色共通任務：「${t.title}」（全帳號共用進度）`
+        : `已改回單一角色獨立任務：「${t.title}」`,
       nextShared ? 'teal' : 'slate'
     );
   }
@@ -2446,7 +2476,7 @@
     renderTaskModalList();
     renderAll();
     if (switchedToCustom) {
-      showToast('已調整任務順序（排序模式已自動切為「✋ 自訂順序」）', 'sky');
+      showToast('已調整任務順序（排序模式已自動切為「自訂順序」）', 'sky');
     }
   }
 
@@ -2487,7 +2517,7 @@
           .map((c) => c.name);
         const badgeCls = isDaily ? 'px-badge px-tone-primary' : 'px-badge px-tone-gold';
         const sharedBadgeHtml = isShared
-          ? `<span class="text-[10px] px-1.5 shrink-0 px-badge px-tone-info">🌐 全角共通</span>`
+          ? `<span class="text-[10px] px-1.5 shrink-0 px-badge px-tone-info">全角共通</span>`
           : '';
         const taskIconHtml = DashData.renderTaskIcon
           ? DashData.renderTaskIcon(t, 'w-4 h-4')
@@ -2499,13 +2529,13 @@
           ? `<span class="text-[10px] px-1.5 shrink-0 px-badge px-tone-teal">${escapeHtml(todayDungeon.fullLabel)}</span>`
           : '';
         const globalHiddenBadgeHtml = globallyHidden
-          ? `<span class="text-[10px] px-1.5 shrink-0 px-badge px-tone-danger">🚫 全角已隱藏</span>`
+          ? `<span class="text-[10px] px-1.5 shrink-0 px-badge px-tone-danger">全角已隱藏</span>`
           : '';
         const charIgnoredBadgeHtml =
           ignoredCharNames.length > 0
             ? `<button type="button" onclick="clearTaskCharIgnores('${t.id}')" class="text-[10px] px-1.5 shrink-0 px-badge px-tone-neutral hover:underline" title="已忽略角色：${escapeHtml(
                 ignoredCharNames.join('、')
-              )}（點擊一鍵恢復這些角色的顯示）">🙈 ${ignoredCharNames.length}角忽略 ✕</button>`
+              )}（點擊一鍵恢復這些角色的顯示）">${ignoredCharNames.length}角忽略 ✕</button>`
             : '';
         return `
           <div class="p-2.5 px-slot flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-xs ${
@@ -2534,7 +2564,7 @@
           isShared
             ? '目前為全角色共通任務（點擊改回單角獨立計算）'
             : '點擊設為全角色共通任務（全帳號共用進度）'
-        }">${isShared ? '🌐 共通' : '👤 單角'}</button>
+        }">${isShared ? '共通' : '單角'}</button>
               <button type="button" aria-pressed="${globallyHidden}" onclick="toggleTaskGlobalHidden('${t.id}')" class="px-btn ${
           globallyHidden ? 'px-btn-gold-soft' : 'px-btn-neutral text-ink-sub'
         } px-2 py-1" title="${
@@ -2594,15 +2624,15 @@
     const item = state.items.find((x) => x.id === itemId);
     if (!item) return;
     document.getElementById('transferItemId').value = item.id;
-    document.getElementById('transferItemIcon').textContent = item.icon || '📦';
+    document.getElementById('transferItemIcon').innerHTML = renderItemGraphic(item, 'w-10 h-10');
     document.getElementById('transferItemName').textContent = item.name;
     document.getElementById('transferItemCat').textContent = item.category || '其他';
     document.getElementById('transferBoundBadge').classList.toggle('hidden', !item.bound);
     document.getElementById('transferBoundWarning').classList.toggle('hidden', !item.bound);
 
     const locations = [
-      { key: 'shared', label: '🏦 公用保管箱' },
-      ...state.characters.map((c) => ({ key: c.id, label: `🎒 ${c.name} (${c.tag})` })),
+      { key: 'shared', label: '公用保管箱' },
+      ...state.characters.map((c) => ({ key: c.id, label: `${c.name} (${c.tag})` })),
     ];
     const srcSel = document.getElementById('transferSourceSelect');
     const tgtSel = document.getElementById('transferTargetSelect');
@@ -2664,7 +2694,7 @@
 
   function resetItemForm() {
     document.getElementById('editItemId').value = '';
-    document.getElementById('itemIconInput').value = '📦';
+    document.getElementById('itemIconInput').value = '';
     document.getElementById('itemNameInput').value = '';
     document.getElementById('itemCatInput').value = '金屬與礦石';
     document.getElementById('itemLowStockInput').value = '0';
@@ -2696,7 +2726,7 @@
     const item = state.items.find((x) => x.id === itemId);
     if (!item) return;
     document.getElementById('editItemId').value = item.id;
-    document.getElementById('itemIconInput').value = item.icon || '📦';
+    document.getElementById('itemIconInput').value = item.icon || '';
     document.getElementById('itemNameInput').value = item.name;
     document.getElementById('itemCatInput').value = item.category || '其他';
     document.getElementById('itemLowStockInput').value = item.lowStockAlert || 0;
@@ -2707,7 +2737,7 @@
 
   function saveItemForm() {
     const id = document.getElementById('editItemId').value;
-    const icon = document.getElementById('itemIconInput').value.trim() || '📦';
+    const icon = document.getElementById('itemIconInput').value.trim();
     const name = document.getElementById('itemNameInput').value.trim();
     const category = document.getElementById('itemCatInput').value;
     const lowStockAlert = Math.max(
@@ -2763,9 +2793,9 @@
               (item) => `
           <div class="flex items-center justify-between gap-2 p-2 px-slot text-xs">
             <div class="flex items-center gap-2 min-w-0">
-              <span class="text-base">${escapeHtml(item.icon || '📦')}</span>
+              ${renderItemGraphic(item, 'w-6 h-6')}
               <div class="min-w-0">
-                <div class="font-bold truncate">${escapeHtml(item.name)} ${item.bound ? '<span class="text-[10px] text-ruby-ink">🔒</span>' : ''}</div>
+                <div class="font-bold truncate">${escapeHtml(item.name)} ${item.bound ? '<span class="text-[10px] px-1 px-badge px-tone-danger">綁定</span>' : ''}</div>
                 <div class="text-[10px] text-ink-muted">${escapeHtml(item.category)}・警戒值 ${item.lowStockAlert || 0}</div>
               </div>
             </div>
@@ -2863,12 +2893,12 @@
 
   function classifyAbyssSlotTag(hourNum) {
     if (hourNum >= 1 && hourNum < 7) {
-      return { label: '💤 凌晨場', cls: 'px-tone-neutral' };
+      return { label: '凌晨場', cls: 'px-tone-neutral' };
     }
     if (hourNum >= 18 || hourNum === 0) {
-      return { label: '🔥 晚間黃金場', cls: 'px-tone-gold' };
+      return { label: '晚間黃金場', cls: 'px-tone-gold' };
     }
-    return { label: '☀️ 白天／下午場', cls: 'px-tone-info' };
+    return { label: '白天／下午場', cls: 'px-tone-info' };
   }
 
   function renderAbyssHoleScheduleList(info = computeAbyssHoleState()) {
@@ -2908,9 +2938,9 @@
             : `${jstStr} ｜ ${tstStr}`;
 
         const stateBadgeHtml = isOpenNow
-          ? `<span class="px-1.5 py-0.5 text-[10px] font-extrabold px-badge px-tone-danger">🔥 現正開放</span>`
+          ? `<span class="px-1.5 py-0.5 text-[10px] font-extrabold px-badge px-tone-danger">現正開放</span>`
           : isNoticeNow
-          ? `<span class="px-1.5 py-0.5 text-[10px] font-extrabold px-badge px-tone-gold">🔔 預告中</span>`
+          ? `<span class="px-1.5 py-0.5 text-[10px] font-extrabold px-badge px-tone-gold">預告中</span>`
           : isFirst
           ? `<span class="px-1.5 py-0.5 text-[10px] font-extrabold px-badge px-tone-primary">▶ 下一場</span>`
           : `<span class="px-1.5 py-0.5 text-[10px] font-mono px-badge px-tone-neutral">#${idx + 1}</span>`;
@@ -2987,12 +3017,12 @@
     if (mode === 'closed') {
       applyAbyssHoleAnchorMs(
         nowMinMs - ABYSS_HOLE_OPEN_MS,
-        '🏁 已校正：設剛剛關門（下一場將於 36 小時後開啟）！'
+        '已校正：設剛剛關門（下一場將於 36 小時後開啟）！'
       );
     } else {
       applyAbyssHoleAnchorMs(
         nowMinMs,
-        '🔥 已校正：設此刻為紫洞開啟起點（開放 15 分鐘）！'
+        '已校正：設此刻為紫洞開啟起點（開放 15 分鐘）！'
       );
     }
   }
@@ -3047,7 +3077,7 @@
     const text = lines.join('\n');
     if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(text).then(
-        () => showToast('📋 已複製近期 6 場紫洞時程（可直接貼至公會／Discord）！', 'emerald'),
+        () => showToast('已複製近期 6 場紫洞時程（可直接貼至公會／Discord）！', 'emerald'),
         () => showToast('複製失敗，請手動選取複製', 'rose')
       );
     } else {
