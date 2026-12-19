@@ -894,7 +894,7 @@
           const stats = calcBuildStats(slots, { char: c, classId: cls.id });
           const ownedCount = getCharOwnedSet(c.id).size;
           return `
-            <button type="button" aria-pressed="${isSel}" onclick="RunesApp.selectCharacter('${c.id}')" class="snap-start shrink-0 px-2.5 py-1.5 px-card ${
+            <button type="button" aria-pressed="${isSel}" onclick="RunesApp.selectCharacter('${c.id}')" class="shrink-0 px-2.5 py-1.5 px-card ${
               isSel ? 'px-card-active' : ''
             } flex items-center gap-1.5 text-xs">
               <span class="font-extrabold truncate max-w-[96px]">${isSel ? '▶ ' : ''}${Sync.escapeHtml(c.name)}</span>
@@ -922,7 +922,7 @@
         <button type="button" aria-expanded="${showClassGuide}" onclick="RunesApp.toggleClassGuide()" class="px-btn ${
           showClassGuide ? 'px-btn-info' : 'px-btn-neutral'
         } px-2 py-1 text-xs font-bold" title="檢視本職定位、推薦改造與星光稜晶">
-          💡 <span>養成</span>
+          <span>養成</span>
         </button>
       `;
     }
@@ -1103,9 +1103,9 @@
         <div class="text-[10px] text-ink-sub mt-0.5 truncate">
           ${
             isDup
-              ? '<span class="text-ruby-ink font-bold">⚠ 同名重複（不生效）</span>'
+              ? '<span class="text-ruby-ink font-bold">[重複不生效]</span>'
               : isOffClass
-              ? `<span class="text-ruby-ink font-bold">⚠ 非${Sync.escapeHtml(activeCls.name)}飾品</span>`
+              ? `<span class="text-ruby-ink font-bold">[非${Sync.escapeHtml(activeCls.name)}飾品]</span>`
               : Sync.escapeHtml(formatRuneStatsBrief(r))
           }
         </div>
@@ -1138,7 +1138,7 @@
 
     const drawerSummaryEl = document.getElementById('combatDrawerSummary');
     if (drawerSummaryEl) {
-      drawerSummaryEl.textContent = `${isParty ? '👥組隊' : '👤單人'}・暴率 ${params.baseCritRate}% / 暴傷 ${params.baseCritDmg}%`;
+      drawerSummaryEl.textContent = `${isParty ? '組隊' : '單人'}・暴率 ${params.baseCritRate}% / 暴傷 ${params.baseCritDmg}%`;
     }
 
     const baselineTagEl = document.getElementById('combatBaselineTag');
@@ -1175,7 +1175,7 @@
     const alertEl = document.getElementById('runeConflictAlert');
     if (alertEl) {
       if (alerts.length > 0) {
-        alertEl.innerHTML = alerts.map((a) => `<div>⚠️ ${Sync.escapeHtml(a)}</div>`).join('');
+        alertEl.innerHTML = alerts.map((a) => `<div>[注意] ${Sync.escapeHtml(a)}</div>`).join('');
         alertEl.classList.remove('hidden');
       } else {
         alertEl.classList.add('hidden');
@@ -1215,49 +1215,49 @@
       const upPct = Math.round(stats.awakenUptime * 100);
       if (stats.hasAwakenArmor) {
         synChips.push(
-          `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">✨ 覺醒翻倍 (${upPct}%${
+          `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">覺醒翻倍 (${upPct}%${
             stats.hasBlindProphet ? '・盲眼' : ''
           })</span>`
         );
       } else if (stats.hasBlindProphet) {
         synChips.push(
-          `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">⏱️ 盲眼加速 (${upPct}%)</span>`
+          `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">盲眼加速 (${upPct}%)</span>`
         );
       }
     }
     if (stats.hasSnowMountain && stats.hasIceTrigger) {
       synChips.push(
-        `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">❄️ 雪山冰凍常駐</span>`
+        `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">雪山冰凍常駐</span>`
       );
     }
     if (stats.hasWildfire && stats.hasFireTrigger) {
       synChips.push(
-        `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">🔥 野火灼燒常駐</span>`
+        `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">野火灼燒常駐</span>`
       );
     }
     if (stats.hasIncision && stats.hasBleedTrigger) {
       synChips.push(
-        `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">🩸 切割創傷常駐</span>`
+        `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">切割創傷常駐</span>`
       );
     }
     if (stats.hasPhantom && stats.hasMentalTrigger) {
       synChips.push(
-        `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">🔮 幻影破甲常駐</span>`
+        `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">幻影破甲常駐</span>`
       );
     }
     if (stats.hasCelestialGemini) {
       synChips.push(
-        `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">♊ 雙子雙倍計數</span>`
+        `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">雙子雙倍計數</span>`
       );
     }
     if (stats.hasDefect && stats.hasEternity) {
       synChips.push(
-        `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">🛡️ 永恆消缺陷</span>`
+        `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">永恆消缺陷</span>`
       );
     }
     if (stats.erosionCount > 0 && stats.hasEternalNight) {
       synChips.push(
-        `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">🌙 侵蝕聯動 (${stats.erosionCount}件)</span>`
+        `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">侵蝕聯動 (${stats.erosionCount}件)</span>`
       );
     }
     const synBar = document.getElementById('activeSynergyBar');
@@ -1337,57 +1337,57 @@
 
     if (stats.critOvercap > 0.5) {
       criticalTips.push(
-        `<div class="p-2 px-badge px-tone-danger block w-full font-normal"><strong>⚠️ 暴率溢出 ${stats.critOvercap.toFixed(1)}%：</strong>總暴率達 ${stats.rawCR.toFixed(1)}%，建議改換乘算暴傷或追擊符文。</div>`
+        `<div class="p-2 px-badge px-tone-danger block w-full font-normal"><strong>[警告] 暴率溢出 ${stats.critOvercap.toFixed(1)}%：</strong>總暴率達 ${stats.rawCR.toFixed(1)}%，建議改換乘算暴傷或追擊符文。</div>`
       );
     }
     if (stats.vulnSources.length > 1) {
       criticalTips.push(
-        `<div class="p-2 px-badge px-tone-gold block w-full font-normal"><strong>⚠️ 敵易傷重疊：</strong>${Sync.escapeHtml(
+        `<div class="p-2 px-badge px-tone-gold block w-full font-normal"><strong>[注意] 敵易傷重疊：</strong>${Sync.escapeHtml(
           stats.vulnSources.map((x) => x.name).join('、')
         )} 同類易傷僅取最高值不疊加。</div>`
       );
     }
     if (stats.armorBreakSources.length > 1) {
       criticalTips.push(
-        `<div class="p-2 px-badge px-tone-gold block w-full font-normal"><strong>⚠️ 破甲重疊：</strong>${Sync.escapeHtml(
+        `<div class="p-2 px-badge px-tone-gold block w-full font-normal"><strong>[注意] 破甲重疊：</strong>${Sync.escapeHtml(
           stats.armorBreakSources.map((x) => x.name).join('、')
         )} 防具破壞不重複疊加。</div>`
       );
     }
     if (stats.hasSnowMountain && !stats.hasIceTrigger) {
       criticalTips.push(
-        `<div class="p-2 px-badge px-tone-gold block w-full font-normal"><strong>💡 雪山缺冰凍源：</strong>建議搭配「結晶／迴盪震怒／元素調和」常駐 +16% 追擊。</div>`
+        `<div class="p-2 px-badge px-tone-gold block w-full font-normal"><strong>[提示] 雪山缺冰凍源：</strong>建議搭配「結晶／迴盪震怒／元素調和」常駐 +16% 追擊。</div>`
       );
     }
     if (stats.hasWildfire && !stats.hasFireTrigger) {
       criticalTips.push(
-        `<div class="p-2 px-badge px-tone-gold block w-full font-normal"><strong>💡 野火缺灼燒源：</strong>建議搭配「烈焰／迴盪震怒／元素調和」常駐 +14% 暴率。</div>`
+        `<div class="p-2 px-badge px-tone-gold block w-full font-normal"><strong>[提示] 野火缺灼燒源：</strong>建議搭配「烈焰／迴盪震怒／元素調和」常駐 +14% 暴率。</div>`
       );
     }
     if (stats.hasAwakenArmor && !stats.hasAwakenEmblem) {
       criticalTips.push(
-        `<div class="p-2 px-badge px-tone-gold block w-full font-normal"><strong>💡 覺醒套未觸發：</strong>請搭配具「覺醒」標籤的徽章以啟動翻倍。</div>`
+        `<div class="p-2 px-badge px-tone-gold block w-full font-normal"><strong>[提示] 覺醒套未觸發：</strong>請搭配具「覺醒」標籤的徽章以啟動翻倍。</div>`
       );
     }
 
     secondaryTips.push(
-      `<div class="text-[11px] text-ink-sub"><strong>📉 最易稀釋：${mostDiluted.short}</strong>（目前 ${mostDiluted.mult.toFixed(2)}x，再 +10% 僅提升 +${mostDiluted.gainPer10.toFixed(2)}%）。</div>`
+      `<div class="text-[11px] text-ink-sub"><strong>最易稀釋：${mostDiluted.short}</strong>（目前 ${mostDiluted.mult.toFixed(2)}x，再 +10% 僅提升 +${mostDiluted.gainPer10.toFixed(2)}%）。</div>`
     );
     if (stats.hasDefect && !stats.hasEternity) {
       secondaryTips.push(
-        `<div class="text-[11px] text-ink-sub"><strong>🛡️ 缺陷提醒：</strong>搭配 S1 神話「永恆」或 S2「無形」可消除負面副作用。</div>`
+        `<div class="text-[11px] text-ink-sub"><strong>缺陷提醒：</strong>搭配 S1 神話「永恆」或 S2「無形」可消除負面副作用。</div>`
       );
     }
     if (stats.erosionCount > 0 && !stats.hasEternalNight) {
       secondaryTips.push(
-        `<div class="text-[11px] text-ink-sub"><strong>🌙 侵蝕提示：</strong>搭配徽章「永恆之夜」可提高 2 階翻倍覆蓋率。</div>`
+        `<div class="text-[11px] text-ink-sub"><strong>侵蝕提示：</strong>搭配徽章「永恆之夜」可提高 2 階翻倍覆蓋率。</div>`
       );
     }
 
     document.getElementById('runeDilutionReport').innerHTML = `
       ${criticalTips.join('')}
       <div class="p-2 px-badge px-tone-primary block w-full font-normal">
-        <strong>✅ 優先補強：${bestNext.short}</strong>（目前 ${bestNext.mult.toFixed(2)}x，每 +10% 實質總傷 <strong>+${bestNext.gainPer10.toFixed(2)}%</strong>）
+        <strong>優先補強：${bestNext.short}</strong>（目前 ${bestNext.mult.toFixed(2)}x，每 +10% 實質總傷 <strong>+${bestNext.gainPer10.toFixed(2)}%</strong>）
       </div>
       <details class="px-drawer px-slot">
         <summary class="px-2.5 py-1.5 flex items-center justify-between text-[11px] font-bold text-ink-sub">
@@ -1619,8 +1619,8 @@
                 <span class="text-xs sm:text-sm font-extrabold">${Sync.escapeHtml(rune.name)}</span>
                 <span class="text-[11px] text-ink-muted">${Sync.escapeHtml(rune.krName || '')}</span>
                 ${isCurrent ? '<span class="text-[10px] font-extrabold text-mana-ink">（▶ 目前裝備）</span>' : ''}
-                ${isDup ? '<span class="text-[10px] font-bold text-ruby-ink">⚠ 他格已裝（不疊加）</span>' : ''}
-                ${isRaidConflict ? '<span class="text-[10px] font-bold text-gold-ink">⚠ 團本互斥</span>' : ''}
+                ${isDup ? '<span class="text-[10px] font-bold text-ruby-ink">他格已裝（不疊加）</span>' : ''}
+                ${isRaidConflict ? '<span class="text-[10px] font-bold text-gold-ink">團本互斥</span>' : ''}
               </div>
               <div class="text-[11px] font-bold text-ink mt-1">
                 ${Sync.escapeHtml(formatRuneStatsBrief(rune))}
@@ -1761,7 +1761,7 @@
           .join(' ');
 
         const missingHtml = isComplete
-          ? `<div class="text-[11px] font-bold text-mana-ink">🎉 【${Sync.escapeHtml(
+          ? `<div class="text-[11px] font-bold text-mana-ink">✓ 【${Sync.escapeHtml(
               char.name
             )}】已湊齊全部符文，可直接成型！</div>`
           : `<div class="text-[11px] text-ink-muted leading-snug">缺 ${
@@ -2095,7 +2095,7 @@
     Sync.saveState();
     renderCharacterAndClassBar();
     renderTop3Tab(false);
-    Sync.showToast(`已將「${r.shortName || r.name}」設為 ${char.name} 的 🔒 必帶符文`, 'teal');
+    Sync.showToast(`已將「${r.shortName || r.name}」設為 ${char.name} 的必帶符文`, 'teal');
   }
 
   function clearAllPinnedRunes() {
@@ -2423,7 +2423,7 @@
     if (!cached) {
       outEl.innerHTML = `<div class="text-center py-5 text-xs text-ink-muted">在下方勾選「<strong class="text-ink">${Sync.escapeHtml(
         char.name
-      )}</strong>」目前擁有的符文後，點擊右上角「⚡ 依本角現有符文推薦 Top 3」即可算出最高倍率組合</div>`;
+      )}</strong>」目前擁有的符文後，點擊右上角「依本角現有符文推薦 Top 3」即可算出最高倍率組合</div>`;
       return;
     }
 
@@ -2463,7 +2463,7 @@
           const isPin = pinnedLookup.has(r.id);
           const showSeason = seasonFilter === 'ALL' || r.season !== seasonFilter;
           return `<span class="px-2 py-0.5 text-[11px] font-bold ${rs.badge}">${
-            isPin ? '🔒 ' : ''
+            isPin ? '[必帶] ' : ''
           }[${d.shortLabel}] ${showSeason ? `${r.season} ` : ''}${Sync.escapeHtml(
             r.shortName || r.name
           )}</span>`;
@@ -2516,7 +2516,7 @@
 
     const headerEl = document.getElementById('top3CharHeader');
     if (headerEl) {
-      headerEl.innerHTML = `<span class="inline-flex items-center gap-1.5 flex-wrap"><span>🎒 【${Sync.escapeHtml(
+      headerEl.innerHTML = `<span class="inline-flex items-center gap-1.5 flex-wrap"><span>【${Sync.escapeHtml(
         char.name
       )}】持有推薦（</span>${Data.renderClassIcon(cls, 'w-4 h-4')}<span>${Sync.escapeHtml(
         cls.name
@@ -2525,12 +2525,12 @@
     const badgeEl = document.getElementById('top3CharStatsBadge');
     if (badgeEl) {
       badgeEl.textContent = `持有 ${ownedSet.size}・可用 ${usablePool.length}${
-        activePins.length > 0 ? `・🔒${activePins.length}` : ''
+        activePins.length > 0 ? `・必帶 ${activePins.length}` : ''
       }`;
     }
     const listTitleEl = document.getElementById('ownedChecklistTitle');
     if (listTitleEl) {
-      listTitleEl.textContent = `📋 【${char.name}】持有清單（點右側 🔒 鎖定必帶）`;
+      listTitleEl.textContent = `【${char.name}】持有清單（點右側「必」鎖定必帶）`;
     }
 
     const chkCross = document.getElementById('chkTop3CrossSeason');
@@ -2563,7 +2563,7 @@
           .map(
             (r) => `
               <button type="button" onclick="RunesApp.togglePinnedRune('${r.id}')" class="px-2 py-0.5 text-[11px] font-bold px-badge px-tone-gold" title="點擊解除必帶鎖定">
-                🔒 [${slotShort[r.slot] || r.slot}] ${
+                [必帶] [${slotShort[r.slot] || r.slot}] ${
               r.season !== seasonFilter && seasonFilter !== 'ALL' ? `${r.season} ` : ''
             }${Sync.escapeHtml(r.shortName || r.name)} ✕
               </button>
@@ -2573,7 +2573,7 @@
         pinBarEl.classList.remove('hidden');
         pinBarEl.innerHTML = `
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="font-bold text-gold-ink">🔒 已鎖定 Top 3 必帶：</span>
+            <span class="font-bold text-gold-ink">已鎖定 Top 3 必帶：</span>
             <button type="button" onclick="RunesApp.clearAllPinnedRunes()" class="text-[11px] font-bold text-ruby-ink hover:underline">清空必帶</button>
           </div>
           <div class="flex flex-wrap gap-1.5">${pinChips}</div>
@@ -2608,7 +2608,7 @@
       all: '全部',
       owned: `✓ 已持有 (${ownedApplicableCount})`,
       unowned: '未持有',
-      pinned: `🔒 必帶 (${pinnedApplicableCount})`,
+      pinned: `必帶 (${pinnedApplicableCount})`,
     };
     ['all', 'owned', 'unowned', 'pinned'].forEach((mode) => {
       const btn = document.getElementById(`btnOwnedView_${mode}`);
@@ -2744,7 +2744,7 @@
                                 ? '已鎖定為 Top 3 必帶（點擊解除）'
                                 : '點擊鎖定為 Top 3 必帶符文'
                             }">
-                                  🔒
+                                  必
                                 </button>
                               </span>
                             `;

@@ -143,6 +143,14 @@
     return getCatalogItems().find((it) => it.id === itemId) || null;
   }
 
+
+  function renderScannerItemIcon(item, sizeCls = 'w-4 h-4') {
+    if (window.MabiDashboardData?.renderItemIcon) {
+      return window.MabiDashboardData.renderItemIcon(item, sizeCls);
+    }
+    return '';
+  }
+
   function getExistingCount(locKey, itemId) {
     const st = getHubState();
     if (!st?.inventory) return 0;
@@ -1244,7 +1252,7 @@
   async function runBatchedChineseFallbackOcr(unresolvedIndices, rects, bg, myToken) {
     if (!unresolvedIndices.length || !sourceCanvas) return;
     setStatusBanner(
-      `🔤 正在啟動繁體中文名稱 OCR 辨識新出現的 ${unresolvedIndices.length} 項物品...`,
+      `正在啟動繁體中文名稱 OCR 辨識新出現的 ${unresolvedIndices.length} 項物品...`,
       'amber'
     );
 
@@ -1525,7 +1533,7 @@
     const nonEmpty = currentCells.filter((c) => !c.isEmpty);
     const autoMatched = nonEmpty.filter((c) => c.matchedItemId).length;
     setStatusBanner(
-      `✅ 第 ${capturePageIndex} 頁自動辨識完成（${grid.cols}×${grid.rows} 網格）：偵測 ${
+      `第 ${capturePageIndex} 頁自動辨識完成（${grid.cols}×${grid.rows} 網格）：偵測 ${
         nonEmpty.length
       } 項材料，系統自動認出 ${autoMatched} / ${nonEmpty.length} 項！`,
       autoMatched === nonEmpty.length ? 'emerald' : 'amber'
@@ -1610,7 +1618,7 @@
       if (track) track.addEventListener('ended', () => stopPcWindowStream(true));
 
       updateStreamToolbarUI();
-      toast('🖥️ 已綁定遊戲視窗！捲動倉庫後點「📸 擷取當前頁」即可自動辨識', 'emerald');
+      toast('已綁定遊戲視窗，捲動倉庫後點「擷取當前頁」即可自動辨識', 'emerald');
       setTimeout(() => {
         if (mediaStream) captureFromLiveStream();
       }, 180);
@@ -1623,7 +1631,7 @@
 
   function captureFromLiveStream() {
     if (!mediaStream || !videoEl || !videoEl.videoWidth) {
-      toast('請先點擊「🖥️ 綁定遊戲視窗」或貼上截圖', 'amber');
+      toast('請先點擊「綁定遊戲視窗」或貼上截圖', 'amber');
       return;
     }
     loadSourceFromDrawable(videoEl, videoEl.videoWidth, videoEl.videoHeight, 'window');
@@ -1980,7 +1988,7 @@
         ? '公用保管箱'
         : st.characters?.find((c) => c.id === targetLocation)?.name || '角色背包';
 
-    toast(`✅ 已寫入「${locLabel}」共 ${toCommit.length} 項材料（更新 ${changedCount} 項差異）！`, 'emerald');
+    toast(`已寫入「${locLabel}」共 ${toCommit.length} 項材料（更新 ${changedCount} 項差異）！`, 'emerald');
     window.closeModal?.('ocrScannerModal');
   }
 
@@ -2057,7 +2065,7 @@
       .map(
         (it) => `
         <button type="button" onclick="MabiInventoryScanner.bindCellToItem('${cellId}', '${it.id}')" class="w-full px-2 py-1.5 text-left text-xs font-bold hover:bg-elevated flex items-center justify-between gap-1.5 border-b border-line last:border-b-0">
-          <span class="truncate"><span>${escapeHtml(it.icon || '📦')}</span> ${escapeHtml(it.name)}</span>
+          <span class="truncate inline-flex items-center gap-1.5">${renderScannerItemIcon(it, 'w-4 h-4')}<span>${escapeHtml(it.name)}</span></span>
           <span class="text-[10px] text-ink-muted shrink-0">${escapeHtml(it.category || '')}</span>
         </button>
       `
@@ -2068,8 +2076,8 @@
   function getMatchSourceLabel(src, pct) {
     if (src === 'manual') return '✓ 手動校正';
     if (src === 'memory') return `✓ 自訂記憶 ${pct}%`;
-    if (src === 'cjk-ocr') return `🔤 文字辨識 ${pct}%`;
-    return `⚡ 自動辨識 ${pct}%`;
+    if (src === 'cjk-ocr') return `文字辨識 ${pct}%`;
+    return `自動辨識 ${pct}%`;
   }
 
   function renderCellsListSection() {
@@ -2092,8 +2100,8 @@
         window.MabiOcrPretrained?.PRETRAINED_ITEM_SIGNATURES?.length || 98;
       container.innerHTML = `
         <div class="p-5 text-center text-xs text-ink-muted space-y-2">
-          <div class="font-bold text-ink-sub">✨ 內建 ${pretrainedCount} 項實機材料預訓練圖鑑 ＋ 繁中名稱自動 OCR</div>
-          <div>直接 <kbd class="px-1.5 py-0.5 px-slot font-mono">Win+Shift+S</kbd> 框選保管箱材料後按 <kbd class="px-1.5 py-0.5 px-slot font-mono">Ctrl+V</kbd> 貼上，或點「🖥️ 綁定遊戲視窗」即可<strong>免手動綁定、全自動認出材料與數量</strong>！</div>
+          <div class="font-bold text-ink-sub">內建 ${pretrainedCount} 項實機材料預訓練圖鑑 ＋ 繁中名稱自動 OCR</div>
+          <div>直接 <kbd class="px-1.5 py-0.5 px-slot font-mono">Win+Shift+S</kbd> 框選保管箱材料後按 <kbd class="px-1.5 py-0.5 px-slot font-mono">Ctrl+V</kbd> 貼上，或點「綁定遊戲視窗」即可<strong>免手動綁定、全自動認出材料與數量</strong>！</div>
         </div>
       `;
       return;
@@ -2142,9 +2150,7 @@
                             cell.matchSource,
                             pct
                           )}</span>
-                           <span class="text-xs font-extrabold text-ink truncate">${escapeHtml(
-                             matchedItem.icon || '📦'
-                           )} ${escapeHtml(matchedItem.name)}</span>
+                           <span class="text-xs font-extrabold text-ink truncate inline-flex items-center gap-1.5">${renderScannerItemIcon(matchedItem, 'w-4 h-4')}<span>${escapeHtml(matchedItem.name)}</span></span>
                            <button type="button" onclick="MabiInventoryScanner.unbindCell('${
                              cell.cellId
                            }')" class="text-[10px] font-bold text-ink-muted hover:underline">校正</button>`
@@ -2154,7 +2160,7 @@
                            }')" class="px-btn ${
                             isPickerOpen ? 'px-btn-neutral' : 'px-btn-gold'
                           } px-2 py-0.5 text-[11px] font-extrabold">
-                             ${isPickerOpen ? '收合選單' : '📌 指定材料（記憶後自動認出）'}
+                             ${isPickerOpen ? '收合選單' : '指定材料（記憶後自動認出）'}
                            </button>`
                     }
                   </div>
@@ -2228,10 +2234,10 @@
 
     if (locSelect) {
       const locs = [
-        { key: 'shared', label: '🏦 公用保管箱（全帳號共用）' },
+        { key: 'shared', label: '公用保管箱（全帳號共用）' },
         ...(st.characters || []).map((c) => ({
           key: c.id,
-          label: `🎒 ${c.name} (${c.tag})`,
+          label: `${c.name} (${c.tag})`,
         })),
       ];
       if (targetLocation !== 'shared' && !locs.some((l) => l.key === targetLocation)) {
@@ -2252,7 +2258,7 @@
     const pretrainedCnt = getCatalogItems().length || 205;
     const customCnt = Array.isArray(st.iconSignatures) ? st.iconSignatures.length : 0;
     if (sigCountEl) {
-      sigCountEl.textContent = `🧠 內建 ${pretrainedCnt} ＋ 自訂 ${customCnt}`;
+      sigCountEl.textContent = `圖鑑 ${pretrainedCnt} ＋ 自訂 ${customCnt}`;
     }
 
     const entries = Array.from(stagedItems.values());
@@ -2262,8 +2268,8 @@
       commitBtn.disabled = includedCount === 0;
       commitBtn.textContent =
         includedCount > 0
-          ? `✅ 確認寫入倉庫 (${includedCount} 項)`
-          : '✅ 確認寫入倉庫（貼上或擷取畫面後自動匯入）';
+          ? `確認寫入倉庫 (${includedCount} 項)`
+          : '確認寫入倉庫（貼上或擷取畫面後自動匯入）';
     }
 
     if (!diffArea) return;
@@ -2301,9 +2307,9 @@
                   ? `<img src="${entry.thumbUrl}" alt="" class="w-7 h-8 border border-line object-cover shrink-0" />`
                   : ''
               }
-              <span class="font-extrabold truncate">${escapeHtml(item.icon || '📦')} ${escapeHtml(
+              <span class="font-extrabold truncate inline-flex items-center gap-1.5">${renderScannerItemIcon(item, 'w-5 h-5')}<span>${escapeHtml(
           item.name
-        )}</span>
+        )}</span></span>
               <span class="text-[10px] font-mono text-ink-muted shrink-0">P${entry.lastPageIdx}</span>
             </label>
 
@@ -2338,7 +2344,7 @@
 
     wrap.innerHTML = `
       <div class="flex items-center justify-between pb-1.5 border-b border-line text-xs">
-        <span class="font-extrabold">🧠 預訓練庫：${visualCnt} 項實機圖示 ＋ 全套 ${labelCnt} 項繁中字模｜自訂學習記憶：${
+        <span class="font-extrabold">預訓練庫：${visualCnt} 項實機圖示 ＋ 全套 ${labelCnt} 項繁中字模｜自訂學習記憶：${
       sigs.length
     } 筆</span>
         <button type="button" onclick="MabiInventoryScanner.toggleSignatureManager()" class="text-[11px] font-bold text-ink-muted hover:underline">收合</button>
@@ -2358,9 +2364,7 @@
                             ? `<img src="${s.thumb}" alt="" class="w-6 h-7 border border-line object-cover shrink-0" />`
                             : ''
                         }
-                        <span class="font-bold truncate">${escapeHtml(
-                          item ? `${item.icon || ''} ${item.name}` : s.itemId
-                        )}</span>
+                        <span class="font-bold truncate inline-flex items-center gap-1">${item ? `${renderScannerItemIcon(item, 'w-4 h-4')}<span>${escapeHtml(item.name)}</span>` : escapeHtml(s.itemId)}</span>
                       </div>
                       <button type="button" onclick="MabiInventoryScanner.removeIconSignature('${
                         s.id
@@ -2408,12 +2412,12 @@
       <div class="px-modal-shell w-full max-w-5xl max-h-[92vh] flex flex-col">
         <div class="px-3.5 py-2.5 px-modal-header flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
-            <h3 id="ocrScannerModalTitle" class="text-sm sm:text-base font-extrabold truncate">📸 倉庫實機畫面全自動辨識入庫</h3>
+            <h3 id="ocrScannerModalTitle" class="text-sm sm:text-base font-extrabold truncate">倉庫實機畫面全自動辨識入庫</h3>
             <span class="text-[10px] px-1.5 py-0.5 px-badge px-tone-primary font-bold shrink-0">實機預訓練 OCR</span>
           </div>
           <div class="flex items-center gap-1.5">
             <button type="button" id="ocrSigMemoryCount" onclick="MabiInventoryScanner.toggleSignatureManager()" class="px-btn px-btn-neutral px-2.5 py-1 text-[11px] font-bold" title="檢視預訓練圖鑑與自訂學習記憶">
-              🧠 內建 205 ＋ 自訂 0
+              圖鑑 210 ＋ 自訂 0
             </button>
             <button type="button" onclick="MabiInventoryScanner.closeScannerModal()" aria-label="關閉倉庫辨識視窗" class="px-btn px-btn-neutral w-8 h-8 font-bold">✕</button>
           </div>
@@ -2425,28 +2429,28 @@
           <div class="p-2.5 px-slot flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-1.5">
               <button type="button" id="btnOcrStartStream" onclick="MabiInventoryScanner.startPcWindowStream()" class="px-btn px-btn-primary px-3 py-1.5 text-xs font-extrabold">
-                🖥️ 綁定遊戲視窗 (PC 雙螢幕連拍)
+                綁定遊戲視窗 (PC 雙螢幕連拍)
               </button>
               <button type="button" id="btnOcrSnapStream" onclick="MabiInventoryScanner.captureFromLiveStream()" class="hidden px-btn px-btn-gold px-3.5 py-1.5 text-xs font-extrabold">
-                📸 擷取當前頁並自動辨識
+                擷取當前頁並自動辨識
               </button>
               <button type="button" id="btnOcrStopStream" onclick="MabiInventoryScanner.stopPcWindowStream(true)" class="hidden px-btn px-btn-danger px-2.5 py-1.5 text-xs font-bold">
-                ⏹ 停止串流
+                停止串流
               </button>
 
               <label class="px-btn px-btn-info px-3 py-1.5 text-xs font-bold cursor-pointer">
-                📂 上傳實機截圖
+                上傳實機截圖
                 <input type="file" id="ocrFileInput" accept="image/*" onchange="MabiInventoryScanner.handleFileInputChange(this)" class="hidden" />
               </label>
               <span class="text-[11px] text-ink-sub font-bold px-1.5">或直接按 <kbd class="px-1.5 py-0.5 px-window font-mono text-[10px]">Ctrl+V</kbd> 貼上 <kbd class="px-1.5 py-0.5 px-window font-mono text-[10px]">Win+Shift+S</kbd> 截圖</span>
             </div>
             <button type="button" id="btnOcrRealDemo" onclick="MabiInventoryScanner.loadRealLayoutDemoPage()" class="px-btn px-btn-neutral px-2.5 py-1 text-[11px] font-bold shrink-0" title="載入 7 欄無邊框實機排版範例體驗全自動網格與名稱數字辨識">
-              🧪 試玩 7 欄自動辨識
+              試玩 7 欄自動辨識
             </button>
           </div>
 
           <div id="ocrStatusBanner" class="px-2.5 py-1.5 text-xs font-bold px-slot text-ink-sub">
-            ✨ 已內建 98 項台服實機材料圖示＋文字雙重特徵與黑邊白字字模，貼上保管箱截圖即自動偵測 7 欄網格並直接認出名稱與數量！
+            已內建台服實機材料圖示＋文字雙重特徵與黑邊白字字模，貼上保管箱截圖即自動偵測 7 欄網格並直接認出名稱與數量。
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
@@ -2454,8 +2458,8 @@
             <div class="lg:col-span-5 px-window p-2.5 space-y-2.5 flex flex-col">
               <div id="ocrLiveVideoWrap" class="hidden p-2 px-slot space-y-1.5">
                 <div class="flex items-center justify-between text-[11px] font-bold">
-                  <span class="text-mana-ink">🟢 遊戲視窗即時預覽（捲動好倉庫再點擷取）</span>
-                  <button type="button" onclick="MabiInventoryScanner.captureFromLiveStream()" class="px-btn px-btn-gold px-2 py-0.5 text-[11px] font-extrabold">📸 拍這頁</button>
+                  <span class="text-mana-ink inline-flex items-center gap-1.5"><span class="px-led bg-mana"></span><span>遊戲視窗即時預覽（捲動好倉庫再點擷取）</span></span>
+                  <button type="button" onclick="MabiInventoryScanner.captureFromLiveStream()" class="px-btn px-btn-gold px-2 py-0.5 text-[11px] font-extrabold">拍這頁</button>
                 </div>
                 <video id="ocrLiveVideo" muted playsinline class="w-full max-h-36 object-contain bg-black border border-line"></video>
               </div>
@@ -2463,7 +2467,7 @@
               <div id="ocrDropZone" class="relative flex items-center justify-center min-h-[190px] bg-surface-alt border-2 border-dashed border-line p-1.5 overflow-hidden">
                 <canvas id="ocrPreviewCanvas" class="hidden max-w-full h-auto cursor-crosshair select-none touch-none"></canvas>
                 <div id="ocrCanvasEmptyHint" class="text-center p-4 space-y-1.5 text-xs text-ink-muted">
-                  <div class="text-2xl">📋</div>
+                  <div class="text-xs font-mono font-extrabold px-2 py-1 px-badge px-tone-info inline-block">CTRL + V</div>
                   <div class="font-extrabold text-ink-sub">在此處按 Ctrl+V 貼上保管箱截圖</div>
                   <div class="text-[11px]">（自動偵測 7 欄／任意子截圖列數，免手動對格線、免逐一綁定）</div>
                 </div>
@@ -2471,10 +2475,10 @@
 
               <div class="p-2 px-slot space-y-2 text-xs">
                 <div class="flex flex-wrap items-center justify-between gap-1.5">
-                  <span class="font-extrabold text-ink-sub">📐 自動網格（亦支援手動微調）</span>
+                  <span class="font-extrabold text-ink-sub">自動網格（亦支援手動微調）</span>
                   <div class="flex items-center gap-1">
-                    <button type="button" onclick="MabiInventoryScanner.autoFitFullImageGrid()" class="px-btn px-btn-neutral px-2 py-0.5 text-[11px]">🎯 全圖重掃</button>
-                    <button type="button" onclick="MabiInventoryScanner.autoDetectGridBox()" class="px-btn px-btn-neutral px-2 py-0.5 text-[11px]">🔍 自動偵測</button>
+                    <button type="button" onclick="MabiInventoryScanner.autoFitFullImageGrid()" class="px-btn px-btn-neutral px-2 py-0.5 text-[11px]">全圖重掃</button>
+                    <button type="button" onclick="MabiInventoryScanner.autoDetectGridBox()" class="px-btn px-btn-neutral px-2 py-0.5 text-[11px]">自動偵測</button>
                   </div>
                 </div>
 
@@ -2510,7 +2514,7 @@
             <div class="lg:col-span-7 px-window p-2.5 flex flex-col space-y-2">
               <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-line pb-1.5">
                 <div class="flex items-center gap-2">
-                  <h4 class="text-xs sm:text-sm font-extrabold">🧩 本頁自動辨識結果</h4>
+                  <h4 class="text-xs sm:text-sm font-extrabold">本頁自動辨識結果</h4>
                   <span id="ocrCellsSummaryBadge" class="text-[11px] font-mono font-bold px-2 py-0.5 px-badge px-tone-info">尚無擷取畫面</span>
                 </div>
                 <label class="inline-flex items-center gap-1.5 text-[11px] font-bold cursor-pointer select-none">
@@ -2527,7 +2531,7 @@
           <div class="px-window p-3 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-line pb-2">
               <div class="flex flex-wrap items-center gap-2">
-                <h4 class="text-xs sm:text-sm font-extrabold">📊 入庫差異預覽（確認無誤一鍵寫入）</h4>
+                <h4 class="text-xs sm:text-sm font-extrabold">入庫差異預覽（確認無誤一鍵寫入）</h4>
                 <select id="ocrTargetLocSelect" aria-label="寫入目標倉庫" onchange="MabiInventoryScanner.setTargetLocation(this.value)" class="px-2.5 py-1 text-xs font-bold px-input"></select>
                 <select id="ocrMergePolicySelect" aria-label="跨頁合併策略" onchange="MabiInventoryScanner.setMergePolicy(this.value)" class="px-2.5 py-1 text-xs px-input">
                   <option value="frame_sum_page_latest">翻頁重疊防呆：同頁多組相加・跨頁取最新值（預設）</option>
@@ -2535,7 +2539,7 @@
                 </select>
               </div>
               <button type="button" onclick="MabiInventoryScanner.clearStagingSession()" class="px-btn px-btn-neutral px-2.5 py-1 text-xs">
-                🧹 清空本次暫存
+                清空本次暫存
               </button>
             </div>
 
@@ -2544,7 +2548,7 @@
             <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
               <button type="button" onclick="MabiInventoryScanner.closeScannerModal()" class="px-btn px-btn-neutral px-3.5 py-1.5 text-xs">關閉</button>
               <button type="button" id="btnOcrCommitInventory" onclick="MabiInventoryScanner.commitStagedToInventory()" disabled class="px-btn px-btn-primary px-4 py-1.5 text-xs sm:text-sm font-extrabold disabled:opacity-50">
-                ✅ 確認寫入倉庫
+                確認寫入倉庫
               </button>
             </div>
           </div>

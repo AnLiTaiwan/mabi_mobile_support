@@ -904,6 +904,8 @@ html .px-row-item:hover {
   scrollbar-width: thin;
   scrollbar-color: rgb(var(--c-border-strong) / 0.65) transparent;
   -webkit-overflow-scrolling: touch;
+  scroll-snap-type: none !important;
+  overscroll-behavior-x: contain;
 }
 
 .px-hscroll::-webkit-scrollbar {
@@ -932,6 +934,22 @@ html .px-row-item:hover {
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+  scroll-snap-type: none !important;
+  overscroll-behavior-x: contain;
+}
+
+/* Real In-Game 64x64 Transparent Item Sprites (Warehouse, Grid, Overview, Transfer & OCR) */
+.px-item-icon {
+  display: inline-block;
+  object-fit: contain;
+  flex-shrink: 0;
+  user-select: none;
+  -webkit-user-drag: none;
+  filter: drop-shadow(0 1px 1.5px rgba(10, 14, 22, 0.42));
+}
+
+html:not(.dark) .px-item-icon {
+  filter: drop-shadow(0 1px 1.5px rgba(28, 24, 18, 0.28));
 }
 
 /* Official Mabinogi Mobile Class, Archetype & Activity Silhouette Icons (64x64 White RGBA PNGs)

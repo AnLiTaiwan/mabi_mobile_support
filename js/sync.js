@@ -229,7 +229,7 @@
         <div class="px-modal-shell w-full max-w-md p-4 space-y-3.5">
           <div class="flex items-start justify-between gap-2 border-b-2 border-line pb-2.5">
             <div>
-              <h3 id="cloudConflictModalTitle" class="text-sm sm:text-base font-extrabold font-display tracking-wide text-gold-ink">🛡️ 雲端新版本保護（已攔截舊分頁覆蓋）</h3>
+              <h3 id="cloudConflictModalTitle" class="text-sm sm:text-base font-extrabold font-display tracking-wide text-gold-ink">雲端新版本保護（已攔截舊分頁覆蓋）</h3>
               <p class="text-[11px] text-ink-muted mt-0.5">偵測到其他裝置已更新雲端存檔，系統已自動暫停舊分頁覆蓋。</p>
             </div>
           </div>
@@ -238,11 +238,11 @@
           </p>
           <div class="p-3 px-slot space-y-2 text-xs">
             <div class="space-y-0.5">
-              <div class="font-extrabold text-mana-ink">☁️ 雲端最新存檔（其他裝置）</div>
+              <div class="font-extrabold text-mana-ink">雲端最新存檔（其他裝置）</div>
               <div id="conflictCloudMeta" class="text-[11px] text-ink-sub font-mono"></div>
             </div>
             <div class="border-t border-line pt-2 space-y-0.5">
-              <div class="font-extrabold text-gold-ink">📱 此分頁本機狀態</div>
+              <div class="font-extrabold text-gold-ink">此分頁本機狀態</div>
               <div id="conflictLocalMeta" class="text-[11px] text-ink-sub font-mono"></div>
             </div>
           </div>
@@ -283,7 +283,7 @@
     }
     setSyncStatus(
       'error',
-      `⚠️ 偵測到雲端有其他裝置較新的存檔（${formatTimestampZh(remoteRecord.updatedAt)}），已攔截舊分頁自動覆蓋。`
+      `偵測到雲端有其他裝置較新的存檔（${formatTimestampZh(remoteRecord.updatedAt)}），已攔截舊分頁自動覆蓋。`
     );
     openModal('cloudConflictModal');
   }
@@ -1791,11 +1791,16 @@
   // ===========================================================================
   // Theme Control (Dark Default + Light Toggle)
   // ===========================================================================
+  const THEME_MOON_SVG =
+    '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" shape-rendering="crispEdges" class="w-3.5 h-3.5 inline-block"><path d="M6 2h3v2H7v2H6v4h1v2h2v1h3v1H6v-1H4v-2H3V5h1V3h2V2z"/></svg>';
+  const THEME_SUN_SVG =
+    '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" shape-rendering="crispEdges" class="w-3.5 h-3.5 inline-block"><path d="M7 1h2v2H7V1zm0 12h2v2H7v-2zM1 7h2v2H1V7zm12 0h2v2h-2V7zM3 3h2v2H3V3zm8 0h2v2h-2V3zM3 11h2v2H3v-2zm8 0h2v2h-2v-2zM5 5h6v6H5V5z"/></svg>';
+
   function applyTheme() {
     const isDark = (state?.settings?.theme || 'dark') !== 'light';
     document.documentElement.classList.toggle('dark', isDark);
     const btn = document.getElementById('btnThemeToggle');
-    if (btn) btn.textContent = isDark ? '🌙' : '☀️';
+    if (btn) btn.innerHTML = isDark ? THEME_MOON_SVG : THEME_SUN_SVG;
   }
 
   function toggleTheme() {
@@ -2121,11 +2126,11 @@
     }
     setSyncStatus(
       'synced',
-      `✅ 已載入雲端最新存檔（代碼：${syncConfig.syncId}｜${
+      `已載入雲端最新存檔（代碼：${syncConfig.syncId}｜${
         syncConfig.provider === 'rtdb' ? 'Realtime DB' : 'Firestore'
       }）`
     );
-    showToast('✅ 已載入雲端最新資料，其他裝置的進度已完整保留！', 'emerald');
+    showToast('已載入雲端最新資料，其他裝置的進度已完整保留！', 'emerald');
     return true;
   }
 
@@ -2177,17 +2182,17 @@
         if (outcome === 'pulled') {
           setSyncStatus(
             'synced',
-            `✅ 已從雲端同步最新變更（代碼：${syncConfig.syncId}｜${
+            `已從雲端同步最新變更（代碼：${syncConfig.syncId}｜${
               syncConfig.provider === 'rtdb' ? 'Realtime DB' : 'Firestore'
             }）`
           );
           if (reason !== 'init') {
-            showToast('☁️ 已自動同步其他裝置的最新雲端存檔！', 'sky');
+            showToast('已自動同步其他裝置的最新雲端存檔！', 'sky');
           }
         } else if (outcome !== 'conflict') {
           setSyncStatus(
             'synced',
-            `✅ 雲端已連線同步（代碼：${syncConfig.syncId}｜${
+            `雲端已連線同步（代碼：${syncConfig.syncId}｜${
               syncConfig.provider === 'rtdb' ? 'Realtime DB' : 'Firestore'
             }）`
           );
@@ -2215,21 +2220,21 @@
       initialCloudSyncSettled = true;
       setSyncStatus(
         'offline',
-        '💾 本機離線模式運作中（mabi_mobile_hub_v1）。貼上自備免費 Firebase 設定即可開啟跨裝置雲端同步。'
+        '本機離線模式運作中（mabi_mobile_hub_v1）。貼上自備免費 Firebase 設定即可開啟跨裝置雲端同步。'
       );
       return false;
     }
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       initialCloudSyncSettled = true;
-      setSyncStatus('offline', '📡 偵測到目前無網路連線，已自動切換為本機離線存檔模式。');
+      setSyncStatus('offline', '偵測到目前無網路連線，已自動切換為本機離線存檔模式。');
       return false;
     }
 
     if (options.silentPull) {
       isReconcilingCloud = true;
     }
-    setSyncStatus('syncing', `⏳ 正在連線至 Firebase (${syncConfig.provider === 'rtdb' ? 'Realtime DB' : 'Firestore'})...`);
+    setSyncStatus('syncing', `正在連線至 Firebase (${syncConfig.provider === 'rtdb' ? 'Realtime DB' : 'Firestore'})...`);
 
     try {
       const cfg = { ...syncConfig.firebaseConfig };
@@ -2285,7 +2290,7 @@
         persistSyncConfig();
         setSyncStatus(
           'synced',
-          `✅ 雲端已連線同步（代碼：${syncConfig.syncId}｜${
+          `雲端已連線同步（代碼：${syncConfig.syncId}｜${
             syncConfig.provider === 'rtdb' ? 'Realtime DB' : 'Firestore'
           }）`
         );
@@ -2295,7 +2300,7 @@
       console.warn('[MabiSync] Firebase connection error, falling back to localStorage:', err);
       setSyncStatus(
         'error',
-        `⚠️ Firebase 連線失敗（${err?.code || err?.message || '請檢查設定或資料庫權限規則'}），已安全退回本機存檔模式。`
+        `Firebase 連線失敗（${err?.code || err?.message || '請檢查設定或資料庫權限規則'}），已安全退回本機存檔模式。`
       );
       return false;
     } finally {
@@ -2401,7 +2406,7 @@
     recordKnownRemoteVersion(incomingTs, roomId, { mode: 'pull' });
     applyIncomingRemotePayload(data.payload, incomingTs);
     closeModal('cloudConflictModal');
-    setSyncStatus('synced', `✅ 已接收雲端即時更新（代碼：${roomId}）`);
+    setSyncStatus('synced', `已接收雲端即時更新（代碼：${roomId}）`);
   }
 
   function attachRemoteListener() {
@@ -2418,7 +2423,7 @@
         },
         (err) => {
           console.warn('[MabiSync] RTDB listener error:', err);
-          setSyncStatus('error', `⚠️ 雲端即時監聽中斷（${err?.code || '權限或網路錯誤'}），本機存檔仍正常運作。`);
+          setSyncStatus('error', `雲端即時監聽中斷（${err?.code || '權限或網路錯誤'}），本機存檔仍正常運作。`);
         }
       );
     } else if (fbDb && fbSdk?.fsMod) {
@@ -2430,7 +2435,7 @@
         },
         (err) => {
           console.warn('[MabiSync] Firestore listener error:', err);
-          setSyncStatus('error', `⚠️ 雲端即時監聽中斷（${err?.code || '權限或網路錯誤'}），本機存檔仍正常運作。`);
+          setSyncStatus('error', `雲端即時監聽中斷（${err?.code || '權限或網路錯誤'}），本機存檔仍正常運作。`);
         }
       );
     }
@@ -2482,20 +2487,20 @@
       }
 
       try {
-        setSyncStatus('syncing', '⏳ 正在檢查雲端版本並同步變更...');
+        setSyncStatus('syncing', '正在檢查雲端版本並同步變更...');
         const remote = await fetchRemoteRecord(syncConfig.syncId);
         const outcome = await reconcileRemoteVsLocal(remote, { allowPush: true });
         if (outcome === 'pushed' || outcome === 'in_sync') {
           setSyncStatus(
             'synced',
-            `✅ 雲端已同步（代碼：${syncConfig.syncId}｜${
+            `雲端已同步（代碼：${syncConfig.syncId}｜${
               syncConfig.provider === 'rtdb' ? 'Realtime DB' : 'Firestore'
             }）`
           );
         }
       } catch (err) {
         console.warn('[MabiSync] Auto push failed:', err);
-        setSyncStatus('error', `⚠️ 雲端寫入失敗（${err?.code || err?.message || '離線'}），已保存於本機。`);
+        setSyncStatus('error', `雲端寫入失敗（${err?.code || err?.message || '離線'}），已保存於本機。`);
       }
     };
 
@@ -2517,7 +2522,7 @@
       if (!ok) return false;
     }
     try {
-      setSyncStatus('syncing', '⏳ 正在手動推送本機資料至雲端...');
+      setSyncStatus('syncing', '正在手動推送本機資料至雲端...');
       const remote = await fetchRemoteRecord(syncConfig.syncId);
       const remoteTs = remote?.payload ? Number(remote.updatedAt || 0) : 0;
       const knownBaseTs = getKnownRemoteBaseTs();
@@ -2530,11 +2535,11 @@
       state.updatedAt = Math.max(Date.now(), remoteTs + 1);
       persistLocalState();
       await writeRemoteRecord(syncConfig.syncId, state);
-      setSyncStatus('synced', `✅ 已手動推送至雲端（代碼：${syncConfig.syncId}）`);
+      setSyncStatus('synced', `已手動推送至雲端（代碼：${syncConfig.syncId}）`);
       showToast(`已成功推送本機資料至雲端 (${syncConfig.syncId})！`, 'emerald');
       return true;
     } catch (err) {
-      setSyncStatus('error', `⚠️ 推送失敗：${err?.code || err?.message || '連線異常'}`);
+      setSyncStatus('error', `推送失敗：${err?.code || err?.message || '連線異常'}`);
       showToast('推送至雲端失敗，請檢查 Firebase 權限規則或網路', 'rose');
       return false;
     }
@@ -2550,10 +2555,10 @@
       if (!ok) return false;
     }
     try {
-      setSyncStatus('syncing', `⏳ 正在從雲端 (${syncConfig.syncId}) 拉取資料...`);
+      setSyncStatus('syncing', `正在從雲端 (${syncConfig.syncId}) 拉取資料...`);
       const remote = await fetchRemoteRecord(syncConfig.syncId);
       if (!remote || !remote.payload) {
-        setSyncStatus('synced', `ℹ️ 雲端代碼 ${syncConfig.syncId} 尚無存檔資料`);
+        setSyncStatus('synced', `雲端代碼 ${syncConfig.syncId} 尚無存檔資料`);
         showToast(`雲端代碼 ${syncConfig.syncId} 尚無資料，可先點擊「推送至雲端」`, 'amber');
         return false;
       }
@@ -2561,11 +2566,11 @@
       recordKnownRemoteVersion(rTs);
       applyIncomingRemotePayload(remote.payload, rTs);
       closeModal('cloudConflictModal');
-      setSyncStatus('synced', `✅ 已從雲端拉取最新資料（代碼：${syncConfig.syncId}）`);
+      setSyncStatus('synced', `已從雲端拉取最新資料（代碼：${syncConfig.syncId}）`);
       showToast(`已從雲端 (${syncConfig.syncId}) 拉取並套用資料！`, 'emerald');
       return true;
     } catch (err) {
-      setSyncStatus('error', `⚠️ 拉取失敗：${err?.code || err?.message || '連線異常'}`);
+      setSyncStatus('error', `拉取失敗：${err?.code || err?.message || '連線異常'}`);
       showToast('從雲端拉取失敗，請檢查設定或網路狀態', 'rose');
       return false;
     }
@@ -2579,7 +2584,7 @@
       <div class="px-modal-shell w-full max-w-lg max-h-[90vh] flex flex-col">
         <div class="px-4 py-3 px-modal-header flex items-center justify-between shrink-0">
           <div>
-            <h3 id="syncModalTitle" class="text-sm sm:text-base font-extrabold">☁️ 雲端同步與備份管理</h3>
+            <h3 id="syncModalTitle" class="text-sm sm:text-base font-extrabold">雲端同步與備份管理</h3>
             <p class="text-[11px] text-ink-muted">跨分頁共用 <code class="font-mono text-mana-ink">mabi_mobile_hub_v1</code>・支援自備免費 Firebase</p>
           </div>
           <button type="button" onclick="closeModal('syncModal')" aria-label="關閉同步視窗" class="px-btn px-btn-neutral w-8 h-8 font-bold">✕</button>
@@ -2597,7 +2602,7 @@
             <div class="space-y-1.5">
               <div class="flex items-center justify-between">
                 <label for="currentSyncIdDisplay" class="text-xs font-extrabold">1. 同步代碼（Sync ID）</label>
-                <button type="button" onclick="MabiSync.regenerateSyncId()" class="text-[11px] font-bold text-mana-ink hover:underline">🎲 產生新代碼</button>
+                <button type="button" onclick="MabiSync.regenerateSyncId()" class="text-[11px] font-bold text-mana-ink hover:underline">產生新代碼</button>
               </div>
               <div class="flex gap-2">
                 <input type="text" id="currentSyncIdDisplay" readonly class="flex-1 px-3 py-1.5 font-mono text-xs font-extrabold px-input" />
@@ -2647,7 +2652,7 @@
 
             <details id="fbQuickPasteDetails" class="group">
               <summary class="text-[11px] font-bold text-crystal-ink cursor-pointer select-none hover:underline">
-                📋 快速貼上 Firebase 網頁版設定碼（自動解析 firebaseConfig）
+                快速貼上 Firebase 網頁版設定碼（自動解析 firebaseConfig）
               </summary>
               <div class="mt-1.5 space-y-1.5">
                 <textarea id="fbRawPasteInput" rows="3" placeholder="直接貼上 const firebaseConfig = { apiKey: '...', projectId: '...' }; 或 JSON..." class="w-full px-2.5 py-1.5 font-mono text-[11px] px-input"></textarea>
@@ -2683,7 +2688,7 @@
                 清除設定（切回純單機）
               </button>
               <button type="button" onclick="MabiSync.saveFirebaseConfigFromModal()" class="px-btn px-btn-primary px-4 py-1.5 text-xs">
-                💾 儲存並連線雲端
+                儲存並連線雲端
               </button>
             </div>
           </div>
@@ -2703,7 +2708,7 @@
             <div class="pt-2 border-t-2 border-line flex items-center justify-between gap-2">
               <span class="text-[11px] text-ink-muted">想清空資料重新設定本尊職業？</span>
               <button type="button" onclick="MabiSync.resetToCleanStart()" class="px-btn px-btn-danger-soft px-2.5 py-1.5 text-[11px] shrink-0">
-                🧹 重置為全新空白開局
+                重置為全新空白開局
               </button>
             </div>
           </div>
@@ -2920,7 +2925,7 @@
         syncConfig.firebaseConfig = null;
         persistSyncConfig();
         populateSyncModalFields();
-        setSyncStatus('offline', '💾 已切回純本機離線存檔模式（mabi_mobile_hub_v1）。');
+        setSyncStatus('offline', '已切回純本機離線存檔模式（mabi_mobile_hub_v1）。');
         showToast('已清除 Firebase 設定，目前為純本機存檔模式', 'slate');
       }
     );
@@ -3017,10 +3022,10 @@
     if (!modal) return;
     const Data = window.MabiRunesData;
     const archetypes = Data?.ARCHETYPES || [
-      { id: 'warrior_group', name: '戰士系', icon: '⚔️' },
+      { id: 'warrior_group', name: '戰士系', icon: '' },
     ];
     const classes = Data?.CLASSES || [
-      { id: 'warrior', archetype: 'warrior_group', name: '戰士', icon: '🛡️' },
+      { id: 'warrior', archetype: 'warrior_group', name: '戰士', icon: '' },
     ];
     const selectedCls = classes.find((c) => c.id === onboardingSelectedClassId) || null;
     const currentNameVal =
@@ -3089,7 +3094,7 @@
             M
           </div>
           <div class="min-w-0">
-            <h2 id="onboardingModalTitle" class="text-sm sm:text-base font-extrabold">✨ 歡迎使用《瑪奇Mobile》分身管家 &amp; 符文計算機</h2>
+            <h2 id="onboardingModalTitle" class="text-sm sm:text-base font-extrabold">歡迎使用《瑪奇Mobile》分身管家 &amp; 符文計算機</h2>
             <p class="text-[11px] text-ink-muted">已為您準備好乾淨空白開局！請先選擇您的本尊職業以開啟專屬符文配裝。</p>
           </div>
         </div>
@@ -3119,7 +3124,7 @@
 
         <div class="px-4 sm:px-5 py-3 border-t-2 border-line-strong bg-elevated flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0">
           <button type="button" onclick="MabiSync.openSyncModal()" class="text-left text-[11px] font-bold text-crystal-ink hover:underline">
-            ☁️ 已有他機同步代碼或 JSON 備份？點此直接匯入還原
+            已有他機同步代碼或 JSON 備份？點此直接匯入還原
           </button>
           <button type="button" id="btnCompleteOnboarding" onclick="MabiSync.completeOnboarding()" ${
             selectedCls ? '' : 'disabled'
@@ -3129,7 +3134,7 @@
                 ? `<span class="inline-flex items-center gap-1.5">${
                     Data?.renderClassIcon ? Data.renderClassIcon(selectedCls, 'w-4 h-4') : ''
                   }<span>以「${escapeHtml(selectedCls.name)}」開始 → 前往符文配裝</span></span>`
-                : '👆 請先點選上方任一職業'
+                : '請先點選上方任一職業'
             }
           </button>
         </div>
@@ -3340,26 +3345,13 @@
         }
       });
       window.addEventListener('offline', () => {
-        setSyncStatus('offline', '📡 網路已中斷，自動切換至本機離線存檔模式。');
+        setSyncStatus('offline', '網路已中斷，自動切換至本機離線存檔模式。');
       });
 
-      // Desktop mouse-wheel -> horizontal scroll for character & category strips (Firefox/Windows/Linux friendly)
+      // Desktop mouse-wheel -> horizontal scroll for character & category strips
+      // Prevents vertical page scrolling whenever the pointer is over a scrollable character strip.
       if (typeof document.addEventListener === 'function') {
-        document.addEventListener(
-          'wheel',
-          (e) => {
-            if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
-            const strip = e.target?.closest?.('.px-hscroll, #invCategoryBar');
-            if (!strip || strip.scrollWidth <= strip.clientWidth + 2) return;
-            const atLeft = strip.scrollLeft <= 0 && e.deltaY < 0;
-            const atRight =
-              strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1 && e.deltaY > 0;
-            if (atLeft || atRight) return;
-            e.preventDefault();
-            strip.scrollLeft += e.deltaY;
-          },
-          { passive: false }
-        );
+        document.addEventListener('wheel', handleHorizontalStripWheel, { passive: false });
       }
 
       window.addEventListener('resize', () => {
@@ -3379,6 +3371,67 @@
     connectFirebase({ silentPull: true });
 
     return state;
+  }
+
+  function handleHorizontalStripWheel(e) {
+    if (!e || e.ctrlKey || e.metaKey) return false;
+    const rawTarget = e.target;
+    const targetEl =
+      rawTarget && rawTarget.nodeType === 1
+        ? rawTarget
+        : rawTarget && rawTarget.parentElement
+        ? rawTarget.parentElement
+        : null;
+    if (!targetEl || typeof targetEl.closest !== 'function') return false;
+
+    const strip = targetEl.closest(
+      '#charCardStrip, #runeCharStrip, #invGridLocStrip, .px-hscroll, [data-wheel-x], #invCategoryBar'
+    );
+    if (!strip) return false;
+
+    const isCharStrip =
+      strip.id === 'charCardStrip' ||
+      strip.id === 'runeCharStrip' ||
+      strip.id === 'invGridLocStrip' ||
+      strip.classList?.contains('px-hscroll') ||
+      strip.hasAttribute?.('data-char-strip');
+
+    const maxScroll = Math.max(0, (strip.scrollWidth || 0) - (strip.clientWidth || 0));
+    if (maxScroll <= 1) {
+      return false;
+    }
+
+    const absY = Math.abs(Number(e.deltaY) || 0);
+    const absX = Math.abs(Number(e.deltaX) || 0);
+    if (absY === 0 && absX === 0) return false;
+
+    // If user uses a native horizontal trackpad swipe, let deltaX drive or map deltaY -> horizontal
+    const primaryDelta = absY >= absX ? Number(e.deltaY) || 0 : Number(e.deltaX) || 0;
+    let deltaPx = primaryDelta;
+    if (e.deltaMode === 1) {
+      // DOM_DELTA_LINE (Firefox / Linux / Windows line mode)
+      deltaPx = primaryDelta * 42;
+    } else if (e.deltaMode === 2) {
+      // DOM_DELTA_PAGE
+      deltaPx = primaryDelta * Math.max(180, (strip.clientWidth || 320) * 0.85);
+    }
+
+    const curLeft = Number(strip.scrollLeft) || 0;
+    const atLeft = curLeft <= 0 && deltaPx < 0;
+    const atRight = curLeft >= maxScroll - 0.5 && deltaPx > 0;
+
+    // On character rows, ALWAYS block vertical page scroll even at strip boundaries;
+    // on secondary category pill bars, block vertical scroll while scrolling within bounds.
+    if (!isCharStrip && (atLeft || atRight)) {
+      return false;
+    }
+
+    if (typeof e.preventDefault === 'function') {
+      e.preventDefault();
+    }
+    const nextLeft = Math.max(0, Math.min(maxScroll, curLeft + deltaPx));
+    strip.scrollLeft = nextLeft;
+    return true;
   }
 
   function scrollStripBy(stripId, deltaPx) {
@@ -3467,6 +3520,7 @@
     selectOnboardingClass,
     completeOnboarding,
     scrollStripBy,
+    handleHorizontalStripWheel,
     syncStripArrows,
     ensureActiveChildVisible,
     TASK_REGION_ORDER,
