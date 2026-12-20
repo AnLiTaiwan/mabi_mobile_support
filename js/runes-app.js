@@ -332,6 +332,9 @@
       (uniqueIds.has('s1_w_celestial') || uniqueIds.has('s1_a_skyfurnace')) && uniqueIds.has('s1_a_gemini');
     const erosionCount = equippedRunes.filter((x) => (x.rune.tags || []).includes('侵蝕套')).length;
     const hasEternalNight = uniqueIds.has('s2_e_eternalnight');
+    // 翡翠森林: every 「積累」 condition hit counts as 2 → required count N becomes ceil(N/2)
+    const hasEmerald = uniqueIds.has('s1_a_emerald');
+    const emeraldBoosts = [];
 
     // Second pass: accumulate effective sub-bucket stats
     equippedRunes.forEach(({ slotKey, slotType, rune }) => {
@@ -390,6 +393,28 @@
           mult = erosionCount >= 2 ? 1.18 : 1.1;
         } else if (erosionCount >= 2) {
           mult = 1.06;
+        }
+      }
+
+      // 7) Emerald Forest (翡翠森林): each 「積累」 condition hit counts twice, so N required hits → ceil(N/2).
+      //    Uptime model u = D / (D + T_charge): charge time shrinks by speedup s = N / ceil(N/2),
+      //    so u' = 1 / (1 + (1 - u) / (u * s)), capped at 98% (internal CDs / combat downtime).
+      if (hasEmerald && rune.id !== 's1_a_emerald' && (rune.tags || []).includes('積累')) {
+        const n = Math.max(2, Number(rune.accumCount) || 6);
+        const needed = Math.ceil(n / 2);
+        const speedup = n / needed;
+        const before = up;
+        const after = Math.min(0.98, 1 / (1 + (1 - before) / (before * speedup)));
+        if (after > before) {
+          up = after;
+          emeraldBoosts.push({
+            id: rune.id,
+            name: rune.shortName || rune.name,
+            n,
+            needed,
+            from: before,
+            to: after,
+          });
         }
       }
 
@@ -652,6 +677,8 @@
       hasCelestialGemini,
       erosionCount,
       hasEternalNight,
+      hasEmerald,
+      emeraldBoosts,
       vulnSources,
       armorBreakSources,
       effVulnPct,
@@ -1260,6 +1287,14 @@
         `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">侵蝕聯動 (${stats.erosionCount}件)</span>`
       );
     }
+    if (stats.hasEmerald && stats.emeraldBoosts.length > 0) {
+      const detail = stats.emeraldBoosts
+        .map((b) => `${b.name}：${b.n}→${b.needed} 次，覆蓋率 ${Math.round(b.from * 100)}%→${Math.round(b.to * 100)}%`)
+        .join('\n');
+      synChips.push(
+        `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub cursor-help" title="翡翠森林：積累次數視為 2 倍\n${Sync.escapeHtml(detail)}">翡翠加速積累 (${stats.emeraldBoosts.length}顆)</span>`
+      );
+    }
     const synBar = document.getElementById('activeSynergyBar');
     if (synBar) {
       synBar.innerHTML = synChips.join('');
@@ -1382,6 +1417,23 @@
       secondaryTips.push(
         `<div class="text-[11px] text-ink-sub"><strong>侵蝕提示：</strong>搭配徽章「永恆之夜」可提高 2 階翻倍覆蓋率。</div>`
       );
+    }
+    if (stats.hasEmerald) {
+      if (stats.emeraldBoosts.length > 0) {
+        const list = stats.emeraldBoosts
+          .map(
+            (b) =>
+              `${Sync.escapeHtml(b.name)} ${b.n}→${b.needed} 次（覆蓋率 ${Math.round(b.from * 100)}%→${Math.round(b.to * 100)}%）`
+          )
+          .join('、');
+        secondaryTips.push(
+          `<div class="text-[11px] text-ink-sub"><strong>翡翠森林聯動：</strong>積累次數視為 2 倍，已計入 ${list}。</div>`
+        );
+      } else {
+        criticalTips.push(
+          `<div class="p-2 px-badge px-tone-gold block w-full font-normal"><strong>[提示] 翡翠森林缺積累符文：</strong>目前只吃到常駐給傷，建議搭配「岩石監視者／蒼翠巨木／水晶花瓣／木鹿／妖精群」等積累符文。</div>`
+        );
+      }
     }
 
     document.getElementById('runeDilutionReport').innerHTML = `
@@ -2240,6 +2292,8 @@
       innate.has('mental') ||
       pool.some((r) => (r.inflicts || []).includes('mental') || r.synergyKey === 'mental_trigger');
     const poolHasDefect = pool.some((r) => (r.tags || []).includes('缺陷') || r.hasDefect);
+    const poolHasEmerald = pool.some((r) => r.id === 's1_a_emerald');
+    const poolAccumCount = pool.filter((r) => r.accumCount).length;
 
     const prof = cls.profile || {
       heavyRate: 0.6,
@@ -2295,6 +2349,8 @@
       if ((r.clearsDefects || (r.tags || []).includes('永恆')) && poolHasDefect) s += 18;
       if (r.synergyKey === 'celestial_gemini') s += 18;
       if ((r.tags || []).includes('侵蝕套') || (r.tags || []).includes('侵蝕核心')) s += 9;
+      if (r.id === 's1_a_emerald') s += Math.min(3, poolAccumCount) * 5;
+      else if (poolHasEmerald && r.accumCount) s += 5;
       return s;
     };
 
