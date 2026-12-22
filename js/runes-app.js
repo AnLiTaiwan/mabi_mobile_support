@@ -171,6 +171,7 @@
       combatMode: saved.combatMode || baseGlobal.combatMode || 'party', // 'party' (+20% 隊友給傷) | 'solo'
       multiWeight: Number(saved.multiWeight ?? cls.defaultWeights.multi ?? 1.0),
       burstWeight: Number(saved.burstWeight ?? cls.defaultWeights.burst ?? 1.0),
+      fightDuration: Math.max(10, Number(saved.fightDuration ?? baseGlobal.fightDuration ?? 180) || 180),
     };
   }
 
@@ -185,6 +186,255 @@
     if (!st.charClassRunes) st.charClassRunes = {};
     if (!st.charClassRunes[charId]) st.charClassRunes[charId] = {};
     st.charClassRunes[charId][classId] = { ...slotMap };
+  }
+
+  // ===========================================================================
+  // 1b. 戰鬥時長 × 動態層數模型
+  //   - 「疊層」(雙子星：每次觸發多疊 1 層) 與「計數」(翡翠森林：每次多計 1 次) 分開處理、互不影響
+  //   - 緩慢疊層（西沉之月／天體排列／天穹熔爐／黑暗預兆／堅固+／燃燒之心／蒼翠巨木）依戰鬥時長取時間平均
+  //   - 會被重置的層數連動職業參數（連擊／強擊比例、組隊與否、元素與持續傷害來源、熟練）
+  // ===========================================================================
+  const FIGHT_DURATION_PRESETS = [
+    { sec: 60, label: '速刷 60 秒' },
+    { sec: 180, label: '團本 180 秒' },
+    { sec: 600, label: '長線 600 秒' },
+  ];
+  const DEFAULT_FIGHT_SEC = 180;
+  const BASE_ULT_INTERVAL_SEC = 45; // 估計：無絕招量條加成時約 45 秒一次絕招
+  const SKILL_CASTS_PER_SEC = 0.4; // 估計：約 2.5 秒施放一次技能
+  const MULTI_HITS_PER_SKILL = 4; // 估計：連擊技能平均 4 段命中
+  const THIEF_FAMILY = ['thief', 'dualblade', 'fighter'];
+  const GUARD_MASTERY_CLASSES = ['warrior', 'knight', 'icemage'];
+
+  const rampMemo = new Map();
+  function memoRamp(key, fn) {
+    if (!rampMemo.has(key)) {
+      if (rampMemo.size > 2000) rampMemo.clear();
+      rampMemo.set(key, fn());
+    }
+    return rampMemo.get(key);
+  }
+
+  // Time-averaged stack count over T seconds: start stacks, +gain every `interval` seconds, capped at max.
+  function avgRampStacks(T, interval, gain, max, start = 0) {
+    return memoRamp(`ramp|${T}|${interval}|${gain}|${max}|${start}`, () => {
+      let area = 0;
+      let t = 0;
+      let s = Math.min(max, start);
+      while (t < T) {
+        area += s * Math.min(interval, T - t);
+        t += interval;
+        s = Math.min(max, s + gain);
+      }
+      return area / T;
+    });
+  }
+
+  // 天體排列：開戰 2 層，每 10 秒 +gain（上限 6）；滿層 20 秒後失去全部層數，滿層期間追加 20% 傷害
+  function simCelestial(T, gain) {
+    return memoRamp(`cel|${T}|${gain}`, () => {
+      let s = 2;
+      let tick = 0;
+      let fullFor = 0;
+      let area = 0;
+      let fullTime = 0;
+      for (let t = 0; t < T; t++) {
+        area += s;
+        if (s >= 6) {
+          fullTime++;
+          fullFor++;
+          if (fullFor >= 20) {
+            s = 0;
+            fullFor = 0;
+            tick = 0;
+          }
+          continue;
+        }
+        tick++;
+        if (tick >= 10) {
+          tick = 0;
+          s = Math.min(6, s + gain);
+        }
+      }
+      return { avg: area / T, fullFrac: fullTime / T };
+    });
+  }
+
+  // 天穹熔爐：開戰 2 層，每 5 秒 +gain（上限 8）；絕招消耗全部層數 → 15 秒內每層給傷 +3.5%
+  function simSkyFurnace(T, gain, ultInt) {
+    return memoRamp(`sky|${T}|${gain}|${ultInt}`, () => {
+      let s = 2;
+      let tick = 0;
+      let area = 0;
+      let buffLeft = 0;
+      let buffVal = 0;
+      let nextUlt = ultInt;
+      for (let t = 0; t < T; t++) {
+        if (buffLeft > 0) {
+          area += buffVal;
+          buffLeft--;
+        }
+        tick++;
+        if (tick >= 5) {
+          tick = 0;
+          s = Math.min(8, s + gain);
+        }
+        if (t + 1 >= nextUlt) {
+          buffVal = 3.5 * s;
+          buffLeft = 15;
+          s = 0;
+          nextUlt += ultInt;
+        }
+      }
+      return area / T;
+    });
+  }
+
+  // Fraction of time a periodic window (first trigger after `interval`) is active over T seconds
+  function periodicWindowCoverage(T, interval, windowSec) {
+    let area = 0;
+    for (let t = interval; t < T; t += interval) area += Math.min(windowSec, T - t);
+    return Math.min(1, area / T);
+  }
+
+  // 地鳴：開戰額外 +30% 攻，每 3 秒 -2%（45 秒歸零）
+  function earthRumbleAvgBonus(T) {
+    let area = 0;
+    for (let k = 0; k < 15 && 3 * k < T; k++) area += (30 - 2 * k) * Math.min(3, T - 3 * k);
+    return area / T;
+  }
+
+  // 暴君：每秒 +1 層、每次暴擊命中 -1 層（0~10 層）→ 生滅鏈穩態平均層數
+  function tyrantAvgStacks(critHitsPerSec) {
+    if (critHitsPerSec <= 1e-6) return 10;
+    const rho = 1 / critHitsPerSec;
+    let num = 0;
+    let den = 0;
+    for (let k = 0; k <= 10; k++) {
+      const w = Math.pow(rho, k);
+      num += k * w;
+      den += w;
+    }
+    return num / den;
+  }
+
+  // Uptime boost when the charge requirement shrinks by `speedup` (shared by 翡翠森林 / 雙子星 per-hit stacks)
+  function boostedUptime(u, speedup, cap = 0.98) {
+    if (u <= 0) return u;
+    return Math.min(cap, Math.max(u, 1 / (1 + (1 - u) / (u * speedup))));
+  }
+
+  // Returns { stats?, up?, deferred?, note? } for runes with a `model` id; null = use static stats.
+  function runDynamicModel(rune, ctx) {
+    const T = ctx.fightSec;
+    const g = ctx.hasGemini ? 2 : 1;
+    switch (rune.model) {
+      case 'tyrant':
+        return { deferred: true };
+      case 'outlaw':
+        return ctx.hasEternity
+          ? { stats: { dmg: 15, critRate: 7.5 }, up: 1, note: '永恆：75% 觸發期望 給傷+15%／暴率+7.5%' }
+          : { stats: { dmg: 10, critRate: 5 }, up: 1, note: '期望值 0.75×20 − 0.25×20 = 給傷+10%／暴率+5%' };
+      case 'demise': {
+        const kills = Math.min(10, (ctx.combatMode === 'party' ? 0.5 : 3) * g);
+        return { stats: { atk: 24 + 2 * kills }, up: 1, note: `擊殺層平均約 ${kills.toFixed(1)} 層` };
+      }
+      case 'settingmoon': {
+        const st = avgRampStacks(T, 30, g, 10, 0);
+        return { stats: { atk: 6 + 2 * st }, up: 1, gemini: g > 1, note: `${T} 秒平均 ${st.toFixed(1)}/10 層` };
+      }
+      case 'celestial': {
+        const r = simCelestial(T, g);
+        return {
+          stats: { atk: 3 * r.avg, dmg: 3 * r.avg, procDmg: 20 * r.fullFrac },
+          up: 1,
+          gemini: g > 1,
+          note: `平均 ${r.avg.toFixed(1)}/6 層，滿層追擊 ${Math.round(r.fullFrac * 100)}% 時間`,
+        };
+      }
+      case 'skyfurnace': {
+        const avgDmg = simSkyFurnace(T, g, ctx.ultIntervalSec);
+        return { stats: { atk: 10, dmg: avgDmg }, up: 1, gemini: g > 1, note: `絕招約每 ${Math.round(ctx.ultIntervalSec)} 秒，平均給傷+${avgDmg.toFixed(1)}%` };
+      }
+      case 'darkomen': {
+        const st = avgRampStacks(T, ctx.ultIntervalSec, g, 30, 0);
+        const v = 0.6 * st;
+        return { stats: { atk: v, dmg: v, critRate: v }, up: 1, gemini: g > 1, note: `${T} 秒平均 ${st.toFixed(1)}/30 層` };
+      }
+      case 'timeramp': {
+        const rp = rune.ramp || {};
+        const st = avgRampStacks(T, rp.interval || 10, 1, rp.max || 10, rp.start || 0);
+        return { stats: { [rp.stat || 'atk']: (rp.per || 1) * st }, up: 1, note: `${T} 秒平均 ${st.toFixed(1)}/${rp.max} 層` };
+      }
+      case 'verdant': {
+        const needed = ctx.hasEmerald ? 3 : 5;
+        const st = avgRampStacks(T, needed / SKILL_CASTS_PER_SEC, 1, 10, 0);
+        return { stats: { skillDmg: 2.2 * st }, up: 1, verdantNeeded: needed, note: `每 ${needed} 次施放 1 層，${T} 秒平均 ${st.toFixed(1)}/10 層` };
+      }
+      case 'purepower': {
+        const cov = periodicWindowCoverage(T, ctx.ultIntervalSec, 30);
+        return { up: cov, note: `絕招約每 ${Math.round(ctx.ultIntervalSec)} 秒，覆蓋率 ${Math.round(cov * 100)}%` };
+      }
+      case 'opener':
+        return { up: Math.min(1, 30 / T) };
+      case 'earthrumble':
+        return { stats: { atk: 8 + earthRumbleAvgBonus(T) }, up: 1 };
+      case 'crowd':
+        return { up: ctx.combatMode === 'party' ? 0.5 : 0.85 };
+      case 'elementalist': {
+        const n = (ctx.hasFireTrigger ? 1 : 0) + (ctx.hasIceTrigger ? 1 : 0) + (ctx.hasLightningTrigger ? 1 : 0);
+        return { stats: { atk: 3.5 * n }, up: 0.9, note: `元素來源 ${n}/3 系` };
+      }
+      case 'mental':
+        return { up: ctx.hasMentalTrigger ? 0.9 : 0.3 };
+      case 'resetMulti': {
+        const p = ctx.pMulti;
+        let s = 0;
+        for (let k = 1; k <= 12; k++) s += Math.pow(p, Math.ceil(k / MULTI_HITS_PER_SKILL));
+        const frac = s / 12;
+        return { up: Math.max(0.05, frac), note: `連擊比例 ${Math.round(p * 100)}% → 平均 ${(frac * 12).toFixed(1)}/12 層` };
+      }
+      case 'resetHeavy': {
+        const p = ctx.pHeavy;
+        let s = 0;
+        for (let k = 1; k <= 4; k++) s += Math.pow(p, k);
+        const frac = s / 4;
+        return { stats: { skillDmg: (Number(rune.skillDmg) || 0) * frac }, note: `強擊比例 ${Math.round(p * 100)}% → 平均 ${(frac * 4).toFixed(1)}/4 層` };
+      }
+      case 'hitReset':
+        return { up: ctx.combatMode === 'party' ? 0.8 : 0.5 };
+      case 'beHit':
+        return { up: ctx.combatMode === 'party' ? 0.45 : 0.75 };
+      case 'dotNeeded':
+        return { up: ctx.hasAnyDot ? 0.9 : 0.35 };
+      case 'mastery':
+        return GUARD_MASTERY_CLASSES.includes(ctx.classId) ? null : { up: 0, note: '需戰鬥熟練：守護（戰士／騎士／冰法）' };
+      case 'thiefOnly':
+        return THIEF_FAMILY.includes(ctx.classId) ? null : { up: 0, note: '盜賊系職業專用' };
+      case 'formless': {
+        const fx = [];
+        const stats = { atk: 0, dmg: 0, skillDmg: 0, procDmg: 0 };
+        if (ctx.hasCurseRune) {
+          stats.dmg += 30;
+          fx.push('詛咒：給傷+30%');
+        }
+        if (ctx.erosionCount > 0) {
+          stats.procDmg += 10;
+          fx.push('侵蝕：每 5 秒直傷');
+        }
+        if (ctx.hasDragonSet) {
+          stats.skillDmg += 27;
+          fx.push('龍紋章：技傷+27%');
+        }
+        if (!fx.length) {
+          stats.atk = 30;
+          fx.push('單穿：攻+30%');
+        }
+        return { stats, up: 1, formless: fx, note: fx.join('／') };
+      }
+      default:
+        return null;
+    }
   }
 
   // ===========================================================================
@@ -328,13 +578,51 @@
       uniqueIds.has('s0_w_agony') ||
       uniqueIds.has('s0_a_wanderingknight') ||
       ['healer', 'priest', 'monk', 'darkmage', 'bard', 'musician', 'dancer'].includes(classId);
+    // 雙子星只加倍「疊層」，翡翠森林只加速「計數」，兩者互不影響
+    const hasGemini = uniqueIds.has('s1_a_gemini');
     const hasCelestialGemini =
-      (uniqueIds.has('s1_w_celestial') || uniqueIds.has('s1_a_skyfurnace')) && uniqueIds.has('s1_a_gemini');
+      (uniqueIds.has('s1_w_celestial') || uniqueIds.has('s1_a_skyfurnace')) && hasGemini;
     const erosionCount = equippedRunes.filter((x) => (x.rune.tags || []).includes('侵蝕套')).length;
     const hasEternalNight = uniqueIds.has('s2_e_eternalnight');
-    // 翡翠森林: every 「積累」 condition hit counts as 2 → required count N becomes ceil(N/2)
+    // 翡翠森林: every 「計數」 condition hit counts as 2 → required count N becomes ceil(N/2)
     const hasEmerald = uniqueIds.has('s1_a_emerald');
     const emeraldBoosts = [];
+    const geminiBoosts = [];
+    const dynamicNotes = [];
+    let formlessEffects = [];
+
+    const fightSec = Math.max(10, Number(options.fightDuration ?? params.fightDuration ?? DEFAULT_FIGHT_SEC) || DEFAULT_FIGHT_SEC);
+    const ultGaugeSum = equippedRunes.reduce((s, x) => s + (Number(x.rune.ultGauge) || 0), 0);
+    const ultIntervalSec = BASE_ULT_INTERVAL_SEC / (1 + ultGaugeSum / 100);
+    const hasLightningTrigger =
+      ['lightningmage', 'mage'].includes(classId) ||
+      uniqueIds.has('s1_a_elemental') ||
+      uniqueIds.has('s0_w_harmony') ||
+      uniqueIds.has('s0_w_livinglightning') ||
+      uniqueIds.has('s1_w_thunder') ||
+      uniqueIds.has('s1_a_lightningwhip');
+    const pMulti = Math.min(1, Math.max(0.05, prof.multiHitRate * (0.5 + 0.5 * weights.multi)));
+    const pHeavy = Math.min(1, Math.max(0.05, prof.heavyRate * (0.5 + 0.5 * weights.burst)));
+    const dynCtx = {
+      fightSec,
+      ultIntervalSec,
+      hasGemini,
+      hasEmerald,
+      hasEternity,
+      combatMode,
+      classId,
+      hasFireTrigger,
+      hasIceTrigger,
+      hasLightningTrigger,
+      hasMentalTrigger,
+      hasAnyDot: hasFireTrigger || hasIceTrigger || hasBleedTrigger || hasMentalTrigger,
+      pMulti,
+      pHeavy,
+      erosionCount,
+      hasCurseRune: equippedRunes.some((x) => x.rune.id !== 's2_a_formless' && (x.rune.tags || []).includes('詛咒高傷')),
+      hasDragonSet: equippedRunes.some((x) => (x.rune.tags || []).includes('龍紋章套')),
+    };
+    const deferredRunes = [];
 
     // Second pass: accumulate effective sub-bucket stats
     equippedRunes.forEach(({ slotKey, slotType, rune }) => {
@@ -381,12 +669,7 @@
         up = hasBleedTrigger ? 0.98 : 0.4;
       }
 
-      // 5) Counting Stack Synergy: 天體排列 / 天穹熔爐 + 雙子星 (double stack trigger halves ramp-up time)
-      if ((rune.id === 's1_w_celestial' || rune.id === 's1_a_skyfurnace') && hasCelestialGemini) {
-        up = 0.96;
-      }
-
-      // 6) S2 Erosion Set Synergy with Eternal Night emblem
+      // 5) S2 Erosion Set Synergy with Eternal Night emblem
       if ((rune.tags || []).includes('侵蝕套')) {
         if (hasEternalNight) {
           up = Math.min(1.0, up + 0.08);
@@ -396,15 +679,52 @@
         }
       }
 
-      // 7) Emerald Forest (翡翠森林): each 「積累」 condition hit counts twice, so N required hits → ceil(N/2).
+      // 6) Dynamic models: 戰鬥時長 ramp / 缺陷期望值 / 職業連動重置層數 / 無形條件效果
+      let src = rune;
+      const dyn = rune.model ? runDynamicModel(rune, dynCtx) : null;
+      if (dyn) {
+        if (dyn.deferred) {
+          deferredRunes.push({ rune, cleanStat });
+          return;
+        }
+        if (dyn.stats) src = { ...rune, ...dyn.stats };
+        if (dyn.up !== undefined) up = Math.min(1, Math.max(0, dyn.up));
+        if (dyn.formless) formlessEffects = dyn.formless;
+        if (dyn.note) dynamicNotes.push({ id: rune.id, name: rune.shortName || rune.name, note: dyn.note });
+        if (dyn.gemini) {
+          const base = runDynamicModel(rune, { ...dynCtx, hasGemini: false });
+          geminiBoosts.push({ id: rune.id, name: rune.shortName || rune.name, detail: `${base?.note || ''} → ${dyn.note}` });
+        }
+        if (dyn.verdantNeeded && hasEmerald) {
+          emeraldBoosts.push({ id: rune.id, name: rune.shortName || rune.name, n: 5, needed: dyn.verdantNeeded, note: dyn.note });
+        }
+      }
+
+      // 7) 雙子星 (「疊層」額外多疊 1 層): per-hit 疊層 runes reach/maintain max stacks twice as fast
+      if (hasGemini && !rune.model && rune.stackRule === 'stack' && rune.id !== 's1_a_gemini') {
+        const before = up;
+        const after = boostedUptime(before, 2, 0.99);
+        if (after > before) {
+          up = after;
+          geminiBoosts.push({
+            id: rune.id,
+            name: rune.shortName || rune.name,
+            from: before,
+            to: after,
+            detail: `覆蓋率 ${Math.round(before * 100)}%→${Math.round(after * 100)}%`,
+          });
+        }
+      }
+
+      // 8) 翡翠森林 (「計數」額外多計 1 次): N required hits → ceil(N/2).
       //    Uptime model u = D / (D + T_charge): charge time shrinks by speedup s = N / ceil(N/2),
       //    so u' = 1 / (1 + (1 - u) / (u * s)), capped at 98% (internal CDs / combat downtime).
-      if (hasEmerald && rune.id !== 's1_a_emerald' && (rune.tags || []).includes('積累')) {
+      if (hasEmerald && !rune.model && rune.id !== 's1_a_emerald' && (rune.tags || []).includes('計數')) {
         const n = Math.max(2, Number(rune.accumCount) || 6);
         const needed = Math.ceil(n / 2);
         const speedup = n / needed;
         const before = up;
-        const after = Math.min(0.98, 1 / (1 + (1 - before) / (before * speedup)));
+        const after = boostedUptime(before, speedup, 0.98);
         if (after > before) {
           up = after;
           emeraldBoosts.push({
@@ -420,43 +740,43 @@
 
       const factor = up * mult;
 
-      atkSum += cleanStat(rune.atk) * factor;
-      dmgSum += cleanStat(rune.dmg) * factor;
-      skillDmgSum += cleanStat(rune.skillDmg) * factor;
-      finalDmgSum += cleanStat(rune.finalDmg) * factor;
-      heavyDmgSum += cleanStat(rune.heavyDmg) * factor;
-      multiDmgSum += cleanStat(rune.multiDmg) * factor;
-      crSum += cleanStat(rune.critRate) * factor;
-      cdSum += cleanStat(rune.critDmg) * factor;
-      pursuitExtraMultSum += cleanStat(rune.pursuitExtraMult) * factor;
+      atkSum += cleanStat(src.atk) * factor;
+      dmgSum += cleanStat(src.dmg) * factor;
+      skillDmgSum += cleanStat(src.skillDmg) * factor;
+      finalDmgSum += cleanStat(src.finalDmg) * factor;
+      heavyDmgSum += cleanStat(src.heavyDmg) * factor;
+      multiDmgSum += cleanStat(src.multiDmg) * factor;
+      crSum += cleanStat(src.critRate) * factor;
+      cdSum += cleanStat(src.critDmg) * factor;
+      pursuitExtraMultSum += cleanStat(src.pursuitExtraMult) * factor;
 
       // Route pursuit vs direct proc damage cleanly (including generic class accessories with addDmg)
-      if (rune.pursuitRate !== undefined || rune.basicPursuitRate !== undefined || rune.procDmg !== undefined) {
-        pursuitSum += cleanStat(rune.pursuitRate) * factor;
-        basicPursuitSum += cleanStat(rune.basicPursuitRate) * factor;
-        procDmgSum += cleanStat(rune.procDmg) * factor;
-      } else if (rune.addDmg) {
+      if (src.pursuitRate !== undefined || src.basicPursuitRate !== undefined || src.procDmg !== undefined) {
+        pursuitSum += cleanStat(src.pursuitRate) * factor;
+        basicPursuitSum += cleanStat(src.basicPursuitRate) * factor;
+        procDmgSum += cleanStat(src.procDmg) * factor;
+      } else if (src.addDmg) {
         // Class skill-modifying accessories with additional hit / compression effects: 75% pursuit-like + 25% proc
-        pursuitSum += cleanStat(rune.addDmg) * 0.75 * factor;
-        procDmgSum += cleanStat(rune.addDmg) * 0.25 * factor;
+        pursuitSum += cleanStat(src.addDmg) * 0.75 * factor;
+        procDmgSum += cleanStat(src.addDmg) * 0.25 * factor;
       }
 
       // Route CDR vs Cast/Action speed cleanly (including generic class accessories with speed)
-      if (rune.cdr !== undefined || rune.castSpd !== undefined) {
-        cdrSum += cleanStat(rune.cdr) * factor;
-        castSpdSum += cleanStat(rune.castSpd) * factor;
-      } else if (rune.speed) {
-        cdrSum += cleanStat(rune.speed) * 0.55 * factor;
-        castSpdSum += cleanStat(rune.speed) * 0.45 * factor;
+      if (src.cdr !== undefined || src.castSpd !== undefined) {
+        cdrSum += cleanStat(src.cdr) * factor;
+        castSpdSum += cleanStat(src.castSpd) * factor;
+      } else if (src.speed) {
+        cdrSum += cleanStat(src.speed) * 0.55 * factor;
+        castSpdSum += cleanStat(src.speed) * 0.45 * factor;
       }
 
       // Non-stacking C_passive debuffs
-      if (rune.vulnDmg) {
-        vulnSources.push({ name: rune.shortName || rune.name, val: Number(rune.vulnDmg) * up });
+      if (src.vulnDmg) {
+        vulnSources.push({ name: rune.shortName || rune.name, val: Number(src.vulnDmg) * up });
       }
-      if (rune.armorBreakDmg) {
+      if (src.armorBreakDmg) {
         const abUp = rune.id === 's1_a_phantom' ? (hasMentalTrigger ? up : 0.25) : up;
-        armorBreakSources.push({ name: rune.shortName || rune.name, val: Number(rune.armorBreakDmg) * abUp });
+        armorBreakSources.push({ name: rune.shortName || rune.name, val: Number(src.armorBreakDmg) * abUp });
       }
 
       // Add Emblem Awakening window bonuses weighted by exact awakenUptime
@@ -474,6 +794,23 @@
         cdrSum += (Number(ab.cdr) || 0) * awakenUptime;
         castSpdSum += (Number(ab.castSpd) || 0) * awakenUptime;
       }
+    });
+
+    // Deferred: 暴君 — needs final crit rate. +1 層/秒、每次暴擊命中 -1 層；永恆移除缺陷 → 常駐 10 層
+    let tyrantStacks = null;
+    deferredRunes.forEach(({ rune }) => {
+      if (rune.model !== 'tyrant') return;
+      const hitsPerSec = 1 + 2 * prof.multiHitRate;
+      const crNow = Math.min(100, Math.max(0, baseCR + crSum)) / 100;
+      tyrantStacks = hasEternity ? 10 : tyrantAvgStacks(hitsPerSec * crNow);
+      cdSum += 3.5 * tyrantStacks;
+      dynamicNotes.push({
+        id: rune.id,
+        name: rune.shortName || rune.name,
+        note: hasEternity
+          ? '永恆：暴擊不掉層，常駐 10 層=暴傷+35%'
+          : `每秒約 ${(hitsPerSec * crNow).toFixed(2)} 次暴擊命中 → 平均 ${tyrantStacks.toFixed(1)}/10 層（暴傷+${(3.5 * tyrantStacks).toFixed(1)}%）`,
+      });
     });
 
     // -------------------------------------------------------------------------
@@ -679,6 +1016,13 @@
       hasEternalNight,
       hasEmerald,
       emeraldBoosts,
+      hasGemini,
+      geminiBoosts,
+      dynamicNotes,
+      formlessEffects,
+      tyrantStacks,
+      fightSec,
+      ultIntervalSec,
       vulnSources,
       armorBreakSources,
       effVulnPct,
@@ -1165,7 +1509,14 @@
 
     const drawerSummaryEl = document.getElementById('combatDrawerSummary');
     if (drawerSummaryEl) {
-      drawerSummaryEl.textContent = `${isParty ? '組隊' : '單人'}・暴率 ${params.baseCritRate}% / 暴傷 ${params.baseCritDmg}%`;
+      drawerSummaryEl.textContent = `${isParty ? '組隊' : '單人'}・${stats.fightSec} 秒・暴率 ${params.baseCritRate}% / 暴傷 ${params.baseCritDmg}%`;
+    }
+    const fightBtnWrap = document.getElementById('fightDurationButtons');
+    if (fightBtnWrap) {
+      fightBtnWrap.innerHTML = FIGHT_DURATION_PRESETS.map((p) => {
+        const on = stats.fightSec === p.sec;
+        return `<button type="button" onclick="RunesApp.setFightDuration(${p.sec})" aria-pressed="${on}" class="px-btn ${on ? 'px-btn-primary' : 'px-btn-neutral'} px-2 py-1 text-[11px] font-bold">${p.label}</button>`;
+      }).join('');
     }
 
     const baselineTagEl = document.getElementById('combatBaselineTag');
@@ -1272,9 +1623,15 @@
         `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">幻影破甲常駐</span>`
       );
     }
-    if (stats.hasCelestialGemini) {
+    if (stats.hasGemini && stats.geminiBoosts.length > 0) {
+      const detail = stats.geminiBoosts.map((b) => `${b.name}：${b.detail}`).join('\n');
       synChips.push(
-        `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">雙子雙倍計數</span>`
+        `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub cursor-help" title="雙子星：疊層效果每次多疊 1 層\n${Sync.escapeHtml(detail)}">雙子疊層加倍 (${stats.geminiBoosts.length}顆)</span>`
+      );
+    }
+    if (stats.formlessEffects.length > 0) {
+      synChips.push(
+        `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">無形：${Sync.escapeHtml(stats.formlessEffects.join('／'))}</span>`
       );
     }
     if (stats.hasDefect && stats.hasEternity) {
@@ -1289,10 +1646,10 @@
     }
     if (stats.hasEmerald && stats.emeraldBoosts.length > 0) {
       const detail = stats.emeraldBoosts
-        .map((b) => `${b.name}：${b.n}→${b.needed} 次，覆蓋率 ${Math.round(b.from * 100)}%→${Math.round(b.to * 100)}%`)
+        .map((b) => (b.note ? `${b.name}：${b.n}→${b.needed} 次，${b.note}` : `${b.name}：${b.n}→${b.needed} 次，覆蓋率 ${Math.round(b.from * 100)}%→${Math.round(b.to * 100)}%`))
         .join('\n');
       synChips.push(
-        `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub cursor-help" title="翡翠森林：積累次數視為 2 倍\n${Sync.escapeHtml(detail)}">翡翠加速積累 (${stats.emeraldBoosts.length}顆)</span>`
+        `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub cursor-help" title="翡翠森林：計數效果每次多計 1 次\n${Sync.escapeHtml(detail)}">翡翠加速計數 (${stats.emeraldBoosts.length}顆)</span>`
       );
     }
     const synBar = document.getElementById('activeSynergyBar');
@@ -1418,20 +1775,35 @@
         `<div class="text-[11px] text-ink-sub"><strong>侵蝕提示：</strong>搭配徽章「永恆之夜」可提高 2 階翻倍覆蓋率。</div>`
       );
     }
+    if (stats.hasGemini && stats.geminiBoosts.length === 0) {
+      criticalTips.push(
+        `<div class="p-2 px-badge px-tone-gold block w-full font-normal"><strong>[提示] 雙子星缺疊層符文：</strong>目前只吃到施法／技能速度+7%，建議搭配「劍舞+／黎明+／黃昏／晨星／西沉之月／天體排列／天穹熔爐／黑暗預兆」等疊層符文（雙子不影響計數符文）。</div>`
+      );
+    }
+    if (stats.dynamicNotes.length > 0) {
+      const list = stats.dynamicNotes
+        .map((d) => `<li><strong>${Sync.escapeHtml(d.name)}</strong>：${Sync.escapeHtml(d.note)}</li>`)
+        .join('');
+      secondaryTips.push(
+        `<div class="text-[11px] text-ink-sub"><strong>動態機制（戰鬥 ${stats.fightSec} 秒、絕招約每 ${Math.round(stats.ultIntervalSec)} 秒）：</strong><ul class="list-disc pl-4 mt-0.5 space-y-0.5">${list}</ul></div>`
+      );
+    }
     if (stats.hasEmerald) {
       if (stats.emeraldBoosts.length > 0) {
         const list = stats.emeraldBoosts
           .map(
             (b) =>
-              `${Sync.escapeHtml(b.name)} ${b.n}→${b.needed} 次（覆蓋率 ${Math.round(b.from * 100)}%→${Math.round(b.to * 100)}%）`
+              b.note
+                ? `${Sync.escapeHtml(b.name)} ${b.n}→${b.needed} 次（${Sync.escapeHtml(b.note)}）`
+                : `${Sync.escapeHtml(b.name)} ${b.n}→${b.needed} 次（覆蓋率 ${Math.round(b.from * 100)}%→${Math.round(b.to * 100)}%）`
           )
           .join('、');
         secondaryTips.push(
-          `<div class="text-[11px] text-ink-sub"><strong>翡翠森林聯動：</strong>積累次數視為 2 倍，已計入 ${list}。</div>`
+          `<div class="text-[11px] text-ink-sub"><strong>翡翠森林聯動：</strong>計數效果每次多計 1 次，已計入 ${list}。</div>`
         );
       } else {
         criticalTips.push(
-          `<div class="p-2 px-badge px-tone-gold block w-full font-normal"><strong>[提示] 翡翠森林缺積累符文：</strong>目前只吃到常駐給傷，建議搭配「岩石監視者／蒼翠巨木／水晶花瓣／木鹿／妖精群」等積累符文。</div>`
+          `<div class="p-2 px-badge px-tone-gold block w-full font-normal"><strong>[提示] 翡翠森林缺計數符文：</strong>目前只吃到常駐給傷，建議搭配「岩石監視者／蒼翠巨木／水晶花瓣／木鹿／妖精群」等計數符文（翡翠不影響疊層符文）。</div>`
         );
       }
     }
@@ -1474,6 +1846,18 @@
     if (!st.charRuneParams[char.id]) st.charRuneParams[char.id] = {};
     st.charRuneParams[char.id].combatMode = nextMode;
     st.runeParams.combatMode = nextMode;
+    delete top3CacheByChar[char.id];
+    Sync.saveState();
+    renderAll();
+  }
+
+  function setFightDuration(sec) {
+    const next = Math.max(10, Math.min(3600, Number(sec) || DEFAULT_FIGHT_SEC));
+    const st = getState();
+    const char = getActiveChar();
+    if (!st.charRuneParams[char.id]) st.charRuneParams[char.id] = {};
+    st.charRuneParams[char.id].fightDuration = next;
+    st.runeParams.fightDuration = next;
     delete top3CacheByChar[char.id];
     Sync.saveState();
     renderAll();
@@ -2294,6 +2678,8 @@
     const poolHasDefect = pool.some((r) => (r.tags || []).includes('缺陷') || r.hasDefect);
     const poolHasEmerald = pool.some((r) => r.id === 's1_a_emerald');
     const poolAccumCount = pool.filter((r) => r.accumCount).length;
+    const poolHasGemini = pool.some((r) => r.id === 's1_a_gemini');
+    const poolStackCount = pool.filter((r) => r.stackRule === 'stack' && r.id !== 's1_a_gemini').length;
 
     const prof = cls.profile || {
       heavyRate: 0.6,
@@ -2351,6 +2737,10 @@
       if ((r.tags || []).includes('侵蝕套') || (r.tags || []).includes('侵蝕核心')) s += 9;
       if (r.id === 's1_a_emerald') s += Math.min(3, poolAccumCount) * 5;
       else if (poolHasEmerald && r.accumCount) s += 5;
+      if (r.id === 's1_a_gemini') s += Math.min(3, poolStackCount) * 5;
+      else if (poolHasGemini && r.stackRule === 'stack') s += 5;
+      // Dynamic-model runes list their max/conditional stats; discount for the prefilter (exact value via calcBuildStats)
+      if (r.model) s *= 0.75;
       return s;
     };
 
@@ -3133,6 +3523,7 @@
     setSubTab,
     updateBaseParam,
     setCombatMode,
+    setFightDuration,
     applyCritStatPreset,
     calcBuildStats,
     clearCurrentCharRunes,
