@@ -153,6 +153,8 @@
     return Data.findClassById(char?.classId || 'fighter');
   }
 
+  const DEFAULT_CHAR_ATK_FLAT = 3000;
+
   function getCharParams(charId) {
     const st = getState();
     const char = st.characters.find((c) => c.id === charId) || getActiveChar();
@@ -172,7 +174,22 @@
       multiWeight: Number(saved.multiWeight ?? cls.defaultWeights.multi ?? 1.0),
       burstWeight: Number(saved.burstWeight ?? cls.defaultWeights.burst ?? 1.0),
       fightDuration: Math.max(10, Number(saved.fightDuration ?? baseGlobal.fightDuration ?? 180) || 180),
+      // 角色攻擊力（扣除武器符文主屬性後的固定攻擊力），用於武器符文 6★/原型/8★ 主屬性差的稀釋計算
+      charAtkFlat: Math.max(0, Number(saved.charAtkFlat ?? baseGlobal.charAtkFlat ?? DEFAULT_CHAR_ATK_FLAT) || 0),
+      runeEnhance: Math.max(
+        0,
+        Math.min(Data.RUNE_MAX_ENHANCE || 20, Math.round(Number(saved.runeEnhance ?? baseGlobal.runeEnhance ?? 0) || 0))
+      ),
+      protoRunes: { ...(saved.protoRunes || {}) },
     };
+  }
+
+  function getRuneBaseStatFor(rune, params) {
+    if (!rune || typeof Data.getRuneBaseStat !== 'function') return null;
+    return Data.getRuneBaseStat(rune, {
+      proto: Boolean(params?.protoRunes?.[rune.id]),
+      level: params?.runeEnhance || 0,
+    });
   }
 
   function getCharSlots(charId) {
@@ -817,8 +834,18 @@
     // Bucket 1: B [攻擊力乘區] — includes class passive ATK% baseline dilution
     // -------------------------------------------------------------------------
     const baseAtkPct = prof.baseAtkPct;
+    // 武器符文主屬性（固定攻擊力）：面板攻擊力 = (角色固定攻擊 + 武器符文攻擊) × (1 + 攻擊力%)
+    // 以「同強化等級 6★ 一般版」為基準 1.00；原型 / 8★ 高於 1，未裝武器低於 1
+    const charAtkFlat = Math.max(0, Number(params.charAtkFlat ?? DEFAULT_CHAR_ATK_FLAT) || 0);
+    const weaponEntry = equippedRunes.find((x) => x.rune.slot === 'weapon');
+    const weaponBase = weaponEntry ? getRuneBaseStatFor(weaponEntry.rune, params) : null;
+    const weaponBaseAtk = weaponBase ? weaponBase.value : 0;
+    const weaponRefAtk =
+      typeof Data.getReferenceWeaponAtk === 'function' ? Data.getReferenceWeaponAtk(params.runeEnhance || 0) : 550;
+    const mFlatAtk =
+      charAtkFlat + weaponRefAtk > 0 ? (charAtkFlat + weaponBaseAtk) / (charAtkFlat + weaponRefAtk) : 1;
     const calcMAtk = (extraAtk = 0) =>
-      Math.max(0.5, (1 + (baseAtkPct + atkSum + extraAtk) / 100) / (1 + baseAtkPct / 100));
+      Math.max(0.5, (1 + (baseAtkPct + atkSum + extraAtk) / 100) / (1 + baseAtkPct / 100)) * mFlatAtk;
     const mAtk = calcMAtk(0);
 
     // -------------------------------------------------------------------------
@@ -1027,6 +1054,12 @@
       armorBreakSources,
       effVulnPct,
       baseAtkPct,
+      charAtkFlat,
+      weaponBase,
+      weaponBaseAtk,
+      weaponRefAtk,
+      mFlatAtk,
+      runeEnhance: params.runeEnhance || 0,
       baseDmgTotalPct,
       partyDmgPct,
       combatMode,
@@ -1459,7 +1492,20 @@
     const borderCls = isDup || isOffClass ? 'border-ruby' : rs.border;
     const isCrossSeason = seasonFilter !== 'ALL' && r.season !== seasonFilter;
 
+    const params = stats.params || getCharParams(getActiveChar()?.id);
+    const base = getRuneBaseStatFor(r, params);
+    const isProto = Boolean(base && base.tierLabel === '6★原型');
+    const baseLine = base
+      ? `<div class="text-[10px] font-mono mt-0.5 truncate ${r.hasPrototype ? 'pr-11' : ''} ${r.slot === 'weapon' ? 'text-ink-sub' : 'text-ink-muted'}" title="${Sync.escapeHtml(
+          `${base.tierLabel} 主屬性（強化 +${base.level}）${r.slot === 'weapon' ? '：計入攻擊力乘區' : '：不影響輸出'}${base.verified ? '' : '｜S2 台版尚無資料，暫以 8★ 估算'}`
+        )}">${Sync.escapeHtml(`${base.tierLabel} ${base.label} +${base.value}${base.verified ? '' : '?'}`)}</div>`
+      : '';
+    const protoBtn = r.hasPrototype
+      ? `<button type="button" onclick="RunesApp.toggleRunePrototype('${r.id}')" aria-pressed="${isProto}" title="切換是否為台版「原型：」版本（主屬性約 +8.5%）" class="absolute right-1 bottom-1 px-btn ${isProto ? 'px-btn-primary' : 'px-btn-neutral'} px-1.5 py-0 text-[10px] font-bold">原型</button>`
+      : '';
+
     return `
+      <div class="relative">
       <button type="button" onclick="RunesApp.openRunePicker('${def.key}')" class="w-full text-left p-2 px-socket-filled ${borderCls}">
         <div class="flex items-center justify-between gap-1">
           <span class="text-[10px] font-bold text-ink-muted truncate">${Sync.escapeHtml(def.shortLabel || def.label)}</span>
@@ -1480,7 +1526,10 @@
               : Sync.escapeHtml(formatRuneStatsBrief(r))
           }
         </div>
+        ${baseLine}
       </button>
+      ${protoBtn}
+      </div>
     `;
   }
 
@@ -1496,6 +1545,10 @@
     const cdInput = document.getElementById('baseCritDmgInput');
     if (crInput) crInput.value = params.baseCritRate;
     if (cdInput) cdInput.value = params.baseCritDmg;
+    const atkFlatInput = document.getElementById('charAtkFlatInput');
+    const enhInput = document.getElementById('runeEnhanceInput');
+    if (atkFlatInput) atkFlatInput.value = params.charAtkFlat;
+    if (enhInput) enhInput.value = params.runeEnhance;
 
     const isParty = stats.combatMode === 'party';
     const btnParty = document.getElementById('btnCombatParty');
@@ -1667,7 +1720,9 @@
     const bars = [
       {
         label: 'B. 攻擊力',
-        sub: `+${stats.atkSum.toFixed(0)}%｜基${stats.baseAtkPct}%`,
+        sub: `+${stats.atkSum.toFixed(0)}%｜基${stats.baseAtkPct}%${
+          stats.weaponBase ? `｜武${stats.weaponBaseAtk}` : '｜未裝武器'
+        }`,
         mult: stats.mAtk,
         color: 'bg-ruby',
       },
@@ -1828,7 +1883,9 @@
   function updateBaseParam(key, val) {
     const st = getState();
     const char = getActiveChar();
-    const num = Math.max(0, Number(val) || 0);
+    let num = Math.max(0, Number(val) || 0);
+    if (key === 'runeEnhance') num = Math.min(Data.RUNE_MAX_ENHANCE || 20, Math.round(num));
+    if (key === 'charAtkFlat') num = Math.min(100000, Math.round(num));
     if (!st.charRuneParams[char.id]) st.charRuneParams[char.id] = {};
     st.charRuneParams[char.id][key] = num;
     st.charRuneParams[char.id].formulaMigrated = true;
@@ -1861,6 +1918,22 @@
     delete top3CacheByChar[char.id];
     Sync.saveState();
     renderAll();
+  }
+
+  function toggleRunePrototype(runeId) {
+    const r = Data.findRuneById(runeId);
+    if (!r || !r.hasPrototype) return;
+    const st = getState();
+    const char = getActiveChar();
+    if (!st.charRuneParams[char.id]) st.charRuneParams[char.id] = {};
+    const cur = { ...(st.charRuneParams[char.id].protoRunes || {}) };
+    if (cur[runeId]) delete cur[runeId];
+    else cur[runeId] = true;
+    st.charRuneParams[char.id].protoRunes = cur;
+    delete top3CacheByChar[char.id];
+    Sync.saveState();
+    renderAll();
+    Sync.showToast(`${r.shortName || r.name}：${cur[runeId] ? '已設為原型版本' : '已設為一般版本'}`, 'teal');
   }
 
   function applyCritStatPreset(critStat) {
@@ -2741,6 +2814,13 @@
       else if (poolHasGemini && r.stackRule === 'stack') s += 5;
       // Dynamic-model runes list their max/conditional stats; discount for the prefilter (exact value via calcBuildStats)
       if (r.model) s *= 0.75;
+      // 武器主屬性（6★ / 原型 / 8★）→ 換算為等效攻擊力% 加分
+      if (r.slot === 'weapon') {
+        const b = getRuneBaseStatFor(r, params);
+        const ref = Data.getReferenceWeaponAtk ? Data.getReferenceWeaponAtk(params.runeEnhance || 0) : 550;
+        const flat = Math.max(0, Number(params.charAtkFlat) || 0);
+        if (b && flat + ref > 0) s += ((flat + b.value) / (flat + ref) - 1) * 100 * (1 + (prof.baseAtkPct || 0) / 100);
+      }
       return s;
     };
 
@@ -3524,6 +3604,7 @@
     updateBaseParam,
     setCombatMode,
     setFightDuration,
+    toggleRunePrototype,
     applyCritStatPreset,
     calcBuildStats,
     clearCurrentCharRunes,

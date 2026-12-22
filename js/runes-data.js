@@ -4543,6 +4543,78 @@
     Object.assign(r, ov);
   });
 
+  // ---------------------------------------------------------------------------
+  // 符文基本能力值（主屬性）— 依星等／原型而異（台版 DB：starmoon.game-db.tw）
+  // 每個陣列索引 = 強化等級 +0 ~ +20（DB 原始表第 0 格為占位，已移除）
+  //   武器：攻擊力（唯一影響輸出的主屬性）
+  //   防具：防禦力；徽章／飾品：追加生命（不影響輸出，僅供顯示）
+  // 6★ = Tier7、6★原型 = Tier7_Original、8★（含神話）= Tier9；S2 10★ 台版尚無資料，暫以 8★ 數值估算
+  // ---------------------------------------------------------------------------
+  const RUNE_BASE_STAT_TABLES = {
+    weapon: {
+      key: 'atk',
+      label: '攻擊力',
+      t6: [550, 707, 785, 825, 864, 903, 982, 1060, 1139, 1217, 1335, 1649, 1963, 2277, 2591, 2906, 3220, 3534, 3848, 4162, 4476],
+      t6proto: [597, 768, 853, 895, 938, 981, 1066, 1151, 1237, 1322, 1450, 1791, 2132, 2473, 2814, 3155, 3496, 3838, 4179, 4520, 4861],
+      t8: [723, 930, 1033, 1084, 1136, 1188, 1291, 1394, 1498, 1601, 1756, 2169, 2582, 2995, 3408, 3821, 4234, 4648, 5061, 5474, 5887],
+    },
+    armor: {
+      key: 'def',
+      label: '防禦力',
+      t6: [236, 267, 283, 291, 298, 306, 322, 338, 353, 369, 393, 455, 518, 581, 644, 707, 770, 832, 895, 958, 1021],
+      t6proto: [256, 290, 307, 316, 324, 333, 350, 367, 384, 401, 426, 495, 563, 631, 699, 768, 836, 904, 972, 1040, 1109],
+      t8: [310, 351, 372, 382, 392, 403, 423, 444, 465, 485, 516, 599, 682, 764, 847, 930, 1012, 1095, 1177, 1260, 1343],
+    },
+    hp: {
+      key: 'hp',
+      label: '追加生命',
+      t6: [508, 712, 813, 864, 915, 966, 1068, 1169, 1271, 1373, 1525, 1932, 2339, 2745, 3152, 3559, 3966, 4372, 4779, 5186, 5593],
+      t6proto: null,
+      t8: [756, 1059, 1210, 1286, 1361, 1437, 1588, 1739, 1891, 2042, 2269, 2874, 3479, 4084, 4689, 5294, 5899, 6504, 7109, 7714, 8319],
+    },
+  };
+  const RUNE_MAX_ENHANCE = 20;
+  // 台版「原型：」刻印（S0 6★，與一般版並存，主屬性約 +8.5%）
+  const PROTOTYPE_RUNE_IDS = new Set([
+    // 武器 9 款
+    's0_w_ragingwind', 's0_w_blindrage', 's0_w_thornvine', 's0_w_burst', 's0_w_magicseeker',
+    's0_w_twistedblade', 's0_w_marvel', 's0_w_forgotten', 's0_w_forged',
+    // 防具 17 款
+    's0_a_icebreaker', 's0_a_mercenaryking', 's0_a_stable', 's0_a_enlightenment', 's0_a_supernatural',
+    's0_a_torch', 's0_a_silentwind', 's0_a_gambler', 's0_a_snipe', 's0_a_loomingshadow',
+    's0_a_bladebastion', 's0_a_sneakstrike', 's0_a_sacredtraining', 's0_a_condensedmana',
+    's0_a_wanderingknight', 's0_a_thrillingmotif', 's0_a_elementalist',
+  ]);
+  OFFICIAL_RUNES.forEach((r) => {
+    if (PROTOTYPE_RUNE_IDS.has(r.id)) r.hasPrototype = true;
+  });
+
+  // Returns { key, label, value, tierLabel, verified } for a rune's main stat, or null.
+  function getRuneBaseStat(rune, opts = {}) {
+    if (!rune) return null;
+    const group = rune.slot === 'weapon' ? 'weapon' : rune.slot === 'armor' ? 'armor' : 'hp';
+    const tbl = RUNE_BASE_STAT_TABLES[group];
+    const lv = Math.max(0, Math.min(RUNE_MAX_ENHANCE, Math.round(Number(opts.level) || 0)));
+    const star = Number(rune.star) || 6;
+    const proto = Boolean(opts.proto && rune.hasPrototype && tbl.t6proto);
+    let arr = tbl.t6;
+    let tierLabel = '6★';
+    if (star >= 8) {
+      arr = tbl.t8;
+      tierLabel = star >= 10 ? '10★' : '8★';
+    } else if (proto) {
+      arr = tbl.t6proto;
+      tierLabel = '6★原型';
+    }
+    return { key: tbl.key, label: tbl.label, value: arr[lv], tierLabel, verified: star < 10, level: lv };
+  }
+
+  // 6★ 一般版武器攻擊力 = 計算基準（裝 6★ 武器時倍率 1.00）
+  function getReferenceWeaponAtk(level) {
+    const lv = Math.max(0, Math.min(RUNE_MAX_ENHANCE, Math.round(Number(level) || 0)));
+    return RUNE_BASE_STAT_TABLES.weapon.t6[lv];
+  }
+
   // Verified KR SNOMET Crit Stat -> Panel Crit Rate % & Base Crit Multiplier % converter:
   // CritRate(%) = 50 * (1 - 2 / (2 + CritStat / 1000)) = 50 - 100 / (2 + CritStat / 1000)
   // BaseCritDmg(%) = (1.40 + CritStat / 5000) * 100 = 140 + CritStat / 50
@@ -4673,6 +4745,11 @@
     RUNE_PRESETS,
     NOVICE_ICON_URL,
     convertCritStatToPanel,
+    RUNE_BASE_STAT_TABLES,
+    RUNE_MAX_ENHANCE,
+    PROTOTYPE_RUNE_IDS,
+    getRuneBaseStat,
+    getReferenceWeaponAtk,
     findRuneById: (id) => RUNE_BY_ID.get(id) || null,
     findClassById: (id) => CLASS_BY_ID.get(id) || CLASSES[0],
     findArchetypeById: (id) => ARCHETYPE_BY_ID.get(id) || ARCHETYPES[0],
