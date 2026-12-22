@@ -222,6 +222,9 @@
   const MULTI_HITS_PER_SKILL = 4; // 估計：連擊技能平均 4 段命中
   const THIEF_FAMILY = ['thief', 'dualblade', 'fighter'];
   const GUARD_MASTERY_CLASSES = ['warrior', 'knight', 'icemage'];
+  const ALLY_HEAL_CLASSES = ['healer', 'priest', 'monk', 'bard'];
+  const BOSS_FIRST_BREAK_SEC = 55;    // 估計：開戰削減破防條至首次無防備（Break）約 55 秒
+  const BOSS_BREAK_INTERVAL_SEC = 120; // 估計：Boss 破防間隔約 120 秒（木樁／無破防王則為 0 次）
 
   const rampMemo = new Map();
   function memoRamp(key, fn) {
@@ -392,6 +395,19 @@
         const cov = periodicWindowCoverage(T, ctx.ultIntervalSec, 30);
         return { up: cov, note: `絕招約每 ${Math.round(ctx.ultIntervalSec)} 秒，覆蓋率 ${Math.round(cov * 100)}%` };
       }
+      case 'guidinglight': {
+        const ultCov = periodicWindowCoverage(T, ctx.ultIntervalSec, 15);
+        const canHeal = ALLY_HEAL_CLASSES.includes(ctx.classId);
+        const healAtk = canHeal ? 20 * 0.9 : 0;
+        const avgAtk = 8 * ultCov + healAtk;
+        return {
+          stats: { atk: avgAtk },
+          up: 1,
+          note: canHeal
+            ? `絕招 15s 攻+8%（覆蓋 ${Math.round(ultCov * 100)}%）＋治療職業常駐恢復隊友攻+20% → 平均攻+${avgAtk.toFixed(1)}%`
+            : `非治療職業無法觸發「恢復隊友+20%攻」，僅吃絕招 15s 攻+8%（覆蓋 ${Math.round(ultCov * 100)}% → 平均攻+${avgAtk.toFixed(1)}%）`,
+        };
+      }
       case 'opener':
         return { up: Math.min(1, 30 / T) };
       case 'earthrumble':
@@ -461,13 +477,30 @@
   //    Sources: KR SNOMET (A~M 13-bucket), Arca.live, MobiStat, Kakao.gg,
   //             TW Bahamut 墨想君名 (snA=2136 / snA=2434).
   // ===========================================================================
-  // 覺醒時間占比：t=0 開第一次，之後每 cycleSec 一次，每次持續 durSec，於 fightSec 內的實際覆蓋比例
+  // 覺醒時間占比（一般「攻擊時 50% 機率」徽章）：t=0 開第一次，之後每 cycleSec 一次
   function calcAwakenUptime(durSec, cycleSec, fightSec) {
     const dur = Math.max(0, Number(durSec) || 0);
     const cycle = Math.max(1, Number(cycleSec) || 1);
     const fight = Math.max(1, Number(fightSec) || 1);
     let covered = 0;
     for (let start = 0; start < fight; start += cycle) covered += Math.min(dur, fight - start);
+    return Math.min(1, covered / fight);
+  }
+
+  // 破防觸發覺醒時間占比（「無防備攻擊時覺醒」徽章，如無情掠食者）：
+  // 開戰 t=0 不會觸發，需先打空破防條（預設首破 55s、每 120s 破防一次），且受徽章 CD 限制；盲眼減 CD 無法創造額外破防次數
+  function calcBreakAwakenUptime(durSec, emblemCdSec, fightSec) {
+    const dur = Math.max(0, Number(durSec) || 0);
+    const cd = Math.max(1, Number(emblemCdSec) || 90);
+    const fight = Math.max(1, Number(fightSec) || 1);
+    let covered = 0;
+    let nextReady = 0;
+    for (let brk = BOSS_FIRST_BREAK_SEC; brk < fight; brk += BOSS_BREAK_INTERVAL_SEC) {
+      if (brk >= nextReady) {
+        covered += Math.min(dur, fight - brk);
+        nextReady = brk + cd;
+      }
+    }
     return Math.min(1, covered / fight);
   }
 
@@ -545,6 +578,7 @@
     let procDmgSum = 0;
     let cdrSum = 0;
     let castSpdSum = 0;
+    let basicAtkSpdSum = 0;
     let equippedCount = 0;
 
     const vulnSources = [];       // [協同效應] 敵方受到傷害+% (non-stacking MAX)
@@ -599,14 +633,21 @@
     // In Mabinogi Mobile, Emblem Awakening (90s CD) starts ticking immediately on activation (+ ~2s average trigger delay).
     // Blind Prophet reduces Awakening CD by 38s (90s -> 52s).
     const awakenCdReduce = hasBlindProphet ? 38 : 0;
-    const awakenCycleSec = Math.max(32, 90 - awakenCdReduce) + 2;
+    const emblemCdSec = Math.max(32, 90 - awakenCdReduce);
+    const awakenCycleSec = emblemCdSec + 2;
     const awakenDurSec = hasAwakenEmblem ? Number(equippedEmblem.awakenDur || 20) : 0;
-    // 開戰即可施放第一次覺醒（t=0），之後每 awakenCycleSec 秒一次 → 依戰鬥時長計算實際覺醒時間占比
+    const isBreakAwaken = Boolean(hasAwakenEmblem && equippedEmblem.awakenTrigger === 'break');
     const awakenFightSec = Math.max(
       10,
       Number(options.fightDuration ?? params.fightDuration ?? DEFAULT_FIGHT_SEC) || DEFAULT_FIGHT_SEC
     );
-    const awakenTimeUptime = awakenDurSec > 0 ? calcAwakenUptime(awakenDurSec, awakenCycleSec, awakenFightSec) : 0;
+    // 一般覺醒徽章：開戰 t=0 即觸發，每 awakenCycleSec 秒一次；破防覺醒（無情掠食者）：需怪物破防（無防備攻擊）才發動
+    const awakenTimeUptime =
+      awakenDurSec > 0
+        ? isBreakAwaken
+          ? calcBreakAwakenUptime(awakenDurSec, emblemCdSec, awakenFightSec)
+          : calcAwakenUptime(awakenDurSec, awakenCycleSec, awakenFightSec)
+        : 0;
     // Split-state passes: 'on' = 覺醒期間（100%）、'off' = 平時（0%）
     const awakenUptime =
       options._awakenState === 'on' ? (awakenDurSec > 0 ? 1 : 0) : options._awakenState === 'off' ? 0 : awakenTimeUptime;
@@ -832,9 +873,10 @@
       }
 
       // Route CDR vs Cast/Action speed cleanly (including generic class accessories with speed)
-      if (src.cdr !== undefined || src.castSpd !== undefined) {
+      if (src.cdr !== undefined || src.castSpd !== undefined || src.basicAtkSpd !== undefined) {
         cdrSum += cleanStat(src.cdr) * factor;
         castSpdSum += cleanStat(src.castSpd) * factor;
+        basicAtkSpdSum += cleanStat(src.basicAtkSpd) * factor;
       } else if (src.speed) {
         cdrSum += cleanStat(src.speed) * 0.55 * factor;
         castSpdSum += cleanStat(src.speed) * 0.45 * factor;
@@ -860,9 +902,11 @@
         crSum += (Number(ab.critRate) || 0) * awakenUptime;
         cdSum += (Number(ab.critDmg) || 0) * awakenUptime;
         pursuitSum += (Number(ab.pursuitRate) || 0) * awakenUptime;
+        basicPursuitSum += (Number(ab.basicPursuitRate) || 0) * awakenUptime;
         procDmgSum += (Number(ab.procDmg) || 0) * awakenUptime;
         cdrSum += (Number(ab.cdr) || 0) * awakenUptime;
         castSpdSum += (Number(ab.castSpd) || 0) * awakenUptime;
+        basicAtkSpdSum += (Number(ab.basicAtkSpd) || 0) * awakenUptime;
       }
     });
 
@@ -985,9 +1029,11 @@
     // -------------------------------------------------------------------------
     // Bucket 6: R [循環效率乘區：冷卻縮減·恢復 × 施法·蓄力·動作速度]
     // -------------------------------------------------------------------------
+    const effBasicSpdPct = basicAtkSpdSum * prof.basicAtkShare;
     const calcMSpeed = (extraCdr = 0, extraCast = 0) => {
       const cR = (cdrSum + extraCdr) / 100;
       const sR = (castSpdSum + extraCast) / 100;
+      const bR = basicAtkSpdSum / 100;
       const cdrFactor =
         cR >= 0
           ? 1 + (cR * prof.cdSensitivity) / (1 + 0.22 * cR)
@@ -996,7 +1042,11 @@
         sR >= 0
           ? 1 + (sR * prof.castSensitivity) / (1 + 0.45 * sR)
           : Math.max(0.5, 1 + sR * prof.castSensitivity);
-      return Math.max(0.5, cdrFactor * castFactor);
+      const basicFactor =
+        bR >= 0
+          ? 1 + (bR * prof.basicAtkShare) / (1 + 0.45 * bR)
+          : Math.max(0.5, 1 + bR * prof.basicAtkShare);
+      return Math.max(0.5, cdrFactor * castFactor * basicFactor);
     };
     const mSpeed = calcMSpeed(0, 0);
 
@@ -1004,7 +1054,7 @@
 
     // Legacy summary aliases so all existing templates render cleanly
     const addDmgSum = effPursuitRate + procDmgSum;
-    const speedSum = cdrSum + castSpdSum;
+    const speedSum = cdrSum + castSpdSum + effBasicSpdPct;
     const hitTypeSum = heavyDmgSum + multiDmgSum;
 
     // Exact finite-difference marginal gain per +10% stat in each of the 6 buckets
@@ -1080,6 +1130,7 @@
       hasFormless,
       hasAwakenArmor,
       hasAwakenEmblem,
+      isBreakAwaken,
       hasBlindProphet,
       hasLongAwakenEmblem,
       awakenUptime,
@@ -1142,6 +1193,7 @@
       addDmgSum,
       cdrSum,
       castSpdSum,
+      basicAtkSpdSum,
       speedSum,
       mAtk,
       mDmg,
@@ -1221,8 +1273,9 @@
       parts.push(`追傷+${r.addDmg}%`);
     }
     if (r.cdr) parts.push(`冷卻${r.cdr > 0 ? '+' : ''}${r.cdr}%`);
-    if (r.castSpd) parts.push(`讀條/攻速+${r.castSpd}%`);
-    if (r.speed && r.cdr === undefined && r.castSpd === undefined) {
+    if (r.castSpd) parts.push(`讀條/技速+${r.castSpd}%`);
+    if (r.basicAtkSpd) parts.push(`普攻速+${r.basicAtkSpd}%`);
+    if (r.speed && r.cdr === undefined && r.castSpd === undefined && r.basicAtkSpd === undefined) {
       parts.push(`速冷${r.speed > 0 ? '+' : ''}${r.speed}%`);
     }
     if (r.awakenDur) parts.push(`覺醒${r.awakenDur}s`);
@@ -1703,19 +1756,22 @@
       if (stats.hasAwakenArmor) {
         synChips.push(
           `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">覺醒翻倍 (${upPct}%${
-            stats.hasBlindProphet ? '・盲眼' : ''
+            stats.hasBlindProphet && !stats.isBreakAwaken ? '・盲眼' : ''
           })</span>`
         );
-      } else if (stats.hasBlindProphet) {
+      } else if (stats.hasBlindProphet && !stats.isBreakAwaken) {
         synChips.push(
           `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">盲眼加速 (${upPct}%)</span>`
         );
       }
       if (stats.awakenSplit) {
         const sp = stats.awakenSplit;
-        const tip = `${stats.awakenFightSec} 秒戰鬥：開場即覺醒，每 ${stats.awakenCycleSec} 秒一次，覺醒時間占 ${upPct}%。覺醒中 ${sp.onTotal.toFixed(2)}x／平時 ${sp.offTotal.toFixed(2)}x，分段加權 = ${stats.totalMultiplier.toFixed(2)}x（未假設爆發對齊）`;
+        const labelPrefix = stats.isBreakAwaken ? '破防覺醒' : '覺醒';
+        const tip = stats.isBreakAwaken
+          ? `${stats.awakenFightSec} 秒戰鬥：無防備攻擊（怪物破防）時才覺醒，預估約 ${BOSS_FIRST_BREAK_SEC} 秒首破、每 ${BOSS_BREAK_INTERVAL_SEC} 秒破防一次（木樁／無破防王則為 0%），覺醒時間占 ${upPct}%。覺醒中 ${sp.onTotal.toFixed(2)}x／平時 ${sp.offTotal.toFixed(2)}x，分段加權 = ${stats.totalMultiplier.toFixed(2)}x`
+          : `${stats.awakenFightSec} 秒戰鬥：開場即覺醒，每 ${stats.awakenCycleSec} 秒一次，覺醒時間占 ${upPct}%。覺醒中 ${sp.onTotal.toFixed(2)}x／平時 ${sp.offTotal.toFixed(2)}x，分段加權 = ${stats.totalMultiplier.toFixed(2)}x（未假設爆發對齊）`;
         synChips.push(
-          `<span title="${Sync.escapeHtml(tip)}" class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">覺醒 ${upPct}%：${sp.onTotal.toFixed(2)}x／平時 ${sp.offTotal.toFixed(2)}x</span>`
+          `<span title="${Sync.escapeHtml(tip)}" class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">${labelPrefix} ${upPct}%：${sp.onTotal.toFixed(2)}x／平時 ${sp.offTotal.toFixed(2)}x</span>`
         );
       }
     }
@@ -1877,6 +1933,11 @@
     if (stats.hasAwakenArmor && !stats.hasAwakenEmblem) {
       criticalTips.push(
         `<div class="p-2 px-badge px-tone-gold block w-full font-normal"><strong>[提示] 覺醒套未觸發：</strong>請搭配具「覺醒」標籤的徽章以啟動翻倍。</div>`
+      );
+    }
+    if (stats.isBreakAwaken && stats.hasBlindProphet) {
+      criticalTips.push(
+        `<div class="p-2 px-badge px-tone-gold block w-full font-normal"><strong>[提示] 盲眼預言者無效減 CD：</strong>無情掠食者需等怪物破防（無防備攻擊）才觸發覺醒，受限於破防間隔而非徽章 90s 冷卻，建議改搭「遙遠之光／破碎天空／龜裂之地／山脈君主」等命中觸發徽章。</div>`
       );
     }
 
@@ -2798,7 +2859,10 @@
 
     // Synergy context awareness in candidate pre-scoring so partner runes are never pruned
     const innate = new Set(cls.innateStatuses || []);
-    const poolHasAwakenEmblem = byType.emblem.some((r) => (r.tags || []).includes('覺醒'));
+    const poolHasAwakenEmblem = byType.emblem.some((r) => (r.tags || []).includes('覺醒') || r.awakenDur);
+    const poolHasHitAwakenEmblem = byType.emblem.some(
+      (r) => ((r.tags || []).includes('覺醒') || r.awakenDur) && r.awakenTrigger !== 'break'
+    );
     const poolHasIce =
       innate.has('ice') ||
       pool.some((r) => (r.inflicts || []).includes('ice') || r.synergyKey === 'ice_trigger');
@@ -2826,7 +2890,24 @@
     };
     const scoreSingle = (r) => {
       const ab = r.awakenBonus || {};
-      const awEst = r.awakenDur ? Math.min(0.65, r.awakenDur / 68) : 0;
+      const awEst = r.awakenDur
+        ? r.awakenTrigger === 'break'
+          ? Math.min(0.25, r.awakenDur / 135)
+          : Math.min(0.65, r.awakenDur / 68)
+        : 0;
+      const hasSpecificAdd =
+        r.pursuitRate !== undefined || r.basicPursuitRate !== undefined || r.procDmg !== undefined;
+      const hasSpecificSpd = r.cdr !== undefined || r.castSpd !== undefined || r.basicAtkSpd !== undefined;
+      const addPart = hasSpecificAdd
+        ? (Number(r.pursuitRate) || 0) +
+          (Number(r.basicPursuitRate) || 0) * prof.basicAtkShare +
+          (Number(r.procDmg) || 0) * 0.85
+        : Number(r.addDmg) || 0;
+      const spdPart = hasSpecificSpd
+        ? (Number(r.cdr) || 0) * prof.cdSensitivity +
+          (Number(r.castSpd) || 0) * prof.castSensitivity +
+          (Number(r.basicAtkSpd) || 0) * prof.basicAtkShare
+        : (Number(r.speed) || 0) * 0.65;
       let s =
         ((Number(r.atk) || 0) +
           ((Number(r.dmg) || 0) +
@@ -2838,14 +2919,8 @@
           (Number(r.multiDmg) || 0) * prof.multiHitRate * weights.multi +
           (Number(r.critRate) || 0) * 1.25 +
           (Number(r.critDmg) || 0) * 0.75 +
-          ((Number(r.pursuitRate) || 0) +
-            (Number(r.basicPursuitRate) || 0) * prof.basicAtkShare +
-            (Number(r.procDmg) || 0) * 0.85 +
-            (Number(r.addDmg) || 0)) *
-            1.1 +
-          ((Number(r.cdr) || 0) * prof.cdSensitivity +
-            (Number(r.castSpd) || 0) * prof.castSensitivity +
-            (Number(r.speed) || 0) * 0.65)) *
+          addPart * 1.1 +
+          spdPart) *
         (Number(r.uptime) || 1);
       if (awEst > 0) {
         s +=
@@ -2857,12 +2932,14 @@
             (Number(ab.critRate) || 0) * 1.25 +
             (Number(ab.critDmg) || 0) * 0.75 +
             (Number(ab.pursuitRate) || 0) * 1.15 +
+            (Number(ab.basicPursuitRate) || 0) * prof.basicAtkShare * 1.15 +
             (Number(ab.procDmg) || 0) * 0.85 +
             (Number(ab.cdr) || 0) * prof.cdSensitivity +
-            (Number(ab.castSpd) || 0) * prof.castSensitivity) *
+            (Number(ab.castSpd) || 0) * prof.castSensitivity +
+            (Number(ab.basicAtkSpd) || 0) * prof.basicAtkShare) *
           awEst;
       }
-      if (r.awakenCdReduce) s += poolHasAwakenEmblem ? 24 : 12;
+      if (r.awakenCdReduce) s += poolHasHitAwakenEmblem ? 24 : 4;
       if (r.awakenDouble) s += poolHasAwakenEmblem ? 22 : 8;
       if (r.synergyKey === 'snow_mountain' && poolHasIce) s += 19;
       if (r.synergyKey === 'wildfire' && poolHasFire) s += 17;
@@ -2876,7 +2953,8 @@
       if (r.id === 's1_a_gemini') s += Math.min(3, poolStackCount) * 5;
       else if (poolHasGemini && r.stackRule === 'stack') s += 5;
       // Dynamic-model runes list their max/conditional stats; discount for the prefilter (exact value via calcBuildStats)
-      if (r.model) s *= 0.75;
+      if (r.model === 'guidinglight' && !ALLY_HEAL_CLASSES.includes(cls.id)) s *= 0.15;
+      else if (r.model) s *= 0.75;
       // 武器主屬性（6★ / 原型 / 8★）→ 換算為等效攻擊力% 加分
       if (r.slot === 'weapon') {
         const b = getRuneBaseStatFor(r, params);
