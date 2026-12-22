@@ -461,7 +461,52 @@
   //    Sources: KR SNOMET (A~M 13-bucket), Arca.live, MobiStat, Kakao.gg,
   //             TW Bahamut 墨想君名 (snA=2136 / snA=2434).
   // ===========================================================================
+  // 覺醒時間占比：t=0 開第一次，之後每 cycleSec 一次，每次持續 durSec，於 fightSec 內的實際覆蓋比例
+  function calcAwakenUptime(durSec, cycleSec, fightSec) {
+    const dur = Math.max(0, Number(durSec) || 0);
+    const cycle = Math.max(1, Number(cycleSec) || 1);
+    const fight = Math.max(1, Number(fightSec) || 1);
+    let covered = 0;
+    for (let start = 0; start < fight; start += cycle) covered += Math.min(dur, fight - start);
+    return Math.min(1, covered / fight);
+  }
+
+  const BUCKET_KEYS = { atk: 'mAtk', dmg: 'mDmg', hitType: 'mHitType', crit: 'mCrit', addDmg: 'mAdd', speed: 'mSpeed' };
+
+  // 覺醒徽章：覺醒期間與平時各自完整計算總倍率，再依時間占比加權（避免先平均數值再相乘而低估暴率×暴傷等乘算）
   function calcBuildStats(slotMap, options = {}) {
+    // Optimizer fast path: only totalMultiplier is needed → 2 passes (off / on) instead of 3
+    if (options.totalOnly && !options._awakenState) {
+      const offOnly = calcBuildStatsCore(slotMap, { ...options, _awakenState: 'off' });
+      const u = offOnly.awakenTimeUptime;
+      if (!offOnly.hasAwakenEmblem || !(u > 0)) return offOnly;
+      const onOnly = calcBuildStatsCore(slotMap, { ...options, _awakenState: 'on' });
+      return { ...offOnly, totalMultiplier: u * onOnly.totalMultiplier + (1 - u) * offOnly.totalMultiplier };
+    }
+    const avg = calcBuildStatsCore(slotMap, options);
+    if (options._awakenState || !avg.hasAwakenEmblem || !(avg.awakenUptime > 0)) return avg;
+    const up = avg.awakenUptime;
+    const on = calcBuildStatsCore(slotMap, { ...options, _awakenState: 'on' });
+    const off = calcBuildStatsCore(slotMap, { ...options, _awakenState: 'off' });
+    const blend = (k) => up * on[k] + (1 - up) * off[k];
+    const total = blend('totalMultiplier');
+    const avgStatTotal = avg.totalMultiplier;
+    Object.values(BUCKET_KEYS).forEach((k) => {
+      avg[k] = blend(k);
+    });
+    avg.marginal.forEach((m, i) => {
+      if (BUCKET_KEYS[m.key]) m.mult = avg[BUCKET_KEYS[m.key]];
+      const gOn = on.marginal[i]?.gainPer10 ?? m.gainPer10;
+      const gOff = off.marginal[i]?.gainPer10 ?? m.gainPer10;
+      m.gainPer10 =
+        ((up * on.totalMultiplier * (1 + gOn / 100) + (1 - up) * off.totalMultiplier * (1 + gOff / 100)) / total - 1) * 100;
+    });
+    avg.totalMultiplier = total;
+    avg.awakenSplit = { uptime: up, onTotal: on.totalMultiplier, offTotal: off.totalMultiplier, avgStatTotal };
+    return avg;
+  }
+
+  function calcBuildStatsCore(slotMap, options = {}) {
     const char = options.char || getActiveChar();
     const classId = options.classId || char?.classId || 'fighter';
     const cls = Data.findClassById(classId);
@@ -556,7 +601,15 @@
     const awakenCdReduce = hasBlindProphet ? 38 : 0;
     const awakenCycleSec = Math.max(32, 90 - awakenCdReduce) + 2;
     const awakenDurSec = hasAwakenEmblem ? Number(equippedEmblem.awakenDur || 20) : 0;
-    const awakenUptime = awakenDurSec > 0 ? Math.min(0.85, awakenDurSec / awakenCycleSec) : 0;
+    // 開戰即可施放第一次覺醒（t=0），之後每 awakenCycleSec 秒一次 → 依戰鬥時長計算實際覺醒時間占比
+    const awakenFightSec = Math.max(
+      10,
+      Number(options.fightDuration ?? params.fightDuration ?? DEFAULT_FIGHT_SEC) || DEFAULT_FIGHT_SEC
+    );
+    const awakenTimeUptime = awakenDurSec > 0 ? calcAwakenUptime(awakenDurSec, awakenCycleSec, awakenFightSec) : 0;
+    // Split-state passes: 'on' = 覺醒期間（100%）、'off' = 平時（0%）
+    const awakenUptime =
+      options._awakenState === 'on' ? (awakenDurSec > 0 ? 1 : 0) : options._awakenState === 'off' ? 0 : awakenTimeUptime;
 
     const hasSnowMountain = uniqueIds.has('s1_a_snowmountain') || uniqueIds.has('s0_a_icebreaker');
     const hasIceTrigger =
@@ -1030,6 +1083,9 @@
       hasBlindProphet,
       hasLongAwakenEmblem,
       awakenUptime,
+      awakenTimeUptime,
+      awakenCycleSec,
+      awakenFightSec,
       hasSnowMountain,
       hasIceTrigger,
       hasWildfire,
@@ -1653,6 +1709,13 @@
       } else if (stats.hasBlindProphet) {
         synChips.push(
           `<span class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">盲眼加速 (${upPct}%)</span>`
+        );
+      }
+      if (stats.awakenSplit) {
+        const sp = stats.awakenSplit;
+        const tip = `${stats.awakenFightSec} 秒戰鬥：開場即覺醒，每 ${stats.awakenCycleSec} 秒一次，覺醒時間占 ${upPct}%。覺醒中 ${sp.onTotal.toFixed(2)}x／平時 ${sp.offTotal.toFixed(2)}x，分段加權 = ${stats.totalMultiplier.toFixed(2)}x（未假設爆發對齊）`;
+        synChips.push(
+          `<span title="${Sync.escapeHtml(tip)}" class="px-1.5 py-0.5 border border-hero-accent/60 bg-black/35 text-[10px] font-bold text-hero-sub">覺醒 ${upPct}%：${sp.onTotal.toFixed(2)}x／平時 ${sp.offTotal.toFixed(2)}x</span>`
         );
       }
     }
@@ -2903,7 +2966,7 @@
             const sig = Object.values(slotMap).sort().join('|');
             if (!sig || seenSigs.has(sig)) continue;
 
-            const stCalc = calcBuildStats(slotMap, { char, classId: cls.id, params, weights });
+            const stCalc = calcBuildStats(slotMap, { char, classId: cls.id, params, weights, totalOnly: true });
             if (
               topResults.length < 3 ||
               stCalc.totalMultiplier > topResults[topResults.length - 1].stats.totalMultiplier
@@ -2917,6 +2980,11 @@
         }
       }
     }
+
+    // Recompute full stats (display fields, split-state breakdown) for the final top 3 only
+    topResults.forEach((r) => {
+      r.stats = calcBuildStats(r.slotMap, { char, classId: cls.id, params, weights });
+    });
 
     const activePinnedIds = new Set(
       [...pinnedWeapons, ...pinnedEmblems, ...pinnedArmors, ...pinnedAccs].map((r) => r.id)

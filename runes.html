@@ -11,8 +11,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="./js/theme-config.js?v=32"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=32" />
+  <script src="./js/theme-config.js?v=33"></script>
+  <link rel="stylesheet" href="./css/theme.css?v=33" />
 </head>
 <body class="min-h-screen bg-canvas text-ink">
 
@@ -177,7 +177,7 @@
               <button type="button" id="btnCombatSolo" onclick="RunesApp.setCombatMode('solo')" class="px-btn px-btn-neutral px-2.5 py-1.5 text-xs font-bold">單人獨行 (+0%給傷)</button>
             </div>
             <div class="space-y-1">
-              <span class="text-[11px] font-bold text-ink-muted">戰鬥時長（影響西沉之月、天體排列、黑暗預兆等緩慢疊層）：</span>
+              <span class="text-[11px] font-bold text-ink-muted">戰鬥時長（影響覺醒時間占比，以及西沉之月、天體排列、黑暗預兆等緩慢疊層）：</span>
               <div id="fightDurationButtons" class="grid grid-cols-3 gap-1.5"></div>
             </div>
             <div class="space-y-1">
@@ -230,6 +230,7 @@
               <div><strong>D [強化群]：</strong><code>強擊%</code> 與 <code>連擊%</code> 依職業實戰覆蓋率獨立加權。</div>
               <div><strong>F [暴擊期望]：</strong><code>暴傷 = (1.40 + 暴擊值/5000) × (1 + Σ符文暴傷%)</code>（乘算），<code>暴率 = 50% - 100%/(2 + 暴擊值/1000) + Σ符文暴率</code>。</div>
               <div><strong>K [追擊與直傷]：</strong>追加打擊率獨立再打一擊期望（破 100% 進入第 3 擊機率）並與直傷分流。</div>
+              <div><strong>覺醒徽章：</strong>覺醒期間與平時各自計算總倍率，再依時間占比加權（開場即覺醒、每 92 秒一次，依戰鬥時長計算；未假設爆發對齊）。</div>
               <div><strong>R [循環效率]：</strong>區分冷卻縮減／恢復與施法／蓄力／攻速邊際遞減。</div>
             </div>
           </details>
@@ -535,8 +536,8 @@
   </div>
 
   <!-- 載入官方符文資料庫、共用雲端同步模組與計算機核心（支援 file:/// 免伺服器直接開啟） -->
-  <script src="./js/runes-data.js?v=32"></script>
-  <script src="./js/sync.js?v=32"></script>
-  <script src="./js/runes-app.js?v=32"></script>
+  <script src="./js/runes-data.js?v=33"></script>
+  <script src="./js/sync.js?v=33"></script>
+  <script src="./js/runes-app.js?v=33"></script>
 </body>
 </html>
