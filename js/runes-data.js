@@ -315,21 +315,21 @@
     {"id":"s0_w_burst","season":"S0","star":6,"name":"爆裂","krName":"폭렬","slot":"weapon","rarity":"legendary","tags":["直傷"],"atk":0,"dmg":14,"critRate":0,"critDmg":0,"addDmg":12,"speed":0,"uptime":0.9,"desc":"觸發範圍爆炸直接傷害並提升給予傷害"},
     {"id":"s0_w_forgotten","season":"S0","star":6,"name":"遺忘時代","krName":"잊힌 시대","slot":"weapon","rarity":"legendary","tags":["深淵","高給傷"],"atk":0,"dmg":25,"critRate":0,"critDmg":0,"addDmg":0,"speed":-6,"uptime":1,"cdr":-6,"desc":"深淵地獄武器：對敵給予傷害+25%，全技能冷卻時間增加 6%"},
     {"id":"s0_w_thornvine","season":"S0","star":6,"name":"荊棘藤蔓","krName":"가시 덩굴","slot":"weapon","rarity":"legendary","tags":["高給傷"],"atk":0,"dmg":25,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":1,"desc":"無發動條件常駐對敵給予傷害+25%，自身受到傷害+25%"},
-    {"id":"s0_w_risingmist","season":"S0","star":6,"name":"湧起之霧","krName":"차오르는 안개","slot":"weapon","rarity":"legendary","tags":["無傷層數"],"atk":0,"dmg":24,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.85,"desc":"戰鬥中每 3 秒給傷+6%（最高 4 層=+24%，受擊時重置）"},
-    {"id":"s0_w_ragingwind","season":"S0","star":6,"name":"狂風","krName":"몰아치는 바람","slot":"weapon","rarity":"legendary","tags":["普攻層數"],"atk":24,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.9,"desc":"基本攻擊時 6 秒內攻擊力+4%（最高 6 層=+24% 攻）"},
-    {"id":"s0_w_oldgladiator","season":"S0","star":6,"name":"古角鬥士","krName":"옛 검투사","slot":"weapon","rarity":"legendary","tags":["受擊層數"],"atk":24,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.75,"desc":"受到敵人傷害時 6 秒內攻擊力+4%（最高 6 層=+24% 攻）"},
+    {"id":"s0_w_risingmist","season":"S0","star":6,"name":"翻湧迷霧","krName":"차오르는 안개","slot":"weapon","rarity":"legendary","tags":["無傷層數"],"atk":24,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.85,"desc":"戰鬥中每 2 秒攻擊力+6%（最高 4 層=+24% 攻，受擊時重置）"},
+    {"id":"s0_w_ragingwind","season":"S0","star":6,"name":"席捲狂風","krName":"몰아치는 바람","slot":"weapon","rarity":"legendary","tags":["普攻層數"],"atk":24,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.9,"desc":"基本攻擊時 6 秒內攻擊力+4%（最高 6 層=+24% 攻）"},
+    {"id":"s0_w_oldgladiator","season":"S0","star":6,"name":"古劍鬥士","krName":"옛 검투사","slot":"weapon","rarity":"legendary","tags":["受擊層數"],"atk":24,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.75,"desc":"受到敵人傷害時 6 秒內攻擊力+4%（最高 6 層=+24% 攻）"},
     {"id":"s0_w_fury","season":"S0","star":6,"name":"激怒+","krName":"격노+","slot":"weapon","rarity":"legendary","tags":["週期爆發"],"atk":36,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.35,"desc":"每 10 秒獲得 3 秒攻擊力+36% 爆發增益"},
     {"id":"s0_w_rupture","season":"S0","star":6,"name":"破裂","krName":"파열","slot":"weapon","rarity":"legendary","tags":["出血易傷"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":6,"speed":0,"uptime":0.95,"vulnDmg":10,"procDmg":6,"desc":"暴擊命中時賦予持續傷害：出血，並使目標 6 秒內受到傷害+10%（CD 3 秒）"},
     {"id":"s0_w_fiercebattle","season":"S0","star":6,"name":"激戰+","krName":"격전+","slot":"weapon","rarity":"legendary","tags":["範圍"],"atk":0,"dmg":20,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.75,"desc":"依周圍 5m 內敵人數量提升對敵給予傷害（最高+20%）"},
     {"id":"s0_w_gale","season":"S0","star":6,"name":"疾風+","krName":"질풍+","slot":"weapon","rarity":"legendary","tags":["直傷"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":10,"speed":0,"uptime":0.95,"procDmg":10,"desc":"對同一目標每攻擊 3 次引發衝擊波對周圍敵人造成額外直傷（CD 1 秒）"},
-    {"id":"s0_w_plague","season":"S0","star":6,"name":"瘟疫+","krName":"역병+","slot":"weapon","rarity":"legendary","tags":["中毒"],"atk":0,"dmg":6,"critRate":0,"critDmg":0,"addDmg":8,"speed":0,"uptime":0.85,"procDmg":8,"desc":"攻擊賦予 5 秒腐敗，持有目標死亡時對周圍擴散中毒持續傷害"},
-    {"id":"s0_w_harshwinter","season":"S0","star":6,"name":"冷酷寒冬","krName":"냉혹한 겨울","slot":"weapon","rarity":"legendary","tags":["冰凍強擊"],"atk":0,"dmg":6,"critRate":0,"critDmg":0,"addDmg":6,"speed":0,"uptime":0.9,"procDmg":6,"desc":"強擊命中時賦予持續傷害：冰凍，並使目標 10 秒內移速-50%、攻擊力-10%"},
-    {"id":"s0_w_livinglightning","season":"S0","star":6,"name":"躍動雷火","krName":"살아있는 번갯불","slot":"weapon","rarity":"legendary","tags":["感電強擊"],"atk":0,"dmg":6,"critRate":0,"critDmg":0,"addDmg":8,"speed":0,"uptime":0.9,"procDmg":8,"desc":"施放強擊技能後 6 秒內，基本攻擊附加持續傷害：感電（CD 10 秒）"},
-    {"id":"s0_w_burningember","season":"S0","star":6,"name":"燃燒火種","krName":"타오르는 불씨","slot":"weapon","rarity":"legendary","tags":["灼燒連擊"],"atk":0,"dmg":6,"critRate":0,"critDmg":0,"addDmg":8,"speed":0,"uptime":0.9,"procDmg":8,"desc":"施放連擊技能後 6 秒內，基本攻擊對最多 4 名敵人附加持續傷害：灼燒"},
+    {"id":"s0_w_plague","season":"S0","star":6,"name":"疫病+","krName":"역병+","slot":"weapon","rarity":"legendary","tags":["中毒"],"atk":0,"dmg":6,"critRate":0,"critDmg":0,"addDmg":8,"speed":0,"uptime":0.85,"procDmg":8,"desc":"攻擊賦予 5 秒腐敗，持有目標死亡時對周圍擴散中毒持續傷害"},
+    {"id":"s0_w_harshwinter","season":"S0","star":6,"name":"凜冽寒冬","krName":"냉혹한 겨울","slot":"weapon","rarity":"legendary","tags":["冰凍強擊"],"atk":0,"dmg":6,"critRate":0,"critDmg":0,"addDmg":6,"speed":0,"uptime":0.9,"procDmg":6,"desc":"強擊命中時賦予持續傷害：冰凍，並使目標 10 秒內移速-50%、攻擊力-10%"},
+    {"id":"s0_w_livinglightning","season":"S0","star":6,"name":"活體雷霆","krName":"살아있는 번갯불","slot":"weapon","rarity":"legendary","tags":["感電強擊"],"atk":0,"dmg":6,"critRate":0,"critDmg":0,"addDmg":8,"speed":0,"uptime":0.9,"procDmg":8,"desc":"施放強擊技能後 6 秒內，基本攻擊附加持續傷害：觸電（CD 10 秒）"},
+    {"id":"s0_w_burningember","season":"S0","star":6,"name":"燃燒餘燼","krName":"타오르는 불씨","slot":"weapon","rarity":"legendary","tags":["灼燒連擊"],"atk":0,"dmg":6,"critRate":0,"critDmg":0,"addDmg":8,"speed":0,"uptime":0.9,"procDmg":8,"desc":"施放連擊技能後 6 秒內，基本攻擊對最多 4 名敵人附加持續傷害：灼傷"},
     {"id":"s0_w_harmony","season":"S0","star":6,"name":"調和","krName":"조화","slot":"weapon","rarity":"legendary","tags":["元素異常"],"atk":0,"dmg":5,"critRate":0,"critDmg":0,"addDmg":7,"speed":0,"uptime":0.9,"procDmg":7,"desc":"攻擊命中時 35% 機率賦予灼燒、冰凍或感電持續傷害（CD 10 秒）"},
     {"id":"s0_w_lightdark","season":"S0","star":6,"name":"明暗","krName":"명암","slot":"weapon","rarity":"legendary","tags":["神聖暗黑"],"atk":0,"dmg":5,"critRate":0,"critDmg":0,"addDmg":7,"speed":0,"uptime":0.9,"procDmg":7,"desc":"攻擊命中時 35% 機率賦予神聖或暗黑持續傷害（CD 10 秒）"},
     {"id":"s0_w_agony","season":"S0","star":6,"name":"苦惱","krName":"고뇌","slot":"weapon","rarity":"legendary","tags":["複合異常"],"atk":0,"dmg":5,"critRate":0,"critDmg":0,"addDmg":7,"speed":0,"uptime":0.9,"procDmg":7,"desc":"攻擊命中時 35% 機率賦予中毒、出血或精神持續傷害（CD 10 秒）"},
-    {"id":"s0_w_magicseeker","season":"S0","star":6,"name":"魔法探求者","krName":"마법 탐구가","slot":"weapon","rarity":"legendary","tags":["深淵","輔助"],"atk":0,"dmg":21,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.9,"desc":"深淵地獄武器：使用輔助/生存技能時 7s 給傷+7%（最高 3 層=+21%），該類技傷+5%"},
+    {"id":"s0_w_magicseeker","season":"S0","star":6,"name":"魔法探究者","krName":"마법 탐구가","slot":"weapon","rarity":"legendary","tags":["深淵","輔助"],"atk":0,"dmg":21,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.9,"desc":"深淵地獄武器：使用輔助/生存技能時 7s 給傷+7%（最高 3 層=+21%），該類技傷+5%"},
     {"id":"s0_w_twistedblade","season":"S0","star":6,"name":"扭曲之刃","krName":"뒤틀린 칼날","slot":"weapon","rarity":"legendary","tags":["深淵","暗黑"],"atk":0,"dmg":8,"critRate":0,"critDmg":0,"addDmg":10,"speed":0,"uptime":0.9,"procDmg":10,"desc":"深淵地獄武器：施放技能後下一次普攻對周圍 3m 所有敵人賦予持續傷害：暗黑"},
     {"id":"s0_e_dazzling","season":"S0","star":6,"name":"絢爛","krName":"현란함","slot":"emblem","rarity":"legendary","tags":["T0常駐"],"atk":0,"dmg":0,"critRate":10,"critDmg":30,"addDmg":0,"speed":0,"uptime":1,"desc":"常駐暴擊率+10%、暴擊傷害+30%（S0 唯一真神徽章，S1 未出遙遠之光前可續用）"},
     {"id":"s0_e_wise","season":"S0","star":6,"name":"睿智","krName":"지혜로움","slot":"emblem","rarity":"legendary","tags":["冷卻"],"atk":0,"dmg":12,"critRate":0,"critDmg":0,"addDmg":0,"speed":18,"uptime":1,"desc":"全技能冷卻時間縮短 18%，法系與高冷卻需求職業首選"},
@@ -337,17 +337,17 @@
     {"id":"s0_e_nimble","season":"S0","star":6,"name":"俐落+","krName":"날쌤+","slot":"emblem","rarity":"legendary","tags":["強擊轉連擊"],"atk":0,"dmg":14,"critRate":0,"critDmg":0,"addDmg":4,"speed":10,"uptime":0.65,"multiDmg":18,"desc":"強擊命中時 5 秒內連擊傷害+18%（CD 10 秒）"},
     {"id":"s0_e_ruthless","season":"S0","star":6,"name":"冷酷","krName":"냉혹함","slot":"emblem","rarity":"legendary","tags":["保底暴擊"],"atk":0,"dmg":0,"critRate":14,"critDmg":0,"addDmg":0,"speed":0,"uptime":1,"desc":"每次攻擊未暴擊時暴擊率+12%（暴擊命中後重置）"},
     {"id":"s0_e_berserk","season":"S0","star":6,"name":"狂暴+","krName":"광폭함+","slot":"emblem","rarity":"legendary","tags":["破防無防備"],"atk":0,"dmg":18,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.65,"desc":"對敵破防傷害+30%，無防備傷害+18%"},
-    {"id":"s0_e_steadfast","season":"S0","star":6,"name":"堅固+","krName":"굳건함+","slot":"emblem","rarity":"legendary","tags":["長線層數"],"atk":10,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.85,"desc":"戰鬥中每 15 秒攻擊力與防禦力+1%（最高 10 層=+10% 攻防）"},
-    {"id":"s0_e_goddesspower","season":"S0","star":6,"name":"女神之權能","krName":"여신의 권능","slot":"emblem","rarity":"legendary","tags":["深淵","支援"],"atk":13,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.95,"desc":"深淵地獄徽章：恢復隊友生命時，目標與自身 12 秒內攻擊力+13%（CD 9 秒）"},
-    {"id":"s0_e_goddessgrace","season":"S0","star":6,"name":"女神之加護","krName":"여신의 가호","slot":"emblem","rarity":"legendary","tags":["深淵","爆發"],"atk":0,"dmg":25,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.7,"desc":"深淵地獄徽章：戰鬥開始及施放絕招時，30 秒內對敵給予傷害+25%"},
-    {"id":"s0_a_berserkmask","season":"S0","star":6,"name":"狂戰士面甲","krName":"광전사의 가면","slot":"armor","rarity":"unique","tags":["獨特神裝"],"atk":0,"dmg":15,"critRate":0,"critDmg":0,"addDmg":0,"speed":15,"uptime":1,"desc":"S0 獨特防具：傷害、移速、攻速與技能準備/使用速度+15%（S1 大劍等仍可跨季沿用）"},
+    {"id":"s0_e_steadfast","season":"S0","star":6,"name":"堅實+","krName":"굳건함+","slot":"emblem","rarity":"legendary","tags":["長線層數"],"atk":10,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.85,"desc":"攻擊命中後每 15 秒攻擊力與防禦力+1%（最高 10 層=+10% 攻防）"},
+    {"id":"s0_e_goddesspower","season":"S0","star":6,"name":"權能","krName":"여신의 권능","slot":"emblem","rarity":"legendary","tags":["深淵","支援"],"atk":13,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.95,"desc":"深淵地獄徽章：恢復隊友生命時，目標與自身 12 秒內攻擊力+13%（CD 9 秒）"},
+    {"id":"s0_e_goddessgrace","season":"S0","star":6,"name":"加護","krName":"여신의 가호","slot":"emblem","rarity":"legendary","tags":["深淵","爆發"],"atk":0,"dmg":25,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.7,"desc":"深淵地獄徽章：戰鬥開始及施放絕招時，30 秒內對敵給予傷害+25%"},
+    {"id":"s0_a_berserkmask","season":"S0","star":6,"name":"狂戰士的面甲","krName":"광전사의 가면","slot":"armor","rarity":"unique","tags":["獨特神裝"],"atk":0,"dmg":15,"critRate":0,"critDmg":0,"addDmg":0,"speed":15,"uptime":1,"desc":"S0 獨特防具：體力 50% 以上時傷害、移速、攻速與技能準備/使用速度+15%（S1 大劍等仍可跨季沿用）"},
     {"id":"s0_a_plainswanderer","season":"S0","star":6,"name":"平原流浪者","krName":"평원 방랑자","slot":"armor","rarity":"legendary","tags":["深淵","位移"],"atk":0,"dmg":12,"critRate":0,"critDmg":0,"addDmg":0,"speed":10,"uptime":0.95,"desc":"深淵地獄防具：使用移動技能時 10 秒內給予傷害+12%、移動速度+30%"},
     {"id":"s0_a_crystal","season":"S0","star":6,"name":"共鳴水晶","krName":"공명하는 수정","slot":"armor","rarity":"legendary","tags":["團本"],"atk":0,"dmg":14,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.95,"desc":"格里斯貝恩團本防具：週期疊加 2%~24% 給傷"},
     {"id":"s0_a_burningheart","season":"S0","star":6,"name":"燃燒之心","krName":"타오르는 심장","slot":"armor","rarity":"legendary","tags":["團本"],"atk":0,"dmg":12,"critRate":0,"critDmg":0,"addDmg":8,"speed":0,"uptime":0.95,"desc":"格里斯貝恩團本防具：最終傷害+12% 並附加火球追加傷害"},
     {"id":"s0_a_giantarm","season":"S0","star":6,"name":"巨人之臂","krName":"거인의 팔","slot":"armor","rarity":"legendary","tags":["團本"],"atk":10,"dmg":10,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.9,"desc":"格里斯貝恩團本防具：賦予敵人受傷+10% 並增加攻擊力"},
     {"id":"s0_a_spire","season":"S0","star":6,"name":"銀色尖塔","krName":"은빛 첨탑","slot":"armor","rarity":"legendary","tags":["深淵","支援"],"atk":0,"dmg":15,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.9,"desc":"深淵地獄防具：恢復隊友生命時 15s 給傷+5%（最高 3 層=+15%）"},
     {"id":"s0_a_wanderingknight","season":"S0","star":6,"name":"流浪騎士","krName":"방랑 기사","slot":"armor","rarity":"legendary","tags":["深淵","嘲諷"],"atk":8,"dmg":12,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.9,"desc":"深淵地獄防具：嘲諷敵人時生成 5% 生命護盾並賦予精神與出血持續傷害"},
-    {"id":"s0_a_unstable0","season":"S0","star":6,"name":"不穩之力 (S0)","krName":"불안정한 힘(S0)","slot":"armor","rarity":"legendary","tags":["爆發"],"atk":0,"dmg":30,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.7,"desc":"使用強化消耗品時 20 秒內對敵傷害+30%"},
+    {"id":"s0_a_unstable0","season":"S0","star":6,"name":"不穩之力","krName":"불안정한 힘(S0)","slot":"armor","rarity":"legendary","tags":["爆發"],"atk":0,"dmg":30,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.7,"desc":"使用強化消耗品時 20 秒內對敵傷害+30%"},
     {"id":"s0_a_silentwind","season":"S0","star":6,"name":"寂靜之風","krName":"고요한 바람","slot":"armor","rarity":"legendary","tags":["弓系專屬"],"atk":0,"dmg":13,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.9,"desc":"弓手系專屬：周圍 3m 內無敵人時，對敵給予傷害+13%"},
     {"id":"s0_a_gambler","season":"S0","star":6,"name":"冷酷勝負師","krName":"냉혹한 승부사","slot":"armor","rarity":"legendary","tags":["異常"],"atk":0,"dmg":10,"critRate":8,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.85,"desc":"對持有中毒／出血狀態的敵人提升暴擊與傷害"},
     {"id":"s0_a_manatorrent","season":"S0","star":6,"name":"魔力激流","krName":"마나 격류","slot":"armor","rarity":"legendary","tags":["T1層數"],"atk":14,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.95,"desc":"每次施放技能 5 秒內攻擊力+3.5%（最高 4 層=+14% 攻，S0 泛用 T1 防具）"},
@@ -355,15 +355,15 @@
     {"id":"s0_a_sneakstrike","season":"S0","star":6,"name":"陰險一擊","krName":"비열한 일격","slot":"armor","rarity":"legendary","tags":["反擊"],"atk":24,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.55,"desc":"反擊（Counter）攻擊命中時，4 秒內攻擊力+24%"},
     {"id":"s0_a_torch","season":"S0","star":6,"name":"火炬","krName":"횃불","slot":"armor","rarity":"legendary","tags":["灼燒暴擊"],"atk":0,"dmg":0,"critRate":10,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.9,"desc":"攻擊持有持續傷害：灼燒的敵人時，5 秒內暴擊率+10%（CD 3 秒，野火前身）"},
     {"id":"s0_a_icebreaker","season":"S0","star":6,"name":"碎冰","krName":"쇄빙","slot":"armor","rarity":"legendary","tags":["冰凍追擊"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":10,"speed":0,"uptime":0.9,"pursuitRate":10,"desc":"攻擊持有持續傷害：冰凍的敵人時，5 秒內追加打擊率+10%（CD 3 秒，雪山前身）"},
-    {"id":"s0_a_enlightenment","season":"S0","star":6,"name":"覺悟","krName":"깨달음","slot":"armor","rarity":"legendary","tags":["常駐"],"atk":10,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":1,"desc":"職業等級達 40 以上攻+6%，達 65 以上額外+4%（常駐+10% 攻）"},
-    {"id":"s0_a_redpact","season":"S0","star":6,"name":"赤紅盟約","krName":"붉은 맹약","slot":"armor","rarity":"legendary","tags":["陣地"],"atk":18,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.65,"desc":"攻擊命中於腳下生成 10 秒魔力符文陣，站立其上攻擊力+18%（CD 15 秒）"},
-    {"id":"s0_a_blackoath","season":"S0","star":6,"name":"漆黑誓約","krName":"검은 서약","slot":"armor","rarity":"legendary","tags":["減傷陣地"],"atk":0,"dmg":4,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.65,"desc":"攻擊命中於腳下生成 10 秒保護符文陣，站立其上受到傷害-18%（CD 15 秒）"},
-    {"id":"s0_a_downpour","season":"S0","star":6,"name":"傾盆大雨","krName":"거센 소나기","slot":"armor","rarity":"legendary","tags":["絕招爆發"],"atk":0,"dmg":30,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.4,"desc":"施放絕招時，15 秒內對敵給予傷害+30%"},
+    {"id":"s0_a_enlightenment","season":"S0","star":6,"name":"領悟","krName":"깨달음","slot":"armor","rarity":"legendary","tags":["常駐"],"atk":10,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":1,"desc":"職業等級達 40 以上攻+6%，達 65 以上額外+4%（常駐+10% 攻）"},
+    {"id":"s0_a_redpact","season":"S0","star":6,"name":"紅色盟約","krName":"붉은 맹약","slot":"armor","rarity":"legendary","tags":["陣地"],"atk":18,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.65,"desc":"攻擊命中於腳下生成 10 秒魔力符文陣，站立其上攻擊力+18%（CD 15 秒）"},
+    {"id":"s0_a_blackoath","season":"S0","star":6,"name":"黑色誓約","krName":"검은 서약","slot":"armor","rarity":"legendary","tags":["減傷陣地"],"atk":0,"dmg":4,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.65,"desc":"攻擊命中於腳下生成 10 秒保護符文陣，站立其上受到傷害-18%（CD 15 秒）"},
+    {"id":"s0_a_downpour","season":"S0","star":6,"name":"猛烈驟雨","krName":"거센 소나기","slot":"armor","rarity":"legendary","tags":["絕招爆發"],"atk":0,"dmg":30,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.4,"desc":"施放絕招時，15 秒內對敵給予傷害+30%"},
     {"id":"s0_a_sacredtraining","season":"S0","star":6,"name":"神聖修養","krName":"신성한 수양","slot":"armor","rarity":"legendary","tags":["治癒系專屬"],"atk":12,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.9,"desc":"治癒師系專屬：施放輔助技能時 10s 攻擊力與回復力+4%（最高 3 層=+12%）"},
     {"id":"s0_a_thrillingmotif","season":"S0","star":6,"name":"戰慄樂想","krName":"전율하는 악상","slot":"armor","rarity":"legendary","tags":["吟遊系專屬"],"atk":12,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":1,"desc":"吟遊詩人系專屬：組隊遊玩時常駐攻擊力+12%"},
-    {"id":"s0_a_condensedmana","season":"S0","star":6,"name":"凝縮魔力","krName":"응축된 마력","slot":"armor","rarity":"legendary","tags":["法師系專屬"],"atk":0,"dmg":15,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.75,"desc":"魔法師系專屬：持有資源低於 50% 時，對敵給予傷害+15%"},
+    {"id":"s0_a_condensedmana","season":"S0","star":6,"name":"濃縮魔力","krName":"응축된 마력","slot":"armor","rarity":"legendary","tags":["法師系專屬"],"atk":15,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.75,"desc":"魔法師系專屬：持有資源低於 50% 時，攻擊力+15%"},
     {"id":"s0_a_bladebastion","season":"S0","star":6,"name":"刀刃堡壘","krName":"칼날 보루","slot":"armor","rarity":"legendary","tags":["戰士系專屬"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":10,"speed":0,"uptime":0.9,"procDmg":10,"desc":"戰士系專屬：強擊命中時附加該技能威力 20% 的持續傷害：出血"},
-    {"id":"s0_a_loomingshadow","season":"S0","star":6,"name":"襲來暗影","krName":"엄습하는 그림자","slot":"armor","rarity":"legendary","tags":["深淵","連擊"],"atk":0,"dmg":9,"critRate":0,"critDmg":0,"addDmg":5,"speed":0,"uptime":0.95,"procDmg":5,"desc":"深淵地獄防具：連擊命中賦予暗黑持續傷，10s 給傷+3%（最高 3 層=+9%）"},
+    {"id":"s0_a_loomingshadow","season":"S0","star":6,"name":"陰影逼近","krName":"엄습하는 그림자","slot":"armor","rarity":"legendary","tags":["深淵","連擊"],"atk":0,"dmg":9,"critRate":0,"critDmg":0,"addDmg":5,"speed":0,"uptime":0.95,"procDmg":5,"desc":"深淵地獄防具：連擊命中賦予持續傷害：絕望，10s 給傷+3%（最高 3 層=+9%）"},
     {"id":"s0_a_permafrost","season":"S0","star":6,"name":"永久凍土","krName":"영구 동토","slot":"armor","rarity":"legendary","tags":["深淵","寒氣"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":8,"speed":0,"uptime":1,"procDmg":8,"desc":"深淵地獄防具：戰鬥中每秒對周圍 4m 內敵人賦予持續傷害：寒氣"},
     {"id":"s0_a_barrenland","season":"S0","star":6,"name":"乾涸之地","krName":"메마른 땅","slot":"armor","rarity":"legendary","tags":["深淵","追擊"],"atk":0,"dmg":9,"critRate":0,"critDmg":0,"addDmg":6,"speed":0,"uptime":0.75,"pursuitRate":6,"desc":"深淵地獄防具：資源低於 50% 時對敵給傷+9%、追加打擊率+6%"},
     {"id":"s0_a_fiercewill","season":"S0","star":6,"name":"兇暴意志","krName":"흉포한 의지","slot":"armor","rarity":"legendary","tags":["深淵","絕招"],"atk":0,"dmg":6,"critRate":0,"critDmg":0,"addDmg":0,"speed":8,"uptime":0.8,"desc":"深淵地獄防具：受擊時 35% 機率獲得絕招計量 9（CD 3 秒）"},
@@ -373,27 +373,27 @@
     {"id":"s0_a_snipe","season":"S0","star":6,"name":"狙擊+","krName":"저격+","slot":"armor","rarity":"legendary","tags":["站樁"],"atk":15,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.75,"desc":"3 秒內未移動時，攻擊力+15%（沉默之山前身）"},
     {"id":"s0_a_initial","season":"S0","star":6,"name":"初期+","krName":"초기+","slot":"armor","rarity":"legendary","tags":["開場"],"atk":0,"dmg":20,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.5,"desc":"戰鬥開始時 30 秒內對敵給予傷害+20%"},
     {"id":"s0_a_supernatural","season":"S0","star":6,"name":"超自然+","krName":"초자연+","slot":"armor","rarity":"legendary","tags":["讀條加速"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":18,"uptime":0.85,"castSpd":20,"desc":"施技或普攻時 55% 機率於 5 秒內提升詠唱與蓄力速度+25%"},
-    {"id":"s0_a_stormplus","season":"S0","star":6,"name":"暴風+","krName":"폭풍+","slot":"armor","rarity":"legendary","tags":["無防備加速"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":16,"uptime":0.55,"castSpd":20,"desc":"無防備攻擊命中時，5 秒內技能使用速度與攻擊速度+40%"},
+    {"id":"s0_a_stormplus","season":"S0","star":6,"name":"風暴+","krName":"폭풍+","slot":"armor","rarity":"legendary","tags":["無防備加速"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":16,"uptime":0.55,"castSpd":20,"desc":"無防備攻擊命中時，5 秒內技能施放速度與攻擊速度+40%"},
     {"id":"s0_a_vampiric","season":"S0","star":6,"name":"吸血+","krName":"흡혈+","slot":"armor","rarity":"legendary","tags":["出血加攻"],"atk":15,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.75,"desc":"攻擊持有持續傷害：出血的敵人時，8 秒內攻擊力+15%（CD 12 秒，切割+前身）"},
     {"id":"s0_a_erosion0","season":"S0","star":6,"name":"侵蝕+","krName":"침식+","slot":"armor","rarity":"legendary","tags":["暗黑直傷"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":8,"speed":0,"uptime":0.85,"procDmg":8,"desc":"攻擊暗黑持續傷敵人時，依自身賦予弱化數造成額外追加直傷（CD 5 秒）"},
-    {"id":"s0_a_frozenplus","season":"S0","star":6,"name":"凍結+","krName":"얼어붙음+","slot":"armor","rarity":"legendary","tags":["冰凍直傷"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":7,"speed":0,"uptime":0.85,"procDmg":7,"desc":"攻擊冰凍持續傷敵人時，5 秒後觸發額外追加直傷（CD 5 秒）"},
+    {"id":"s0_a_frozenplus","season":"S0","star":6,"name":"冰封+","krName":"얼어붙음+","slot":"armor","rarity":"legendary","tags":["冰凍直傷"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":7,"speed":0,"uptime":0.85,"procDmg":7,"desc":"攻擊冰凍持續傷敵人時，5 秒後造成 5.2 倍基準傷害的追加傷害（CD 5 秒）"},
     {"id":"s0_a_agonyplus","season":"S0","star":6,"name":"劇痛+","krName":"격통+","slot":"armor","rarity":"legendary","tags":["精神擴散"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":7,"speed":0,"uptime":0.85,"procDmg":7,"desc":"攻擊精神持續傷敵人時，對周圍 6m 敵人擴散精神持續傷害（CD 5 秒）"},
     {"id":"s0_a_weakenplus","season":"S0","star":6,"name":"衰弱+","krName":"쇠약+","slot":"armor","rarity":"legendary","tags":["中毒直傷"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":7,"speed":0,"uptime":0.85,"procDmg":7,"desc":"攻擊中毒持續傷敵人時，造成額外追加直傷（CD 5 秒）"},
     {"id":"s0_a_offeringplus","season":"S0","star":6,"name":"祭品+","krName":"제물+","slot":"armor","rarity":"legendary","tags":["神聖回復"],"atk":0,"dmg":4,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.9,"desc":"攻擊神聖持續傷敵人時恢復自身生命值（CD 5 秒）"},
     {"id":"s0_a_protectionplus","season":"S0","star":6,"name":"防護+","krName":"방호+","slot":"armor","rarity":"legendary","tags":["減傷"],"atk":0,"dmg":3,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":1,"desc":"受到的持續傷害減少 20%"},
     {"id":"s0_a_lifeplus","season":"S0","star":6,"name":"生命+","krName":"생명+","slot":"armor","rarity":"legendary","tags":["生存"],"atk":0,"dmg":3,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":1,"desc":"受擊時疊加防禦力與持續生命恢復（最高 10 層）"},
-    {"id":"s0_a_citadelplus","season":"S0","star":6,"name":"城砦+","krName":"성채+","slot":"armor","rarity":"legendary","tags":["減傷"],"atk":0,"dmg":3,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.95,"desc":"生命值 75% 以上時，受到敵人傷害減少 10%"},
+    {"id":"s0_a_citadelplus","season":"S0","star":6,"name":"要塞+","krName":"성채+","slot":"armor","rarity":"legendary","tags":["減傷"],"atk":0,"dmg":3,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.95,"desc":"體力 75% 以上時，受到敵人傷害減少 10%"},
     {"id":"s0_a_brawlplus","season":"S0","star":6,"name":"亂鬥+","krName":"난투+","slot":"armor","rarity":"legendary","tags":["群戰減傷"],"atk":0,"dmg":3,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.85,"desc":"周圍 5m 敵人越多，受到敵人傷害最多減少 15%"},
     {"id":"s0_a_elementalist","season":"S0","star":6,"name":"元素術士","krName":"원소술사","slot":"armor","rarity":"legendary","tags":["元素層數"],"atk":12,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.85,"desc":"攻擊灼燒／冰凍／感電敵人時各於 9 秒內攻擊力+4%（三系最高+12% 攻）"},
     {"id":"s0_a_polarnight","season":"S0","star":6,"name":"極夜","krName":"극야","slot":"armor","rarity":"legendary","tags":["光暗聯動"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":7,"speed":0,"uptime":0.85,"procDmg":7,"desc":"攻擊持有神聖持續傷的敵人時，額外附加持續傷害：暗黑（CD 3 秒）"},
     {"id":"s0_a_survivalinstinct","season":"S0","star":6,"name":"生存本能","krName":"생존 본능","slot":"armor","rarity":"legendary","tags":["保命"],"atk":0,"dmg":3,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":1,"desc":"遭到敵人破防（Break）時，6 秒內受到傷害減少 30%"},
     {"id":"s0_a_endlessvitality","season":"S0","star":6,"name":"無盡活力","krName":"끝없는 활력","slot":"armor","rarity":"legendary","tags":["追擊回血"],"atk":0,"dmg":4,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":1,"desc":"追加打擊命中時恢復自身 1.3% 生命值（CD 0.5 秒）"},
     {"id":"s0_a_reaction","season":"S0","star":6,"name":"反作用","krName":"반작용","slot":"armor","rarity":"legendary","tags":["反傷"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":5,"speed":0,"uptime":0.8,"procDmg":5,"desc":"受擊時 50% 機率對周圍 4m 釋放衝擊波直傷（CD 0.5 秒）"},
-    {"id":"s0_a_blackflame","season":"S0","star":6,"name":"漆黑烈焰","krName":"검은 불길","slot":"armor","rarity":"legendary","tags":["反擊異常"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":7,"speed":0,"uptime":0.75,"procDmg":7,"desc":"交錯攻擊附加範圍灼燒，反擊命中附加高額精神持續傷害"},
+    {"id":"s0_a_blackflame","season":"S0","star":6,"name":"黑色火焰","krName":"검은 불길","slot":"armor","rarity":"legendary","tags":["反擊異常"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":7,"speed":0,"uptime":0.75,"procDmg":7,"desc":"交叉迎擊附加範圍灼傷，迎擊攻擊附加恐懼持續傷害（CD 各 3 秒）"},
     {"id":"s0_a_winstreak","season":"S0","star":6,"name":"連勝","krName":"연승","slot":"armor","rarity":"legendary","tags":["終結出血"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":7,"speed":0,"uptime":0.7,"procDmg":7,"desc":"終結攻擊命中後下一次攻擊對周圍 3m 附加 30% 傷害量之出血持續傷"},
-    {"id":"s0_a_overcharge0","season":"S0","star":6,"name":"過充能","krName":"과충전","slot":"armor","rarity":"legendary","tags":["絕招感電"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":8,"speed":0,"uptime":0.65,"procDmg":8,"desc":"施放絕招時 10 秒內每秒對周圍敵人賦予持續傷害：感電"},
-    {"id":"s0_a_poisonmist0","season":"S0","star":6,"name":"毒霧","krName":"독 안개","slot":"armor","rarity":"legendary","tags":["中毒領域"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":7,"speed":0,"uptime":0.95,"procDmg":7,"desc":"攻擊命中於目標處生成 4 秒毒霧，每秒對 3m 內敵人造成中毒持續傷害"},
-    {"id":"s0_a_frozenflame","season":"S0","star":6,"name":"冰凍之焰","krName":"얼어붙은 불꽃","slot":"armor","rarity":"legendary","tags":["部位雙效"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":8,"speed":0,"uptime":0.9,"procDmg":8,"desc":"刻印於上衣時普攻機率賦予灼燒；刻印於下裝時技能機率賦予冰凍"},
+    {"id":"s0_a_overcharge0","season":"S0","star":6,"name":"過載","krName":"과충전","slot":"armor","rarity":"legendary","tags":["絕招感電"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":8,"speed":0,"uptime":0.65,"procDmg":8,"desc":"使用絕招時 10 秒內每秒對周圍敵人造成 4.8 倍基準傷害的持續傷害：觸電"},
+    {"id":"s0_a_poisonmist0","season":"S0","star":6,"name":"毒瘴","krName":"독 안개","slot":"armor","rarity":"legendary","tags":["中毒領域"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":7,"speed":0,"uptime":0.95,"procDmg":7,"desc":"攻擊命中於目標處製造 4 秒毒霧，每秒對 3m 內敵人造成中毒持續傷害（CD 4 秒）"},
+    {"id":"s0_a_frozenflame","season":"S0","star":6,"name":"冰封火苗","krName":"얼어붙은 불꽃","slot":"armor","rarity":"legendary","tags":["部位雙效"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":8,"speed":0,"uptime":0.9,"procDmg":8,"desc":"刻印於上衣時普攻 30% 機率賦予灼傷；刻印於下著時技能 30% 機率賦予冰凍（CD 10 秒）"},
 
     // ==================== S1 賽季（★8 傳說 / 神話・台版實機截圖 100% 對齊） ====================
     {"id":"s1_w_infinity","season":"S1","star":8,"name":"無限","krName":"무한","slot":"weapon","rarity":"mythic","tags":["神話","冷卻"],"atk":20,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":22,"uptime":0.95,"desc":"神話武器：普攻減少全技能冷卻 9%、攻擊力+20%、施技 5 秒攻速+12%（格鬥/盜賊/修道士畢業）"},
@@ -430,10 +430,10 @@
     {"id":"s1_e_crackedearth","season":"S1","star":8,"name":"龜裂之地","krName":"갈라진 땅","slot":"emblem","rarity":"legendary","tags":["覺醒","追擊"],"atk":0,"dmg":14,"critRate":0,"critDmg":0,"addDmg":18,"speed":0,"uptime":1,"desc":"覺醒長達 35s 追加打擊率+30% 且追擊後附帶 18% 先行傷害追擊；常駐追加打擊率+12%"},
     {"id":"s1_e_shatteredsky","season":"S1","star":8,"name":"破碎天空","krName":"부서진 하늘","slot":"emblem","rarity":"legendary","tags":["覺醒","連擊"],"atk":0,"dmg":15,"critRate":10,"critDmg":18,"addDmg":0,"speed":0,"uptime":1,"desc":"覺醒 20s 連擊傷害+60% 並每 0.5s 觸發追加直傷（CD 90s）；常駐連擊傷+8%、冷卻恢復+8%"},
     {"id":"s1_e_guidinglight","season":"S1","star":8,"name":"引導之光","krName":"인도하는 빛","slot":"emblem","rarity":"legendary","tags":["支援"],"atk":24,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.9,"desc":"施放絕招賦予 15m 隊友 15s 攻+8%；恢復隊友時自身 15s 攻擊力+20%（治癒/祭司支援向）"},
-    {"id":"s1_e_predator","season":"S1","star":8,"name":"無慈悲的捕食者","krName":"무자비한 포식자","slot":"emblem","rarity":"legendary","tags":["覺醒","重置CD"],"atk":0,"dmg":21,"critRate":0,"critDmg":0,"addDmg":0,"speed":12,"uptime":1,"awakenDur":20,"awakenBonus":{"skillDmg":55,"cdr":25},"desc":"無防備攻擊時覺醒 20s 技能傷害+55% 並重置全技能冷卻（CD 90s）；常駐給予傷害+21%"},
+    {"id":"s1_e_predator","season":"S1","star":8,"name":"無情掠食者","krName":"무자비한 포식자","slot":"emblem","rarity":"legendary","tags":["覺醒","重置CD"],"atk":0,"dmg":21,"critRate":0,"critDmg":0,"addDmg":0,"speed":12,"uptime":1,"awakenDur":20,"awakenBonus":{"skillDmg":55,"cdr":25},"desc":"無防備攻擊時覺醒 20s 技能傷害+55% 並重置全技能冷卻（CD 90s）；常駐給予傷害+21%"},
     {"id":"s1_e_purepower","season":"S1","star":8,"name":"純粹之力","krName":"순수한 힘","slot":"emblem","rarity":"legendary","tags":["絕招爆發"],"atk":0,"dmg":27,"critRate":0,"critDmg":0,"addDmg":0,"speed":10,"uptime":0.65,"cdr":10,"desc":"施放絕招時 30 秒內對敵給予傷害+27%，常駐絕招計量獲得量+20%"},
-    {"id":"s1_e_scatteringblade","season":"S1","star":8,"name":"飛散之劍","krName":"흩날리는 검","slot":"emblem","rarity":"legendary","tags":["覺醒","普攻追擊"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":14,"speed":14,"uptime":1,"basicPursuitRate":24,"castSpd":20,"awakenDur":35,"awakenBonus":{"atk":35,"castSpd":16},"desc":"覺醒 35s 攻+35%、普攻速+20%、普攻追擊+20%；常駐普攻速度+24%、普攻追擊率+24%"},
-    {"id":"s1_e_moltenearth","season":"S1","star":8,"name":"熔融大地","krName":"녹아내린 대지","slot":"emblem","rarity":"legendary","tags":["覺醒","直傷"],"atk":0,"dmg":12,"critRate":0,"critDmg":0,"addDmg":14,"speed":0,"uptime":1,"procDmg":10,"awakenDur":20,"awakenBonus":{"dmg":20,"procDmg":22},"desc":"S1 新增覺醒徽章：攻擊機率覺醒觸發高頻熔岩範圍直傷與增傷（直傷流特化）"},
+    {"id":"s1_e_scatteringblade","season":"S1","star":8,"name":"飛舞之劍","krName":"흩날리는 검","slot":"emblem","rarity":"legendary","tags":["覺醒","普攻追擊"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":14,"speed":14,"uptime":1,"basicPursuitRate":24,"castSpd":20,"awakenDur":35,"awakenBonus":{"atk":55,"castSpd":16,"basicPursuitRate":20},"desc":"覺醒 35s 攻+55%、普攻速+20%、普攻追擊+20%（CD 90s）；常駐普攻速度+24%、普攻追擊率+24%"},
+    {"id":"s1_e_moltenearth","season":"S1","star":8,"name":"熔化大地","krName":"녹아내린 대지","slot":"emblem","rarity":"legendary","tags":["覺醒","直傷"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":10,"speed":0,"uptime":1,"procDmg":10,"awakenDur":20,"awakenBonus":{"procDmg":28},"desc":"常駐每 5 秒對 5m 內最近目標造成 11.8 倍基準傷害；攻擊 50% 機率覺醒 20s 發動週期變為 1 秒範圍直傷（CD 90s）"},
     {"id":"s1_a_eternity","season":"S1","star":8,"name":"永恆","krName":"영원","slot":"armor","rarity":"mythic","tags":["神話","永恆","消缺陷"],"atk":10,"dmg":15,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":1,"desc":"神話防具：移除所有「缺陷」負面效果，並提升攻擊力與技能/普攻傷害（缺陷套核心）"},
     {"id":"s1_a_darkhalo","season":"S1","star":8,"name":"染黑光環","krName":"검게 물든 후광","slot":"armor","rarity":"mythic","tags":["神話","高給傷"],"atk":0,"dmg":27,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":1,"desc":"神話防具：常駐給傷+15%（+10/+15 共+27%），受傷+15%（喝水/補血 15 秒內無效）"},
     {"id":"s1_a_shadowcorridor","season":"S1","star":8,"name":"暗影交織迴廊","krName":"그림자로 엮은 회랑","slot":"armor","rarity":"mythic","tags":["神話","直傷"],"atk":0,"dmg":10,"critRate":0,"critDmg":0,"addDmg":16,"speed":0,"uptime":1,"desc":"神話防具：戰鬥中每 2/3/4 秒（+15 增 5 秒）發射魔力鎖鏈直傷並可觸發連擊"},
@@ -447,7 +447,7 @@
     {"id":"s1_a_meteor","season":"S1","star":8,"name":"流星","krName":"유성","slot":"armor","rarity":"legendary","tags":["團本","直傷"],"raidExclusiveGroup":"s1_tabartas","atk":0,"dmg":8,"critRate":0,"critDmg":0,"addDmg":16,"speed":0,"uptime":0.9,"procDmg":16,"desc":"塔巴勒塔斯團本符文（巨神碎片唯一互斥）：充能滿召喚流星墜落造成高倍率範圍直傷"},
     {"id":"s1_a_supernova","season":"S1","star":8,"name":"超新星","krName":"초신성","slot":"armor","rarity":"legendary","tags":["團本","爆發"],"raidExclusiveGroup":"s1_tabartas","atk":18,"dmg":0,"critRate":0,"critDmg":0,"addDmg":12,"speed":0,"uptime":0.9,"procDmg":12,"desc":"塔巴勒塔斯團本符文（巨神碎片唯一互斥）：充能滿引爆超新星範圍傷害並賦予高額攻擊力增益"},
     {"id":"s1_a_resoundingthunder","season":"S1","star":8,"name":"迴響雷鳴","krName":"울려퍼지는 천둥","slot":"armor","rarity":"legendary","tags":["團本","連鎖"],"raidExclusiveGroup":"s1_tabartas","atk":0,"dmg":12,"critRate":0,"critDmg":0,"addDmg":14,"speed":0,"uptime":0.9,"procDmg":14,"desc":"塔巴勒塔斯團本符文（巨神碎片唯一互斥）：充能滿釋放迴響雷鳴連鎖轟擊周圍敵人"},
-    {"id":"s1_a_lightningwhip","season":"S1","star":8,"name":"閃電鞭","krName":"번개 채찍","slot":"armor","rarity":"legendary","tags":["團本","感電"],"raidExclusiveGroup":"s1_tabartas","atk":0,"dmg":10,"critRate":0,"critDmg":0,"addDmg":15,"speed":6,"uptime":0.9,"procDmg":15,"desc":"塔巴勒塔斯團本符文（巨神碎片唯一互斥）：充能滿揮擊閃電鞭造成高頻感電連段直傷"},
+    {"id":"s1_a_lightningwhip","season":"S1","star":8,"name":"雷電之鞭","krName":"번개 채찍","slot":"armor","rarity":"legendary","tags":["團本","感電"],"raidExclusiveGroup":"s1_tabartas","atk":0,"dmg":10,"critRate":0,"critDmg":0,"addDmg":15,"speed":6,"uptime":0.9,"procDmg":15,"desc":"塔巴勒塔斯團本符文（巨神碎片唯一互斥）：攻擊時 15s 給傷+9% 並依充電額外增傷；電力≥100 施放覺醒或絕招時揮舞鎖鏈直傷"},
     {"id":"s1_a_dawn","season":"S1","star":8,"name":"黎明+","krName":"여명+","slot":"armor","rarity":"legendary","tags":["疊層","高攻"],"atk":21,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.95,"desc":"疊層：每次施放技能 10 秒內攻擊力+3.5%（最高 6 層=+21% 攻，各層獨立計時）"},
     {"id":"s1_a_twilight","season":"S1","star":8,"name":"黃昏","krName":"황혼","slot":"armor","rarity":"legendary","tags":["疊層"],"atk":0,"dmg":22.4,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.9,"desc":"疊層：每次攻擊命中 8 秒內給傷+1.4%（最高 16 層=+22.4% 給傷）"},
     {"id":"s1_a_rockwatcher","season":"S1","star":8,"name":"岩石監視者","krName":"바위 감시자","slot":"armor","rarity":"legendary","tags":["計數","強擊"],"atk":22,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.82,"accumCount":7,"desc":"計數：強擊命中 7 次後，6 秒內攻擊力+22%"},
@@ -501,7 +501,7 @@
     {"id":"s1_a_elemental","season":"S1","star":8,"name":"元素調和","krName":"원소 조화","slot":"armor","rarity":"legendary","tags":["三系直傷"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":15,"speed":0,"uptime":0.95,"desc":"每 5 秒向前方 10m 發射火／冰／電三屬性投射物造成直傷"},
     {"id":"s1_a_approachingdeath","season":"S1","star":8,"name":"迫近的死亡","krName":"다가오는 죽음","slot":"armor","rarity":"legendary","tags":["遠程直傷"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":13,"speed":0,"uptime":0.9,"procDmg":13,"desc":"每 10 秒發射緩速暗黑球體，依飛行距離成比例放大直傷（18m 達最大倍率）"},
     {"id":"s1_a_forgottensanctum","season":"S1","star":8,"name":"被遺忘的聖所","krName":"잊힌 성소","slot":"armor","rarity":"legendary","tags":["計數","彈幕"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":14,"speed":0,"uptime":0.85,"procDmg":14,"accumCount":60,"desc":"計數：施技或普攻滿 60 次時，5 秒內每 0.1 秒向周圍亂射元素箭矢彈幕"},
-    {"id":"s1_a_windcage","season":"S1","star":8,"name":"風之籠","krName":"바람 화살","slot":"armor","rarity":"legendary","tags":["移動直傷"],"atk":0,"dmg":10,"critRate":0,"critDmg":0,"addDmg":8,"speed":8,"uptime":0.9,"procDmg":8,"desc":"依移動距離累積風壓觸發追加傷害並提升移動速度（與平原流浪者/高機動職契合）"},
+    {"id":"s1_a_windcage","season":"S1","star":8,"name":"風之箭","krName":"바람 화살","slot":"armor","rarity":"legendary","tags":["移動直傷"],"atk":0,"dmg":0,"critRate":0,"critDmg":0,"addDmg":10,"speed":0,"uptime":0.9,"procDmg":10,"desc":"移動 10m 後，下次攻擊發射風之箭造成 12.7 倍基準傷害，並使 10 秒內移動速度+20%（每 10 秒最多 2 次）"},
     {"id":"s1_a_outlaw","season":"S1","star":8,"name":"無法者","krName":"무법자","slot":"armor","rarity":"legendary","tags":["缺陷"],"atk":0,"dmg":16,"critRate":10,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.95,"desc":"每 5 秒提升給予傷害+16%、暴擊率+10%（缺陷：機率下降，搭神話「永恆」穩定滿收益）"},
     {"id":"s1_a_skyfurnace","season":"S1","star":8,"name":"天穹熔爐","krName":"천공의 화로","slot":"armor","rarity":"legendary","tags":["疊層","絕招"],"atk":10,"dmg":22,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.78,"desc":"常駐攻+10%；累積戰鬥層數（滿 8 層）施放絕招時獲得最高+28% 給予傷害爆發"},
     {"id":"s1_a_hunter","season":"S1","star":8,"name":"獵人","krName":"사냥꾼","slot":"armor","rarity":"legendary","tags":["單體狩獵"],"atk":0,"dmg":15,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.82,"desc":"鎖定目標持續交戰時提供給予傷害加成（S1 巴里深淵追加防具）"},
@@ -509,7 +509,7 @@
     {"id":"s1_a_breeze","season":"S1","star":8,"name":"微風","krName":"산들바람","slot":"armor","rarity":"legendary","tags":["輕快循環"],"atk":12,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":10,"uptime":0.92,"castSpd":10,"desc":"S1 後期新增防具：提升攻擊力與技能施放流暢度（符文之語「平息之風」組件）"},
     {"id":"s1_a_treebark","season":"S1","star":8,"name":"樹皮","krName":"나무 껍질","slot":"armor","rarity":"legendary","tags":["攻防常駐"],"atk":0,"dmg":18,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.95,"desc":"S1 後期新增高評價防具：兼具穩定給予傷害提升與減傷韌性（無負面副作用）"},
     {"id":"s1_a_pouringflame","season":"S1","star":8,"name":"傾瀉烈焰","krName":"쏟아진 불길","slot":"armor","rarity":"legendary","tags":["強擊","火傷"],"atk":0,"dmg":12,"critRate":0,"critDmg":0,"addDmg":10,"speed":0,"uptime":0.9,"procDmg":10,"desc":"S1 後期新增防具：累積觸發傾瀉烈焰追加火系傷害與增傷（可與雙子星聯動）"},
-    {"id":"s1_a_spelltangle","season":"S1","star":8,"name":"咒文纏結","krName":"주문 매듭","slot":"armor","rarity":"legendary","tags":["法系技傷"],"atk":10,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":8,"uptime":0.92,"skillDmg":12,"desc":"S1 後期新增防具：施放技能交織咒文提升技能傷害與循環效率"},
+    {"id":"s1_a_spelltangle","season":"S1","star":8,"name":"咒文繩結","krName":"주문 매듭","slot":"armor","rarity":"legendary","tags":["高攻"],"atk":24,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":1,"ultGauge":-15,"desc":"攻擊力+24%，絕招量條獲得量減少 15%"},
     {"id":"s1_a_forgedlight","season":"S1","star":8,"name":"鍛造之光","krName":"단조된 빛","slot":"armor","rarity":"legendary","tags":["強化增幅"],"atk":18,"dmg":6,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":0.95,"desc":"S1 後期新增防具：隨裝備刻印強化階段穩定放大攻擊力與給予傷害"},
     {"id":"s1_a_basic","season":"S1","star":8,"name":"基本技","krName":"기본기","slot":"armor","rarity":"legendary","tags":["兌換萬用"],"atk":15,"dmg":0,"critRate":0,"critDmg":0,"addDmg":0,"speed":0,"uptime":1,"desc":"S1 兌換保底防具：無任何條件常駐攻擊力+15%（非唯一效果，新手過渡萬用）"},
 
@@ -1135,7 +1135,7 @@
       },
       {
         "key": "devotion",
-        "zh": "獻身+",
+        "zh": "奉獻+",
         "kr": "헌신+",
         "skill": "技能6 騎士團召集",
         "seasons": [
@@ -1211,7 +1211,7 @@
       },
       {
         "key": "honor",
-        "zh": "名譽+",
+        "zh": "榮譽+",
         "kr": "명예+",
         "skill": "技能6 騎士團召集",
         "seasons": [
@@ -1264,7 +1264,7 @@
       },
       {
         "key": "storm",
-        "zh": "鷹獵+",
+        "zh": "席捲+",
         "kr": "몰아침+",
         "skill": "技能2 穿心射擊",
         "base": {
@@ -1276,7 +1276,7 @@
           "speed": 0,
           "uptime": 0.95
         },
-        "desc": "消耗全部風層大幅放大穿心射擊最終威力，團本與深淵主力（82% 採用）"
+        "desc": "將風力生成至最大值並於短時間內提升對敵傷害，團本與深淵主力（82% 採用）"
       },
       {
         "key": "lethal",
@@ -1296,7 +1296,7 @@
       },
       {
         "key": "agile",
-        "zh": "敏捷+",
+        "zh": "矯捷+",
         "kr": "재빠름+",
         "skill": "技能2 穿心射擊",
         "base": {
@@ -1308,7 +1308,7 @@
           "speed": 12,
           "uptime": 0.95
         },
-        "desc": "穿心射擊無條件縮短蓄力時間、使用次數+1 並減少冷卻時間"
+        "desc": "躍起發射使目標周圍昏厥的強力箭矢，並增加最大疊層數"
       },
       {
         "key": "nimble_a",
@@ -2802,7 +2802,7 @@
       },
       {
         "key": "naraka",
-        "zh": "奈落+",
+        "zh": "地獄+",
         "kr": "나락+",
         "skill": "技能4 扭曲聖域",
         "seasons": [
@@ -2818,7 +2818,7 @@
           "speed": 0,
           "uptime": 0.95
         },
-        "desc": "將扭曲聖域轉為「扭曲誓約」疊層弱化，重施可無損刷新滿層持續時間"
+        "desc": "將扭曲聖域轉為「扭曲的誓約」疊層弱化，攻擊刻印目標時持續傷害逐漸增加"
       },
       {
         "key": "abyss_dm",
@@ -2842,9 +2842,9 @@
       },
       {
         "key": "exploit",
-        "zh": "剝削+",
+        "zh": "榨取+",
         "kr": "착취+",
-        "skill": "技能2 黑暗之握",
+        "skill": "技能1 生命力吸收",
         "seasons": [
           "S1",
           "S2"
@@ -2858,7 +2858,7 @@
           "speed": 6,
           "uptime": 0.92
         },
-        "desc": "汲取受侵蝕敵人生命力並補回憑依消耗，大幅改善高難續航"
+        "desc": "變更生命力吸收技能，剩餘體力越少威力越大幅增加"
       },
       {
         "key": "highpriest",
@@ -3313,9 +3313,9 @@
       },
       {
         "key": "omenstar",
-        "zh": "凶星+",
+        "zh": "兇星+",
         "kr": "흉성+",
-        "skill": "技能5 高潮技巧",
+        "skill": "技能3 星之奏鳴曲",
         "base": {
           "atk": 6,
           "dmg": 16,
@@ -3325,7 +3325,7 @@
           "speed": 0,
           "uptime": 0.9
         },
-        "desc": "降下凶星音律重擊，強化單體首領破防爆發傷害"
+        "desc": "將星之奏鳴曲替換為「演奏：混沌夜曲」，強化單體首領爆發傷害"
       },
       {
         "key": "circulation",
@@ -3515,9 +3515,9 @@
       },
       {
         "key": "whirlwind_db",
-        "zh": "旋風+",
+        "zh": "漩渦+",
         "kr": "회오리+",
-        "skill": "技能4 呼嘯狂風",
+        "skill": "技能3 螺旋突襲",
         "base": {
           "atk": 0,
           "dmg": 15,
@@ -3527,7 +3527,7 @@
           "speed": 8,
           "uptime": 0.95
         },
-        "desc": "強化狂風雙刃迴旋連打判定與聚怪追擊效率（S1/S2 高人氣核心）"
+        "desc": "將螺旋突襲替換為「3960 颶風」，強化迴旋連打判定與聚怪追擊效率（S1/S2 高人氣核心）"
       },
       {
         "key": "fullmoon",
@@ -4687,8 +4687,136 @@
     const statMult = 140 + s / 50;
     return {
       critStat: s,
+      statCritRate: Math.round(statRate * 10) / 10,
       critRate: Math.min(100, Math.round((statRate + bonusCritRatePct) * 10) / 10),
       critDmg: Math.round(statMult * 10) / 10,
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // 角色面板全 25 項能力值結構（100% 對齊台版遊戲能力值畫面排版與韓服 공식/나무위키）
+  //   - scores (3): 戰鬥力、生活力、魅力
+  //   - five   (5): 力量、技巧、智力、意志、幸運
+  //   - base   (2): 攻擊力、防禦力
+  //   - sub   (15): 左欄 8 項（破防、強擊強化、連段強化、技能威力、廣域強化、恢復力、要害迴避、追擊）
+  //                 右欄 7 項（傷害減少、快速攻擊、連擊強化、快速技能、追加體力、絕招、暴擊）
+  // ---------------------------------------------------------------------------
+  const CHAR_STAT_FIELDS = [
+    // 頂部評分
+    { key: 'combatPower', label: '戰鬥力', kr: '전투력', group: 'score', max: 999999, aliases: ['戰力', '戰鬥力', '전투력'] },
+    { key: 'lifePower', label: '生活力', kr: '생활력', group: 'score', max: 999999, aliases: ['生活力', '생활력'] },
+    { key: 'charmPower', label: '魅力', kr: '매력', group: 'score', max: 999999, aliases: ['魅力', '매력'] },
+    // 五維主屬
+    { key: 'str', label: '力量', kr: '힘', group: 'five', max: 50000, subHint: '破防・減傷・強擊強化', aliases: ['力量', '힘'] },
+    { key: 'dex', label: '技巧', kr: '솜씨', group: 'five', max: 50000, subHint: '快速攻擊・連段・連擊強化', aliases: ['技巧', '靈巧', '솜씨'] },
+    { key: 'int', label: '智力', kr: '지력', group: 'five', max: 50000, subHint: '技能威力・快速技能・廣域', aliases: ['智力', '智慧', '지력'] },
+    { key: 'will', label: '意志', kr: '의지', group: 'five', max: 50000, subHint: '追加體力・恢復力・絕招', aliases: ['意志', '의지'] },
+    { key: 'luck', label: '幸運', kr: '행운', group: 'five', max: 50000, subHint: '要害迴避・暴擊・追擊', aliases: ['幸運', '행운'] },
+    // 基礎攻防
+    { key: 'atk', label: '攻擊力', kr: '공격력', group: 'base', max: 999999, aliases: ['攻擊力', '공격력'] },
+    { key: 'def', label: '防禦力', kr: '방어력', group: 'base', max: 999999, aliases: ['防禦力', '방어력'] },
+    // 左欄 8 項副屬性（依實機由上至下順序）
+    { key: 'breakStat', label: '破防', kr: '브레이크', group: 'subLeft', row: 0, max: 50000, reforgePool: 'offense', desc: '提升削韌效率與無防備狀態傷害（約 +數值/8500）', aliases: ['破防', '브레이크'] },
+    { key: 'heavyStat', label: '強擊強化', kr: '강타 강화', group: 'subLeft', row: 1, max: 50000, reforgePool: 'offense', desc: '強擊觸發時獨立放大 (1 + 數值/8500) × (1 + 符文強擊傷%)', aliases: ['強擊強化', '強擊', '강타강화', '강타 강화'] },
+    { key: 'comboStat', label: '連段強化', kr: '콤보 강화', group: 'subLeft', row: 2, max: 50000, reforgePool: 'offense', desc: '連段暖機疊滿時增傷（與強擊/連擊同區相加，暖機慢不建議刻意洗鍊）', aliases: ['連段強化', '連段', '콤보강화', '콤보 강화'] },
+    { key: 'skillPower', label: '技能威力', kr: '스킬 위력', group: 'subLeft', row: 3, max: 50000, reforgePool: 'offense', desc: '放大技能傷害基底 (1 + 數值/8500) × (1 + 符文技能傷害%)', aliases: ['技能威力', '威力', '스킬위력', '스킬 위력'] },
+    { key: 'aoeStat', label: '廣域強化', kr: '광역 강화', group: 'subLeft', row: 4, max: 50000, reforgePool: 'offense', desc: '多目標命中時增傷（單體團本／深淵首領戰效益極低，優先洗掉）', aliases: ['廣域強化', '廣域', '광역강화', '광역 강화'] },
+    { key: 'recovery', label: '恢復力', kr: '회복력', group: 'subLeft', row: 5, max: 50000, reforgePool: 'defense', desc: '提升治療技能、吸血與藥水恢復量（防具第 1 詞條池）', aliases: ['恢復力', '回復力', '회복력'] },
+    { key: 'evasion', label: '要害迴避', kr: '급소 회피', group: 'subLeft', row: 6, max: 50000, reforgePool: 'defense', desc: '受擊時機率迴避致命傷害（防具第 1 詞條池）', aliases: ['要害迴避', '急所迴避', '급소회피', '급소 회피'] },
+    { key: 'pursuit', label: '追擊', kr: '추가타', group: 'subLeft', row: 7, max: 50000, reforgePool: 'offense', desc: '提升面板基礎追加打擊率（約 +數值/13000，與符文追擊率相加）', aliases: ['追擊', '追加打擊', '추가타'] },
+    // 右欄 7 項副屬性（依實機由上至下順序）
+    { key: 'dmgReduce', label: '傷害減少', kr: '피해 감소', group: 'subRight', row: 0, max: 50000, reforgePool: 'defense', desc: '直接降低承受傷害（防具第 1 詞條池首選）', aliases: ['傷害減少', '減傷', '피해감소', '피해 감소'] },
+    { key: 'fastAtk', label: '快速攻擊', kr: '빠른 공격', group: 'subRight', row: 1, max: 50000, reforgePool: 'offense', desc: '提升普攻出手速度（普攻減 CD 流或雙刀／盜賊普攻追擊流較有感）', aliases: ['快速攻擊', '빠른공격', '빠른 공격'] },
+    { key: 'multiStat', label: '連擊強化', kr: '연타 강화', group: 'subRight', row: 2, max: 50000, reforgePool: 'offense', desc: '連擊觸發時獨立放大 (1 + 數值/8500) × (1 + 符文連擊傷%)，追擊/持續傷亦可維持', aliases: ['連擊強化', '連擊', '연타강화', '연타 강화'] },
+    { key: 'fastSkill', label: '快速技能', kr: '빠른 스킬', group: 'subRight', row: 3, max: 50000, reforgePool: 'offense', desc: '加快技能施放／蓄力動作與冷卻循環效率', aliases: ['快速技能', '빠른스킬', '빠른 스킬'] },
+    { key: 'hp', label: '追加體力', kr: '추가 체력', group: 'subRight', row: 4, max: 999999, reforgePool: 'fixed', desc: '提升角色最大生命值上限', aliases: ['追加體力', '追加生命', '추가체력', '추가 체력'] },
+    { key: 'ultStat', label: '絕招', kr: '궁극기', group: 'subRight', row: 5, max: 50000, reforgePool: 'offense', desc: '提升絕招威力與絕招量條獲得速度（連動純粹之力／天穹熔爐／黑暗預兆覆蓋率）', aliases: ['絕招', '終極技', '궁극기'] },
+    { key: 'critStat', label: '暴擊', kr: '치명타', group: 'subRight', row: 6, max: 50000, reforgePool: 'offense', desc: '同時提升基礎暴率 [50% - 100%/(2+數值/1000)] 與基礎暴傷 [140% + 數值/50]，並與符文暴傷獨立乘算', aliases: ['暴擊', '爆擊', '치명타'] },
+  ];
+
+  const CHAR_STAT_FIELD_BY_KEY = new Map(CHAR_STAT_FIELDS.map((f) => [f.key, f]));
+
+  // 全 21 職業主屬／副屬與推薦副屬性養成方向
+  const CLASS_PRIMARY_STATS = {
+    warrior:       { primary: 'str',  secondary: 'will', coreSubs: ['critStat', 'heavyStat', 'breakStat', 'skillPower'] },
+    greatsword:    { primary: 'str',  secondary: 'will', coreSubs: ['heavyStat', 'critStat', 'skillPower', 'fastSkill'] },
+    swordmaster:   { primary: 'str',  secondary: 'dex',  coreSubs: ['critStat', 'heavyStat', 'multiStat', 'skillPower'] },
+    knight:        { primary: 'str',  secondary: 'will', coreSubs: ['critStat', 'heavyStat', 'skillPower', 'pursuit'] },
+    archer:        { primary: 'dex',  secondary: 'luck', coreSubs: ['critStat', 'multiStat', 'pursuit', 'skillPower'] },
+    crossbow:      { primary: 'dex',  secondary: 'will', coreSubs: ['critStat', 'multiStat', 'pursuit', 'heavyStat'] },
+    longbow:       { primary: 'dex',  secondary: 'will', coreSubs: ['critStat', 'heavyStat', 'fastSkill', 'skillPower'] },
+    mage:          { primary: 'int',  secondary: 'luck', coreSubs: ['critStat', 'skillPower', 'multiStat', 'fastSkill'] },
+    firemage:      { primary: 'int',  secondary: 'will', coreSubs: ['critStat', 'heavyStat', 'skillPower', 'fastSkill'] },
+    icemage:       { primary: 'int',  secondary: 'will', coreSubs: ['critStat', 'multiStat', 'pursuit', 'skillPower'] },
+    lightningmage: { primary: 'int',  secondary: 'luck', coreSubs: ['critStat', 'multiStat', 'fastSkill', 'pursuit'] },
+    healer:        { primary: 'int',  secondary: 'will', coreSubs: ['fastSkill', 'multiStat', 'skillPower', 'recovery'] },
+    priest:        { primary: 'int',  secondary: 'will', coreSubs: ['critStat', 'heavyStat', 'skillPower', 'fastSkill'] },
+    monk:          { primary: 'will', secondary: 'str',  coreSubs: ['critStat', 'multiStat', 'fastSkill', 'pursuit'] },
+    darkmage:      { primary: 'int',  secondary: 'will', coreSubs: ['critStat', 'multiStat', 'skillPower', 'pursuit'] },
+    bard:          { primary: 'dex',  secondary: 'int',  coreSubs: ['fastSkill', 'multiStat', 'ultStat', 'critStat'] },
+    dancer:        { primary: 'dex',  secondary: 'luck', coreSubs: ['critStat', 'multiStat', 'pursuit', 'fastSkill'] },
+    musician:      { primary: 'int',  secondary: 'dex',  coreSubs: ['critStat', 'multiStat', 'fastSkill', 'skillPower'] },
+    thief:         { primary: 'dex',  secondary: 'luck', coreSubs: ['critStat', 'multiStat', 'heavyStat', 'pursuit'] },
+    dualblade:     { primary: 'dex',  secondary: 'luck', coreSubs: ['critStat', 'multiStat', 'pursuit', 'fastAtk'] },
+    fighter:       { primary: 'dex',  secondary: 'will', coreSubs: ['critStat', 'multiStat', 'heavyStat', 'fastSkill'] },
+  };
+
+  function sanitizeCharStats(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const out = {};
+    let hasAny = false;
+    CHAR_STAT_FIELDS.forEach((f) => {
+      const v = raw[f.key];
+      if (v === undefined || v === null || v === '') return;
+      const cleaned = Number(String(v).replace(/,/g, '').trim());
+      if (Number.isFinite(cleaned) && cleaned >= 0) {
+        out[f.key] = Math.min(f.max, Math.round(cleaned));
+        if (out[f.key] > 0) hasAny = true;
+      }
+    });
+    if (!hasAny) return null;
+    if (raw.updatedAt) out.updatedAt = String(raw.updatedAt);
+    if (raw.source) out.source = String(raw.source);
+    if (raw.glowStat && ['str', 'dex', 'int', 'will', 'luck'].includes(raw.glowStat)) {
+      out.glowStat = raw.glowStat;
+    }
+    return out;
+  }
+
+  // 將角色原始能力值換算為六大乘區實戰百分比基底
+  function convertCharStatsToCombat(rawStats, bonusCritRatePct = 2) {
+    const s = sanitizeCharStats(rawStats) || {};
+    const crit = convertCritStatToPanel(s.critStat || 0, bonusCritRatePct);
+    const heavyPct = (s.heavyStat || 0) / 85;        // s / 8500 * 100
+    const multiPct = (s.multiStat || 0) / 85;        // s / 8500 * 100
+    const comboPct = (s.comboStat || 0) / 85;        // s / 8500 * 100
+    const aoePct = (s.aoeStat || 0) / 85;            // s / 8500 * 100
+    const skillPowerPct = (s.skillPower || 0) / 85;  // s / 8500 * 100
+    const pursuitPct = (s.pursuit || 0) / 130;       // s / 13000 * 100
+    const fastSkillPct = (s.fastSkill || 0) / 85;    // s / 8500 * 100
+    const fastAtkPct = (s.fastAtk || 0) / 85;        // s / 8500 * 100
+    const ultPct = (s.ultStat || 0) / 85;            // s / 8500 * 100
+    const breakPct = (s.breakStat || 0) / 85;        // s / 8500 * 100
+    const dmgReducePct = 50 - 100 / (2 + (s.dmgReduce || 0) / 2500);
+    const evasionPct = 35 - 70 / (2 + (s.evasion || 0) / 2500);
+    return {
+      raw: s,
+      critStat: crit.critStat,
+      statCritRate: crit.statCritRate,
+      baseCritRate: crit.critRate,
+      baseCritDmg: crit.critDmg,
+      heavyPct,
+      multiPct,
+      comboPct,
+      aoePct,
+      skillPowerPct,
+      pursuitPct,
+      fastSkillPct,
+      fastAtkPct,
+      ultPct,
+      breakPct,
+      dmgReducePct,
+      evasionPct,
     };
   }
 
@@ -4804,10 +4932,15 @@
     ARCHETYPES,
     CLASSES,
     CLASS_COMBAT_PROFILES,
+    CLASS_PRIMARY_STATS,
+    CHAR_STAT_FIELDS,
+    CHAR_STAT_FIELD_BY_KEY,
     OFFICIAL_RUNES,
     RUNE_PRESETS,
     NOVICE_ICON_URL,
     convertCritStatToPanel,
+    sanitizeCharStats,
+    convertCharStatsToCombat,
     RUNE_BASE_STAT_TABLES,
     RUNE_MAX_ENHANCE,
     PROTOTYPE_RUNE_IDS,

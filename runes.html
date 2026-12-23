@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="《瑪奇Mobile》全 21 職業符文配裝計算機與官方雙語資料庫，支援 S0/S1/S2 賽季、五大獨立乘區稀釋診斷、單槽替換 Δ% 比較、流派範本與 Top 3 最佳組合推薦。" />
+  <meta name="description" content="《瑪奇Mobile》全 21 職業符文配裝計算機與官方雙語資料庫，支援角色能力值截圖自動辨識、S0/S1/S2 賽季、六大獨立乘區稀釋診斷、記憶刻印 +500 收益排行與最佳組合推薦。" />
   <title>瑪奇Mobile 21職符文配裝計算機｜分身管家</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' shape-rendering='crispEdges'%3E%3Crect width='64' height='64' fill='%23161A24'/%3E%3Crect x='4' y='4' width='56' height='56' fill='%230D7A4A'/%3E%3Crect x='4' y='4' width='56' height='4' fill='%2366F0AC'/%3E%3Crect x='4' y='4' width='4' height='56' fill='%2366F0AC'/%3E%3Ctext x='32' y='45' font-family='monospace' font-size='34' font-weight='900' text-anchor='middle' fill='%23FFFFFF'%3EM%3C/text%3E%3C/svg%3E" />
   <link rel="preload" href="./fonts/Cubic_11.woff2" as="font" type="font/woff2" crossorigin />
@@ -11,8 +11,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="./js/theme-config.js?v=35"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=35" />
+  <script src="./js/theme-config.js?v=36"></script>
+  <link rel="stylesheet" href="./css/theme.css?v=36" />
 </head>
 <body class="min-h-screen bg-canvas text-ink">
 
@@ -97,11 +97,12 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-4 sm:inline-flex p-1 gap-1 px-nav-tray w-full sm:w-auto" role="tablist" aria-label="符文子功能切換">
-          <button type="button" role="tab" onclick="RunesApp.setSubTab('builder')" id="btnSub_builder" class="px-2 sm:px-3 py-1 text-xs font-extrabold px-nav-tab truncate">配裝</button>
-          <button type="button" role="tab" onclick="RunesApp.setSubTab('presets')" id="btnSub_presets" class="px-2 sm:px-3 py-1 text-xs font-extrabold px-nav-tab truncate">範本</button>
-          <button type="button" role="tab" onclick="RunesApp.setSubTab('top3')" id="btnSub_top3" class="px-2 sm:px-3 py-1 text-xs font-extrabold px-nav-tab truncate">持有推薦</button>
-          <button type="button" role="tab" onclick="RunesApp.setSubTab('codex')" id="btnSub_codex" class="px-2 sm:px-3 py-1 text-xs font-extrabold px-nav-tab truncate">圖鑑</button>
+        <div class="grid grid-cols-5 sm:inline-flex p-1 gap-1 px-nav-tray w-full sm:w-auto" role="tablist" aria-label="符文子功能切換">
+          <button type="button" role="tab" onclick="RunesApp.setSubTab('builder')" id="btnSub_builder" class="px-1.5 sm:px-3 py-1 text-xs font-extrabold px-nav-tab truncate">配裝</button>
+          <button type="button" role="tab" onclick="RunesApp.setSubTab('presets')" id="btnSub_presets" class="px-1.5 sm:px-3 py-1 text-xs font-extrabold px-nav-tab truncate">範本</button>
+          <button type="button" role="tab" onclick="RunesApp.setSubTab('top3')" id="btnSub_top3" class="px-1.5 sm:px-3 py-1 text-xs font-extrabold px-nav-tab truncate">持有推薦</button>
+          <button type="button" role="tab" onclick="RunesApp.setSubTab('stats')" id="btnSub_stats" class="px-1.5 sm:px-3 py-1 text-xs font-extrabold px-nav-tab truncate">能力診斷</button>
+          <button type="button" role="tab" onclick="RunesApp.setSubTab('codex')" id="btnSub_codex" class="px-1.5 sm:px-3 py-1 text-xs font-extrabold px-nav-tab truncate">圖鑑</button>
         </div>
       </div>
 
@@ -172,6 +173,7 @@
             <span class="px-drawer-chevron text-[11px] text-ink-muted shrink-0"></span>
           </summary>
           <div class="p-3 space-y-2.5 text-xs">
+            <div id="builderPanelLinkBar"></div>
             <div class="grid grid-cols-2 gap-1.5">
               <button type="button" id="btnCombatParty" onclick="RunesApp.setCombatMode('party')" class="px-btn px-btn-primary px-2.5 py-1.5 text-xs font-bold">組隊團本 (+20%給傷)</button>
               <button type="button" id="btnCombatSolo" onclick="RunesApp.setCombatMode('solo')" class="px-btn px-btn-neutral px-2.5 py-1.5 text-xs font-bold">單人獨行 (+0%給傷)</button>
@@ -297,7 +299,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-line">
               <label class="inline-flex items-center gap-2 font-bold cursor-pointer select-none text-ink">
                 <input type="checkbox" id="chkTop3CrossSeason" checked onchange="RunesApp.toggleTop3CrossSeason(this.checked)" class="px-check" />
-                <span>納入本角已持有的跨季過渡符文（如 S0 絢爛、狂戰士面甲混搭）</span>
+                <span>納入本角已持有的跨季過渡符文（如 S0 絢爛、狂戰士的面甲混搭）</span>
               </label>
               <button type="button" onclick="RunesApp.resetWeightsToClassDefault()" class="text-[11px] font-bold text-mana-ink hover:underline shrink-0">重置本職權重</button>
             </div>
@@ -399,6 +401,13 @@
         <!-- 持有符文分類勾選區 -->
         <div id="ownedRuneChecklist" class="space-y-2.5 pt-1 border-t border-line/60"></div>
       </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 子分頁 E：角色能力值匯入（截圖辨識／文字／手動）、+500 邊際收益與符文診斷 -->
+    <!-- =================================================================== -->
+    <section id="panel_stats" class="hidden space-y-2.5">
+      <div id="statsTabRoot"></div>
     </section>
 
     <!-- =================================================================== -->
@@ -536,9 +545,10 @@
     </div>
   </div>
 
-  <!-- 載入官方符文資料庫、共用雲端同步模組與計算機核心（支援 file:/// 免伺服器直接開啟） -->
-  <script src="./js/runes-data.js?v=35"></script>
-  <script src="./js/sync.js?v=35"></script>
-  <script src="./js/runes-app.js?v=35"></script>
+  <!-- 載入官方符文資料庫、共用雲端同步模組、截圖辨識模組與計算機核心（支援 file:/// 免伺服器直接開啟） -->
+  <script src="./js/runes-data.js?v=36"></script>
+  <script src="./js/sync.js?v=36"></script>
+  <script src="./js/stats-importer.js?v=36"></script>
+  <script src="./js/runes-app.js?v=36"></script>
 </body>
 </html>

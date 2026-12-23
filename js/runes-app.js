@@ -17,12 +17,15 @@
   let codexClassFilter = 'current';  // 'current' | 'all' | classId
   let presetShowAllSeasons = false;
   let presetSortMode = 'default';    // 'default' | 'owned' | 'mult'
-  let top3IncludeCrossSeason = true; // Default ON: allow S0 carryovers (e.g. 絢爛, 狂戰士面甲) in S1 Top 3
+  let top3IncludeCrossSeason = true; // Default ON: allow S0 carryovers (e.g. 絢爛, 狂戰士的面甲) in S1 Top 3
   let ownedViewFilter = 'all';       // 'all' | 'owned' | 'unowned' | 'pinned'
   let ownedSeasonFilter = 'ALL';     // 'ALL' | 'S0_S1' | 'S0' | 'S1' | 'S2' (default ALL: cross-season!)
   let ownedSlotFilter = 'all';       // 'all' | 'weapon' | 'emblem' | 'armor' | 'accessory'
   let ownedRarityFilter = 'all';     // 'all' | 'mythic' | 'legendary' | 'unique'
   let ownedTagFilter = 'all';        // 'all' | '覺醒系' | '缺陷永恆' | '團本' | '侵蝕夜祝' | '追擊連擊'
+  let statsRecOnlyOwned = false;     // Filter panel-recommended runes to character's owned runes
+  let statsOcrBusy = false;          // OCR recognition in progress flag
+  const lastOcrPreviewByChar = {};   // Per-character annotated preview canvas & meta
   const top3CacheByChar = {};        // In-memory per-character Top 3 result cache
 
   // ===========================================================================
@@ -167,6 +170,9 @@
     }
     const saved = st.charRuneParams?.[charId] || {};
     const rawCD = Number(saved.baseCritDmg ?? baseGlobal.baseCritDmg ?? 190);
+    const importedStats =
+      typeof Data.sanitizeCharStats === 'function' ? Data.sanitizeCharStats(saved.importedStats) : null;
+    const useImportedStats = saved.useImportedStats !== undefined ? Boolean(saved.useImportedStats) : true;
     return {
       baseCritRate: Number(saved.baseCritRate ?? baseGlobal.baseCritRate ?? 28),
       baseCritDmg: rawCD === 150 && !saved.formulaMigrated ? 180 : rawCD,
@@ -181,6 +187,8 @@
         Math.min(Data.RUNE_MAX_ENHANCE || 20, Math.round(Number(saved.runeEnhance ?? baseGlobal.runeEnhance ?? 0) || 0))
       ),
       protoRunes: { ...(saved.protoRunes || {}) },
+      importedStats,
+      useImportedStats,
     };
   }
 
@@ -208,7 +216,7 @@
   // ===========================================================================
   // 1b. 戰鬥時長 × 動態層數模型
   //   - 「疊層」(雙子星：每次觸發多疊 1 層) 與「計數」(翡翠森林：每次多計 1 次) 分開處理、互不影響
-  //   - 緩慢疊層（西沉之月／天體排列／天穹熔爐／黑暗預兆／堅固+／燃燒之心／蒼翠巨木）依戰鬥時長取時間平均
+  //   - 緩慢疊層（西沉之月／天體排列／天穹熔爐／黑暗預兆／堅實+／燃燒之心／蒼翠巨木）依戰鬥時長取時間平均
   //   - 會被重置的層數連動職業參數（連擊／強擊比例、組隊與否、元素與持續傷害來源、熟練）
   // ===========================================================================
   const FIGHT_DURATION_PRESETS = [
@@ -514,7 +522,11 @@
       const u = offOnly.awakenTimeUptime;
       if (!offOnly.hasAwakenEmblem || !(u > 0)) return offOnly;
       const onOnly = calcBuildStatsCore(slotMap, { ...options, _awakenState: 'on' });
-      return { ...offOnly, totalMultiplier: u * onOnly.totalMultiplier + (1 - u) * offOnly.totalMultiplier };
+      return {
+        ...offOnly,
+        totalMultiplier: u * onOnly.totalMultiplier + (1 - u) * offOnly.totalMultiplier,
+        rawPower: u * onOnly.rawPower + (1 - u) * offOnly.rawPower,
+      };
     }
     const avg = calcBuildStatsCore(slotMap, options);
     if (options._awakenState || !avg.hasAwakenEmblem || !(avg.awakenUptime > 0)) return avg;
@@ -535,6 +547,7 @@
         ((up * on.totalMultiplier * (1 + gOn / 100) + (1 - up) * off.totalMultiplier * (1 + gOff / 100)) / total - 1) * 100;
     });
     avg.totalMultiplier = total;
+    avg.rawPower = blend('rawPower');
     avg.awakenSplit = { uptime: up, onTotal: on.totalMultiplier, offTotal: off.totalMultiplier, avgStatTotal };
     return avg;
   }
@@ -561,8 +574,27 @@
       burst: params.burstWeight,
     };
 
-    const baseCR = Math.max(0, Number(params.baseCritRate ?? 28));
-    const baseCD = Math.max(140, Number(params.baseCritDmg ?? 190));
+    // Real Character Panel Integration (when importedStats exists & useImportedStats is enabled, or overridden for marginal Δ)
+    const activePanelRaw =
+      options.overrideImportedStats !== undefined
+        ? options.overrideImportedStats
+        : params.useImportedStats !== false
+        ? params.importedStats
+        : null;
+    const panelCombat =
+      activePanelRaw && typeof Data.convertCharStatsToCombat === 'function'
+        ? Data.convertCharStatsToCombat(activePanelRaw, 2)
+        : null;
+    const hasActivePanel = Boolean(panelCombat && Object.keys(panelCombat.raw).length > 0);
+
+    const baseCR =
+      panelCombat && panelCombat.raw.critStat > 0
+        ? panelCombat.baseCritRate
+        : Math.max(0, Number(params.baseCritRate ?? 28));
+    const baseCD =
+      panelCombat && panelCombat.raw.critStat > 0
+        ? panelCombat.baseCritDmg
+        : Math.max(140, Number(params.baseCritDmg ?? 190));
 
     let atkSum = 0;
     let dmgSum = 0;
@@ -636,7 +668,9 @@
     const emblemCdSec = Math.max(32, 90 - awakenCdReduce);
     const awakenCycleSec = emblemCdSec + 2;
     const awakenDurSec = hasAwakenEmblem ? Number(equippedEmblem.awakenDur || 20) : 0;
-    const isBreakAwaken = Boolean(hasAwakenEmblem && equippedEmblem.awakenTrigger === 'break');
+    const isBreakAwaken = Boolean(
+      hasAwakenEmblem && (equippedEmblem.awakenTrigger === 'break' || equippedEmblem.id === 's1_e_predator')
+    );
     const awakenFightSec = Math.max(
       10,
       Number(options.fightDuration ?? params.fightDuration ?? DEFAULT_FIGHT_SEC) || DEFAULT_FIGHT_SEC
@@ -703,8 +737,9 @@
     let formlessEffects = [];
 
     const fightSec = Math.max(10, Number(options.fightDuration ?? params.fightDuration ?? DEFAULT_FIGHT_SEC) || DEFAULT_FIGHT_SEC);
+    const ultStatBonusPct = panelCombat && panelCombat.raw.ultStat > 0 ? panelCombat.ultPct : 0;
     const ultGaugeSum = equippedRunes.reduce((s, x) => s + (Number(x.rune.ultGauge) || 0), 0);
-    const ultIntervalSec = BASE_ULT_INTERVAL_SEC / (1 + ultGaugeSum / 100);
+    const ultIntervalSec = BASE_ULT_INTERVAL_SEC / Math.max(0.35, 1 + (ultGaugeSum + ultStatBonusPct) / 100);
     const hasLightningTrigger =
       ['lightningmage', 'mage'].includes(classId) ||
       uniqueIds.has('s1_a_elemental') ||
@@ -937,14 +972,19 @@
     // Bucket 1: B [攻擊力乘區] — includes class passive ATK% baseline dilution
     // -------------------------------------------------------------------------
     const baseAtkPct = prof.baseAtkPct;
-    // 武器符文主屬性（固定攻擊力）：面板攻擊力 = (角色固定攻擊 + 武器符文攻擊) × (1 + 攻擊力%)
-    // 以「同強化等級 6★ 一般版」為基準 1.00；原型 / 8★ 高於 1，未裝武器低於 1
-    const charAtkFlat = Math.max(0, Number(params.charAtkFlat ?? DEFAULT_CHAR_ATK_FLAT) || 0);
     const weaponEntry = equippedRunes.find((x) => x.rune.slot === 'weapon');
     const weaponBase = weaponEntry ? getRuneBaseStatFor(weaponEntry.rune, params) : null;
     const weaponBaseAtk = weaponBase ? weaponBase.value : 0;
     const weaponRefAtk =
       typeof Data.getReferenceWeaponAtk === 'function' ? Data.getReferenceWeaponAtk(params.runeEnhance || 0) : 550;
+    const derivedPanelAtkFlat =
+      panelCombat && panelCombat.raw.atk > 0
+        ? Math.max(1000, Math.round(panelCombat.raw.atk / (1 + baseAtkPct / 100) - (weaponBaseAtk || weaponRefAtk)))
+        : null;
+    const charAtkFlat =
+      derivedPanelAtkFlat !== null
+        ? derivedPanelAtkFlat
+        : Math.max(0, Number(params.charAtkFlat ?? DEFAULT_CHAR_ATK_FLAT) || 0);
     const mFlatAtk =
       charAtkFlat + weaponRefAtk > 0 ? (charAtkFlat + weaponBaseAtk) / (charAtkFlat + weaponRefAtk) : 1;
     const calcMAtk = (extraAtk = 0) =>
@@ -952,10 +992,12 @@
     const mAtk = calcMAtk(0);
 
     // -------------------------------------------------------------------------
-    // Bucket 2: C [傷害與易傷乘區] = C_主動(含技能威力/隊伍增益基底) × C_易傷(同類取最高) × L_最終傷
+    // Bucket 2: C [傷害與易傷乘區] = C_主動(含真實技能威力/隊伍增益基底) × C_易傷(同類取最高) × L_最終傷
     // -------------------------------------------------------------------------
     const partyDmgPct = combatMode === 'party' ? 20 : 0;
-    const skillPowerMult = 1 + prof.skillPowerPct / 100;
+    const effSkillPowerPct =
+      panelCombat && panelCombat.raw.skillPower > 0 ? panelCombat.skillPowerPct : prof.skillPowerPct;
+    const skillPowerMult = 1 + effSkillPowerPct / 100;
     const baseActiveDmgDenom = skillPowerMult + (prof.passiveDmgPct + partyDmgPct) / 100;
 
     const maxVulnPct = vulnSources.reduce((m, x) => Math.max(m, x.val), 0);
@@ -976,20 +1018,26 @@
     const baseDmgTotalPct = Math.round((baseActiveDmgDenom - 1) * 100);
 
     // -------------------------------------------------------------------------
-    // Bucket 3: D [強化群乘區：強擊／連擊] — independent from C [給予傷害]
+    // Bucket 3: D [強化群乘區：強擊／連擊／連段] — independent from C [給予傷害]
     // -------------------------------------------------------------------------
     const effHeavyRate = Math.min(1, Math.max(0.05, prof.heavyRate * (0.5 + 0.5 * weights.burst)));
     const effMultiRate = Math.min(1, Math.max(0.05, prof.multiHitRate * (0.5 + 0.5 * weights.multi)));
-    const baseHitStatPct = 12; // ~1000 secondary stat / 8500 natural baseline
+    const heavyStatPct = panelCombat && panelCombat.raw.heavyStat > 0 ? panelCombat.heavyPct : 12;
+    const multiStatPct = panelCombat && panelCombat.raw.multiStat > 0 ? panelCombat.multiPct : 12;
+    const comboStatEffPct = panelCombat && panelCombat.raw.comboStat > 0 ? panelCombat.comboPct * 0.35 : 0;
+    const aoeStatEffPct = panelCombat && panelCombat.raw.aoeStat > 0 ? panelCombat.aoePct * 0.05 : 0;
     const dBase =
-      1 + effHeavyRate * (baseHitStatPct / 100) + effMultiRate * (baseHitStatPct / 100);
+      1 +
+      effHeavyRate * (heavyStatPct / 100) +
+      effMultiRate * (multiStatPct / 100) +
+      (comboStatEffPct + aoeStatEffPct) / 100;
 
     const calcMHitType = (extraHeavy = 0, extraMulti = 0) => {
       const hTerm =
-        effHeavyRate * ((1 + baseHitStatPct / 100) * (1 + (heavyDmgSum + extraHeavy) / 100) - 1);
+        effHeavyRate * ((1 + heavyStatPct / 100) * (1 + (heavyDmgSum + extraHeavy) / 100) - 1);
       const mTerm =
-        effMultiRate * ((1 + baseHitStatPct / 100) * (1 + (multiDmgSum + extraMulti) / 100) - 1);
-      return Math.max(0.5, (1 + hTerm + mTerm) / dBase);
+        effMultiRate * ((1 + multiStatPct / 100) * (1 + (multiDmgSum + extraMulti) / 100) - 1);
+      return Math.max(0.5, (1 + hTerm + mTerm + (comboStatEffPct + aoeStatEffPct) / 100) / dBase);
     };
     const mHitType = calcMHitType(0, 0);
 
@@ -1020,7 +1068,7 @@
       1.05,
       Math.max(0.5, prof.pursuitShare * (0.85 + 0.15 * weights.multi))
     );
-    const basePursuitStatPct = 8; // ~1000 pursuit stat / 13000 baseline
+    const basePursuitStatPct = panelCombat && panelCombat.raw.pursuit > 0 ? panelCombat.pursuitPct : 8;
     const kBase = 1 + (basePursuitStatPct / 100) * effPursuitShare;
 
     const calcMAdd = (extraPursuit = 0) => {
@@ -1036,27 +1084,47 @@
     // Bucket 6: R [循環效率乘區：冷卻縮減·恢復 × 施法·蓄力·動作速度]
     // -------------------------------------------------------------------------
     const effBasicSpdPct = basicAtkSpdSum * prof.basicAtkShare;
+    const baseFastSkillPct = panelCombat && panelCombat.raw.fastSkill > 0 ? panelCombat.fastSkillPct : 0;
+    const baseFastAtkPct = panelCombat && panelCombat.raw.fastAtk > 0 ? panelCombat.fastAtkPct : 0;
+    const evalCdrCurve = (r) =>
+      r >= 0 ? 1 + (r * prof.cdSensitivity) / (1 + 0.22 * r) : Math.max(0.5, 1 + r * prof.cdSensitivity);
+    const evalCastCurve = (r) =>
+      r >= 0 ? 1 + (r * prof.castSensitivity) / (1 + 0.45 * r) : Math.max(0.5, 1 + r * prof.castSensitivity);
+    const evalBasicCurve = (r) =>
+      r >= 0 ? 1 + (r * prof.basicAtkShare) / (1 + 0.45 * r) : Math.max(0.5, 1 + r * prof.basicAtkShare);
+    const baseCdrDenom = evalCdrCurve((baseFastSkillPct * 0.65) / 100);
+    const baseCastDenom = evalCastCurve((baseFastSkillPct * 0.45) / 100);
+    const baseBasicDenom = evalBasicCurve(baseFastAtkPct / 100);
+
     const calcMSpeed = (extraCdr = 0, extraCast = 0) => {
-      const cR = (cdrSum + extraCdr) / 100;
-      const sR = (castSpdSum + extraCast) / 100;
-      const bR = basicAtkSpdSum / 100;
-      const cdrFactor =
-        cR >= 0
-          ? 1 + (cR * prof.cdSensitivity) / (1 + 0.22 * cR)
-          : Math.max(0.5, 1 + cR * prof.cdSensitivity);
-      const castFactor =
-        sR >= 0
-          ? 1 + (sR * prof.castSensitivity) / (1 + 0.45 * sR)
-          : Math.max(0.5, 1 + sR * prof.castSensitivity);
-      const basicFactor =
-        bR >= 0
-          ? 1 + (bR * prof.basicAtkShare) / (1 + 0.45 * bR)
-          : Math.max(0.5, 1 + bR * prof.basicAtkShare);
-      return Math.max(0.5, cdrFactor * castFactor * basicFactor);
+      const cR = (baseFastSkillPct * 0.65 + cdrSum + extraCdr) / 100;
+      const sR = (baseFastSkillPct * 0.45 + castSpdSum + extraCast) / 100;
+      const bR = (baseFastAtkPct + basicAtkSpdSum) / 100;
+      return Math.max(
+        0.5,
+        (evalCdrCurve(cR) / baseCdrDenom) *
+          (evalCastCurve(sR) / baseCastDenom) *
+          (evalBasicCurve(bR) / baseBasicDenom)
+      );
     };
     const mSpeed = calcMSpeed(0, 0);
 
     const totalMultiplier = mAtk * mDmg * mHitType * mCrit * mAdd * mSpeed;
+
+    // Un-normalized absolute combat power index (for exact +500 stat marginal Δ% conditioned on equipped runes)
+    const breakStatPct = panelCombat && panelCombat.raw.breakStat > 0 ? panelCombat.breakPct : 0;
+    const rawAtkFactor = ((charAtkFlat + weaponBaseAtk) / 10000) * (1 + (baseAtkPct + atkSum) / 100);
+    const rawDmgFactor = mDmg * baseActiveDmgDenom;
+    const rawHitTypeFactor = mHitType * dBase;
+    const rawCritFactor = mCrit * baseCritExpect;
+    const rawAddFactor =
+      1 +
+      ((basePursuitStatPct + effPursuitRate) / 100) * (1 + pursuitExtraMultSum / 100) * effPursuitShare +
+      (procDmgSum / 100) * 0.85;
+    const rawSpeedFactor = mSpeed * baseCdrDenom * baseCastDenom * baseBasicDenom;
+    const rawBreakUltFactor = (1 + (breakStatPct / 100) * 0.16) * (1 + (ultStatBonusPct / 100) * 0.08);
+    const rawPower =
+      rawAtkFactor * rawDmgFactor * rawHitTypeFactor * rawCritFactor * rawAddFactor * rawSpeedFactor * rawBreakUltFactor;
 
     // Legacy summary aliases so all existing templates render cleanly
     const addDmgSum = effPursuitRate + procDmgSum;
@@ -1125,6 +1193,9 @@
 
     return {
       equippedCount,
+      hasActivePanel,
+      panelCombat,
+      rawPower,
       duplicates: [...new Set(duplicates)],
       duplicateSlotKeys,
       offClassAccessories: [...new Set(offClassAccessories)],
@@ -1173,6 +1244,12 @@
       weaponRefAtk,
       mFlatAtk,
       runeEnhance: params.runeEnhance || 0,
+      effSkillPowerPct,
+      heavyStatPct,
+      multiStatPct,
+      basePursuitStatPct,
+      baseCR,
+      baseCD,
       baseDmgTotalPct,
       partyDmgPct,
       combatMode,
@@ -1438,6 +1515,7 @@
               <span class="font-extrabold truncate max-w-[96px]">${isSel ? '▶ ' : ''}${Sync.escapeHtml(c.name)}</span>
               <span class="inline-flex items-center shrink-0" title="${Sync.escapeHtml(cls.name)}">${Data.renderClassIcon(cls, 'w-4 h-4')}</span>
               <span class="text-[10px] font-mono font-extrabold px-1.5 py-0.5 px-badge px-tone-primary shrink-0">${stats.totalMultiplier.toFixed(2)}x</span>
+              ${stats.hasActivePanel ? '<span class="text-[9px] font-mono font-bold px-1 py-0.5 px-badge px-tone-ok shrink-0" title="已連動實機能力值面板">面板</span>' : ''}
               <span class="text-[10px] font-mono text-ink-muted shrink-0">持${ownedCount}</span>
             </button>
           `;
@@ -1521,8 +1599,8 @@
       }
     }
 
-    // 4. 4 Dedicated Sub-Tab Buttons
-    ['builder', 'presets', 'top3', 'codex'].forEach((key) => {
+    // 4. 5 Dedicated Sub-Tab Buttons
+    ['builder', 'presets', 'top3', 'stats', 'codex'].forEach((key) => {
       const isAct = activeSubTab === key;
       const btn = document.getElementById(`btnSub_${key}`);
       const panel = document.getElementById(`panel_${key}`);
@@ -1677,12 +1755,58 @@
     // Base param inputs, combat mode toggle & collapsed drawer summary
     const crInput = document.getElementById('baseCritRateInput');
     const cdInput = document.getElementById('baseCritDmgInput');
-    if (crInput) crInput.value = params.baseCritRate;
-    if (cdInput) cdInput.value = params.baseCritDmg;
+    if (crInput) {
+      crInput.value = stats.hasActivePanel ? stats.baseCR : params.baseCritRate;
+      crInput.disabled = stats.hasActivePanel;
+      crInput.title = stats.hasActivePanel
+        ? '目前由「能力診斷」匯入之實機面板自動換算；可點擊上方切換開關暫停套用'
+        : '';
+    }
+    if (cdInput) {
+      cdInput.value = stats.hasActivePanel ? stats.baseCD : params.baseCritDmg;
+      cdInput.disabled = stats.hasActivePanel;
+      cdInput.title = stats.hasActivePanel
+        ? '目前由「能力診斷」匯入之實機面板自動換算；可點擊上方切換開關暫停套用'
+        : '';
+    }
     const atkFlatInput = document.getElementById('charAtkFlatInput');
     const enhInput = document.getElementById('runeEnhanceInput');
-    if (atkFlatInput) atkFlatInput.value = params.charAtkFlat;
+    if (atkFlatInput) {
+      atkFlatInput.value = stats.hasActivePanel ? stats.charAtkFlat : params.charAtkFlat;
+      atkFlatInput.disabled = stats.hasActivePanel;
+    }
     if (enhInput) enhInput.value = params.runeEnhance;
+
+    const panelLinkEl = document.getElementById('builderPanelLinkBar');
+    if (panelLinkEl) {
+      if (params.importedStats) {
+        const raw = params.importedStats;
+        const cpTxt = raw.combatPower ? `戰力 ${raw.combatPower.toLocaleString()}・` : '';
+        const critTxt = raw.critStat ? `暴擊 ${raw.critStat.toLocaleString()}` : '已儲存能力值';
+        panelLinkEl.innerHTML = `
+          <div class="p-2 px-slot flex flex-wrap items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none font-bold ${
+              params.useImportedStats !== false ? 'text-jade-ink' : 'text-ink-muted'
+            }">
+              <input type="checkbox" ${
+                params.useImportedStats !== false ? 'checked' : ''
+              } onchange="RunesApp.toggleUseImportedStats(this.checked)" class="px-check" />
+              <span>${
+                params.useImportedStats !== false ? '實機面板連動中' : '已暫停實機面板'
+              }（${Sync.escapeHtml(cpTxt + critTxt)}）</span>
+            </label>
+            <button type="button" onclick="RunesApp.setSubTab('stats')" class="px-btn px-btn-info px-2 py-0.5 text-[11px] font-bold shrink-0">前往能力診斷</button>
+          </div>
+        `;
+      } else {
+        panelLinkEl.innerHTML = `
+          <div class="p-2 px-slot flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[11px] text-ink-sub">尚未匯入實機面板（目前以預設基底試算）</span>
+            <button type="button" onclick="RunesApp.setSubTab('stats')" class="px-btn px-btn-primary-soft px-2 py-0.5 text-[11px] font-bold shrink-0">匯入能力值截圖／診斷</button>
+          </div>
+        `;
+      }
+    }
 
     const isParty = stats.combatMode === 'party';
     const btnParty = document.getElementById('btnCombatParty');
@@ -1696,7 +1820,7 @@
 
     const drawerSummaryEl = document.getElementById('combatDrawerSummary');
     if (drawerSummaryEl) {
-      drawerSummaryEl.textContent = `${isParty ? '組隊' : '單人'}・${stats.fightSec} 秒・暴率 ${params.baseCritRate}% / 暴傷 ${params.baseCritDmg}%`;
+      drawerSummaryEl.textContent = `${stats.hasActivePanel ? '實機面板・' : ''}${isParty ? '組隊' : '單人'}・${stats.fightSec} 秒・暴率 ${stats.baseCR}% / 暴傷 ${stats.baseCD}%`;
     }
     const fightBtnWrap = document.getElementById('fightDurationButtons');
     if (fightBtnWrap) {
@@ -1708,7 +1832,7 @@
 
     const baselineTagEl = document.getElementById('combatBaselineTag');
     if (baselineTagEl) {
-      baselineTagEl.textContent = `${isParty ? '組隊' : '單人'}｜基攻+${stats.baseAtkPct}%・傷+${stats.baseDmgTotalPct}%`;
+      baselineTagEl.textContent = `${stats.hasActivePanel ? '實機面板｜' : ''}${isParty ? '組隊' : '單人'}｜基攻+${stats.baseAtkPct}%・傷+${stats.baseDmgTotalPct}%`;
     }
 
     const accHeaderEl = document.getElementById('accSectionHeader');
@@ -3652,6 +3776,1396 @@
   }
 
   // ===========================================================================
+  // 10b. Sub-Tab E: Character Capability Import, +500 Marginal Gain & Rune Diagnostics
+  // ===========================================================================
+  const OFFENSIVE_REFORGE_KEYS = [
+    'critStat',
+    'heavyStat',
+    'multiStat',
+    'skillPower',
+    'pursuit',
+    'fastSkill',
+    'fastAtk',
+    'breakStat',
+    'ultStat',
+    'comboStat',
+    'aoeStat',
+  ];
+
+  const FIVE_STAT_LABELS = {
+    str: '力量',
+    dex: '技巧',
+    int: '智力',
+    will: '意志',
+    luck: '幸運',
+  };
+
+  function buildSampleStatsForClass(cls) {
+    const meta = Data.CLASS_PRIMARY_STATS?.[cls?.id] || {
+      primary: 'dex',
+      secondary: 'will',
+      coreSubs: ['critStat', 'multiStat', 'heavyStat', 'fastSkill'],
+    };
+    // Baseline modeled on real S1 ~54,700 CP Taiwan server character panel
+    const five = { str: 4076, dex: 4076, int: 4076, will: 4076, luck: 3751 };
+    five[meta.primary] = 4723;
+    if (meta.secondary && meta.secondary !== meta.primary) {
+      five[meta.secondary] = 4175;
+    }
+    const base = {
+      combatPower: 54716,
+      lifePower: 20362,
+      charmPower: 42806,
+      ...five,
+      atk: 22241,
+      def: 13804,
+      breakStat: 1791,
+      heavyStat: 3812,
+      comboStat: 1352,
+      skillPower: 1732,
+      aoeStat: 1057,
+      recovery: 1124,
+      evasion: 1169,
+      pursuit: 1036,
+      dmgReduce: 2732,
+      fastAtk: 1445,
+      multiStat: 2928,
+      fastSkill: 1268,
+      hp: 19096,
+      ultStat: 1098,
+      critStat: 3952,
+      glowStat: meta.primary,
+      source: 'sample',
+    };
+    if (cls?.id !== 'fighter') {
+      // Shift heavy/multi/skillPower slightly toward the selected class's coreSubs
+      const coreSet = new Set(meta.coreSubs || []);
+      if (coreSet.has('skillPower') && !coreSet.has('heavyStat')) {
+        base.skillPower = 3420;
+        base.heavyStat = 1980;
+      }
+      if (coreSet.has('fastSkill') && !coreSet.has('critStat')) {
+        base.fastSkill = 3350;
+        base.recovery = 2640;
+      }
+    }
+    return base;
+  }
+
+  function saveImportedStatsForChar(charId, rawStats, sourceLabel = 'manual') {
+    const st = getState();
+    const char = st.characters.find((c) => c.id === charId) || getActiveChar();
+    const cls = Data.findClassById(char?.classId || 'fighter');
+    const clean = Data.sanitizeCharStats({
+      ...(rawStats || {}),
+      source: sourceLabel || rawStats?.source || 'manual',
+      updatedAt: new Date().toISOString(),
+    });
+    if (!st.charRuneParams[char.id]) st.charRuneParams[char.id] = {};
+    st.charRuneParams[char.id].importedStats = clean;
+    if (clean) {
+      st.charRuneParams[char.id].useImportedStats = true;
+      if (clean.critStat > 0) {
+        const cPanel = Data.convertCritStatToPanel(clean.critStat, 2);
+        st.charRuneParams[char.id].baseCritRate = cPanel.critRate;
+        st.charRuneParams[char.id].baseCritDmg = cPanel.critDmg;
+        st.charRuneParams[char.id].formulaMigrated = true;
+      }
+      if (clean.atk > 0) {
+        const profAtkPct = cls?.profile?.baseAtkPct ?? 14;
+        const slotMap = getCharSlots(char.id);
+        const wRune = slotMap.weapon ? Data.findRuneById(slotMap.weapon) : null;
+        const curParams = getCharParams(char.id);
+        const wBase = wRune ? getRuneBaseStatFor(wRune, curParams) : null;
+        const refAtk = wBase ? wBase.value : Data.getReferenceWeaponAtk(curParams.runeEnhance || 0);
+        st.charRuneParams[char.id].charAtkFlat = Math.max(
+          1000,
+          Math.round(clean.atk / (1 + profAtkPct / 100) - refAtk)
+        );
+      }
+    }
+    delete top3CacheByChar[char.id];
+    Sync.saveState();
+    renderAll();
+    return clean;
+  }
+
+  function setStatsOcrStatus(message, tone = 'info') {
+    const el = document.getElementById('statsOcrStatusBanner');
+    if (!el) return;
+    if (!message) {
+      el.classList.add('hidden');
+      el.textContent = '';
+      return;
+    }
+    const toneCls =
+      tone === 'ok'
+        ? 'px-tone-ok'
+        : tone === 'danger'
+        ? 'px-tone-danger'
+        : tone === 'warn'
+        ? 'px-tone-warn'
+        : 'px-tone-info';
+    el.className = `p-2 px-badge ${toneCls} w-full block text-xs font-bold`;
+    el.textContent = message;
+  }
+
+  async function processStatsImageBlob(blob) {
+    if (!blob) return;
+    if (statsOcrBusy) {
+      Sync.showToast('截圖辨識進行中，請稍候...', 'amber');
+      return;
+    }
+    if (!window.MabiStatsImporter || typeof window.MabiStatsImporter.recognizeStatImage !== 'function') {
+      Sync.showToast('截圖辨識模組尚未載入', 'rose');
+      return;
+    }
+    const char = getActiveChar();
+    const params = getCharParams(char.id);
+    statsOcrBusy = true;
+    setStatsOcrStatus('正在讀取圖片並定位能力值面板...', 'info');
+    try {
+      const res = await window.MabiStatsImporter.recognizeStatImage(blob, {
+        onProgress: (msg) => setStatsOcrStatus(msg, 'info'),
+      });
+      if (!res || !res.count) {
+        setStatsOcrStatus(
+          '未能從圖片辨識出能力值數字。請確認截圖包含「能力值」深色面板，或改用下方文字貼上／手動輸入。',
+          'danger'
+        );
+        Sync.showToast('未能辨識出能力值數字，請確認截圖範圍', 'rose');
+        return;
+      }
+      let dataUrl = '';
+      try {
+        if (res.previewCanvas) {
+          dataUrl = res.previewCanvas.toDataURL('image/jpeg', 0.85);
+        }
+      } catch (_e) {
+        dataUrl = '';
+      }
+      lastOcrPreviewByChar[char.id] = {
+        dataUrl,
+        count: res.count,
+        mode: res.mode,
+        glowStat: res.glowStat,
+        statusMsg: `截圖辨識完成：共成功擷取 ${res.count} / 25 項能力值（${
+          res.mode === 'structural' ? '結構化面板精準對位' : '中文標籤備援解析'
+        }）`,
+      };
+      const merged = {
+        ...(params.importedStats || {}),
+        ...res.stats,
+      };
+      saveImportedStatsForChar(char.id, merged, 'ocr');
+      Sync.showToast(`已從截圖辨識 ${res.count} 項能力值並連動至「${char.name}」`, 'emerald');
+    } catch (err) {
+      const msg = err?.message || String(err);
+      setStatsOcrStatus(`截圖辨識發生錯誤：${msg}`, 'danger');
+      Sync.showToast(`截圖辨識失敗：${msg}`, 'rose');
+    } finally {
+      statsOcrBusy = false;
+    }
+  }
+
+  function handleStatsImageInput(inputEl) {
+    const file = inputEl?.files?.[0];
+    if (file) {
+      processStatsImageBlob(file);
+    }
+    if (inputEl) inputEl.value = '';
+  }
+
+  function handleStatsDrop(ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const zone = document.getElementById('statsDropZone');
+    if (zone) zone.classList.remove('px-card-active');
+    const file = ev.dataTransfer?.files?.[0];
+    if (file && file.type && file.type.startsWith('image/')) {
+      processStatsImageBlob(file);
+    } else if (file) {
+      Sync.showToast('請拖曳 PNG / JPG / WebP 螢幕截圖檔案', 'rose');
+    }
+  }
+
+  function handleStatsDragOver(ev, entering) {
+    ev.preventDefault();
+    const zone = document.getElementById('statsDropZone');
+    if (zone) zone.classList.toggle('px-card-active', Boolean(entering));
+  }
+
+  function applyStatsTextImport() {
+    const inputEl = document.getElementById('statsQuickPasteInput');
+    const rawText = (inputEl?.value || '').trim();
+    if (!rawText) {
+      Sync.showToast('請先在輸入框貼上能力值文字或 JSON', 'rose');
+      return;
+    }
+    if (!window.MabiStatsImporter || typeof window.MabiStatsImporter.parseStatsText !== 'function') {
+      Sync.showToast('文字匯入模組尚未載入', 'rose');
+      return;
+    }
+    const parsed = window.MabiStatsImporter.parseStatsText(rawText);
+    if (!parsed || !parsed.count) {
+      Sync.showToast('未解析到有效能力值（範例：暴擊 3952、強擊強化 3812 或 JSON 格式）', 'rose');
+      return;
+    }
+    const char = getActiveChar();
+    const params = getCharParams(char.id);
+    const merged = {
+      ...(params.importedStats || {}),
+      ...parsed.stats,
+    };
+    if (inputEl) inputEl.value = '';
+    saveImportedStatsForChar(char.id, merged, parsed.format === 'json' ? 'json' : 'text');
+    Sync.showToast(`已解析並匯入 ${parsed.count} 項能力值至「${char.name}」`, 'emerald');
+  }
+
+  function updateSingleCharStat(key, rawVal) {
+    const meta = Data.CHAR_STAT_FIELD_BY_KEY?.get(key);
+    if (!meta) return;
+    const char = getActiveChar();
+    const params = getCharParams(char.id);
+    const next = { ...(params.importedStats || {}) };
+    const trimmed = String(rawVal ?? '').replace(/,/g, '').trim();
+    if (trimmed === '') {
+      delete next[key];
+    } else {
+      const num = Number(trimmed);
+      if (!Number.isFinite(num) || num < 0) return;
+      next[key] = Math.min(meta.max, Math.round(num));
+    }
+    saveImportedStatsForChar(char.id, next, 'manual');
+  }
+
+  function toggleUseImportedStats(checked) {
+    const st = getState();
+    const char = getActiveChar();
+    if (!st.charRuneParams[char.id]) st.charRuneParams[char.id] = {};
+    st.charRuneParams[char.id].useImportedStats = Boolean(checked);
+    delete top3CacheByChar[char.id];
+    Sync.saveState();
+    renderAll();
+    Sync.showToast(
+      checked ? `已啟用「${char.name}」實機能力值連動試算` : `已暫停實機面板連動（改用預設基準）`,
+      checked ? 'emerald' : 'slate'
+    );
+  }
+
+  function loadSampleStatsFromCurrentClass() {
+    const char = getActiveChar();
+    const cls = getActiveClass();
+    const sample = buildSampleStatsForClass(cls);
+    saveImportedStatsForChar(char.id, sample, 'sample');
+    Sync.showToast(`已載入 ${cls.name} S1 實戰能力值範例面板，可直接檢視診斷結果或手動修改`, 'teal');
+  }
+
+  async function copyCharStatsText(asJson = false) {
+    const char = getActiveChar();
+    const cls = getActiveClass();
+    const params = getCharParams(char.id);
+    if (!params.importedStats) {
+      Sync.showToast('目前角色尚未匯入任何能力值', 'rose');
+      return;
+    }
+    let out = '';
+    if (asJson) {
+      const payload = {};
+      Data.CHAR_STAT_FIELDS.forEach((f) => {
+        if (params.importedStats[f.key] !== undefined) payload[f.key] = params.importedStats[f.key];
+      });
+      out = JSON.stringify(payload, null, 2);
+    } else if (window.MabiStatsImporter?.formatStatsSummaryText) {
+      out = window.MabiStatsImporter.formatStatsSummaryText(params.importedStats, {
+        charName: char.name,
+        className: cls.name,
+      });
+    } else {
+      out = JSON.stringify(params.importedStats);
+    }
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(out);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = out;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      Sync.showToast(asJson ? '已複製角色能力值 JSON' : '已複製角色能力值文字摘要', 'emerald');
+    } catch (_e) {
+      Sync.showToast('複製失敗，請手動選取複製', 'rose');
+    }
+  }
+
+  function clearCharImportedStats() {
+    const char = getActiveChar();
+    const params = getCharParams(char.id);
+    if (!params.importedStats) return;
+    Sync.openConfirmModal(
+      '清除角色能力值面板',
+      `確定要清除「${char.name}」目前已儲存的實機能力值面板資料嗎？`,
+      () => {
+        const st = getState();
+        if (st.charRuneParams?.[char.id]) {
+          delete st.charRuneParams[char.id].importedStats;
+          delete st.charRuneParams[char.id].useImportedStats;
+        }
+        delete lastOcrPreviewByChar[char.id];
+        delete top3CacheByChar[char.id];
+        Sync.saveState();
+        renderAll();
+        Sync.showToast(`已清除「${char.name}」的能力值面板資料`, 'slate');
+      }
+    );
+  }
+
+  function toggleStatsRecOnlyOwned(checked) {
+    statsRecOnlyOwned = Boolean(checked);
+    renderStatsTab();
+  }
+
+  function equipRecommendedRune(slotKey, runeId) {
+    const r = Data.findRuneById(runeId);
+    if (!r) return;
+    const char = getActiveChar();
+    const cls = getActiveClass();
+    const slots = getCharSlots(char.id);
+    const params = getCharParams(char.id);
+
+    // Prevent duplicate equip across slots
+    const existingEntry = Object.entries(slots).find(([, id]) => id === runeId);
+    if (existingEntry) {
+      Sync.showToast(`「${r.shortName || r.name}」已裝備於欄位中`, 'amber');
+      return;
+    }
+
+    let targetSlot = slotKey;
+    if (slotKey === 'auto_armor') {
+      const armorKeys = ['armor1', 'armor2', 'armor3', 'armor4', 'armor5'];
+      const emptyKey = armorKeys.find((k) => !slots[k]);
+      if (emptyKey) {
+        targetSlot = emptyKey;
+      } else {
+        let bestK = 'armor1';
+        let bestM = -1;
+        armorKeys.forEach((k) => {
+          const cand = { ...slots, [k]: runeId };
+          const stCand = calcBuildStats(cand, { char, classId: cls.id, params, totalOnly: true });
+          if (!stCand.hasRaidConflict && stCand.totalMultiplier > bestM) {
+            bestM = stCand.totalMultiplier;
+            bestK = k;
+          }
+        });
+        targetSlot = bestK;
+      }
+    }
+
+    slots[targetSlot] = runeId;
+    saveCurrentCharSlotsSnapshot(char.id, cls.id, slots);
+    delete top3CacheByChar[char.id];
+    Sync.saveState();
+    renderAll();
+    const def = Data.SLOT_DEFS.find((d) => d.key === targetSlot);
+    Sync.showToast(`已將「${r.shortName || r.name}」裝備至 ${def ? def.shortLabel : targetSlot}`, 'emerald');
+  }
+
+  function formatStatConvertedText(key, val, panelCombat) {
+    const v = Number(val) || 0;
+    if (!panelCombat) return '';
+    switch (key) {
+      case 'critStat':
+        return `暴率 ${panelCombat.baseCritRate.toFixed(1)}%・基暴傷 ${panelCombat.baseCritDmg.toFixed(1)}%`;
+      case 'heavyStat':
+        return `強擊基底 +${panelCombat.heavyPct.toFixed(1)}%`;
+      case 'multiStat':
+        return `連擊基底 +${panelCombat.multiPct.toFixed(1)}%`;
+      case 'skillPower':
+        return `技能威力 +${panelCombat.skillPowerPct.toFixed(1)}%`;
+      case 'pursuit':
+        return `面板追擊率 +${panelCombat.pursuitPct.toFixed(1)}%`;
+      case 'fastSkill':
+        return `技能加速 +${panelCombat.fastSkillPct.toFixed(1)}%`;
+      case 'fastAtk':
+        return `攻速加成 +${panelCombat.fastAtkPct.toFixed(1)}%`;
+      case 'breakStat':
+        return `破防加成 +${panelCombat.breakPct.toFixed(1)}%`;
+      case 'ultStat':
+        return `絕招效率 +${panelCombat.ultPct.toFixed(1)}%`;
+      case 'comboStat':
+        return `滿層連段 +${panelCombat.comboPct.toFixed(1)}%`;
+      case 'aoeStat':
+        return `多目標廣域 +${panelCombat.aoePct.toFixed(1)}%`;
+      case 'dmgReduce':
+        return `減傷約 ${panelCombat.dmgReducePct.toFixed(1)}%`;
+      case 'evasion':
+        return `迴避約 ${panelCombat.evasionPct.toFixed(1)}%`;
+      default:
+        return v > 0 ? v.toLocaleString() : '-';
+    }
+  }
+
+  function computeStatMarginalRanking(char, cls, slotMap, params) {
+    const raw = params.importedStats;
+    if (!raw) return null;
+
+    // Ensure every offensive key has a positive baseline so partial imports still compute clean +500 finite differences
+    const filledBase = {
+      atk: raw.atk || 18000,
+      critStat: raw.critStat ?? 2500,
+      heavyStat: raw.heavyStat ?? 1500,
+      multiStat: raw.multiStat ?? 1500,
+      skillPower: raw.skillPower ?? 1500,
+      pursuit: raw.pursuit ?? 1000,
+      fastSkill: raw.fastSkill ?? 1200,
+      fastAtk: raw.fastAtk ?? 1000,
+      breakStat: raw.breakStat ?? 1200,
+      ultStat: raw.ultStat ?? 1000,
+      comboStat: raw.comboStat ?? 1000,
+      aoeStat: raw.aoeStat ?? 1000,
+      ...raw,
+    };
+
+    const fullStats = calcBuildStats(slotMap, {
+      char,
+      classId: cls.id,
+      params,
+      overrideImportedStats: filledBase,
+    });
+    const baseFast = calcBuildStats(slotMap, {
+      char,
+      classId: cls.id,
+      params,
+      overrideImportedStats: filledBase,
+      totalOnly: true,
+    });
+    const basePower = baseFast.rawPower || 1;
+    const panelCombat = Data.convertCharStatsToCombat(filledBase, 2);
+    const clsMeta = Data.CLASS_PRIMARY_STATS?.[cls.id] || {
+      primary: 'dex',
+      secondary: 'will',
+      coreSubs: ['critStat', 'multiStat', 'heavyStat', 'fastSkill'],
+    };
+    const coreSubSet = new Set(clsMeta.coreSubs || []);
+
+    const rows = OFFENSIVE_REFORGE_KEYS.map((key) => {
+      const meta = Data.CHAR_STAT_FIELD_BY_KEY.get(key);
+      const curVal = Number(raw[key] ?? 0);
+      const baseVal = Number(filledBase[key] ?? 0);
+      const perturbed = { ...filledBase, [key]: baseVal + 500 };
+      const nextRes = calcBuildStats(slotMap, {
+        char,
+        classId: cls.id,
+        params,
+        overrideImportedStats: perturbed,
+        totalOnly: true,
+      });
+      const gainPct = basePower > 0 ? ((nextRes.rawPower || basePower) / basePower - 1) * 100 : 0;
+
+      let reason = '';
+      if (key === 'critStat') {
+        if (fullStats.effCR >= 99.5) {
+          reason = `實戰暴率已達 ${fullStats.effCR.toFixed(1)}% 上限，僅剩基礎暴傷成長`;
+        } else if (fullStats.cdSum > 0.5) {
+          reason = `同時升暴率與基暴傷，並與符文暴傷 +${Math.round(fullStats.cdSum)}% 獨立乘算`;
+        } else {
+          reason = `同時提升基礎暴率與基礎暴傷，雙重放大期望輸出`;
+        }
+      } else if (key === 'heavyStat') {
+        reason =
+          fullStats.heavyDmgSum > 0.5
+            ? `${cls.name}強擊覆蓋 ${Math.round(fullStats.effHeavyRate * 100)}% × 符文強擊傷 +${Math.round(fullStats.heavyDmgSum)}% 乘算`
+            : `${cls.name}強擊覆蓋約 ${Math.round(fullStats.effHeavyRate * 100)}%（獨立強化乘區）`;
+      } else if (key === 'multiStat') {
+        reason =
+          fullStats.multiDmgSum > 0.5
+            ? `${cls.name}連擊覆蓋 ${Math.round(fullStats.effMultiRate * 100)}% × 符文連擊傷 +${Math.round(fullStats.multiDmgSum)}% 乘算`
+            : `${cls.name}連擊覆蓋約 ${Math.round(fullStats.effMultiRate * 100)}%（獨立強化乘區）`;
+      } else if (key === 'skillPower') {
+        reason =
+          fullStats.skillDmgSum > 0.5
+            ? `放大技能威力基底並與符文技傷 +${Math.round(fullStats.skillDmgSum)}% 相乘`
+            : `直接放大所有主動技能傷害基底`;
+      } else if (key === 'pursuit') {
+        reason = `每 +500 約提升 +3.85% 獨立追加打擊率（目前總追擊 ${fullStats.effPursuitRate.toFixed(1)}% + 面板 ${panelCombat.pursuitPct.toFixed(1)}%）`;
+      } else if (key === 'fastSkill') {
+        reason = `同時縮短技能冷卻循環並加快施放／蓄力動作`;
+      } else if (key === 'fastAtk') {
+        reason = `提升普攻出手頻率（普攻佔比約 ${Math.round((cls.profile?.basicAtkShare || 0.15) * 100)}%）`;
+      } else if (key === 'breakStat') {
+        reason = `提升首領破防削韌效率與無防備階段爆發`;
+      } else if (key === 'ultStat') {
+        reason = `縮短絕招週期（目前約 ${fullStats.ultIntervalSec.toFixed(1)} 秒/次）並提高絕招傷害`;
+      } else if (key === 'comboStat') {
+        reason = `需長時間連段暖機且與強擊／連擊同區稀釋，不建議刻意保留`;
+      } else if (key === 'aoeStat') {
+        reason = `單體團本／深淵首領戰幾乎不觸發，為記憶刻印洗鍊首選轉出池`;
+      }
+
+      return {
+        key,
+        label: meta?.label || key,
+        curVal,
+        hasExactVal: raw[key] !== undefined,
+        convertedText: formatStatConvertedText(key, curVal, Data.convertCharStatsToCombat(raw, 2)),
+        gainPct,
+        isCoreSub: coreSubSet.has(key),
+        reason,
+      };
+    });
+
+    rows.sort((a, b) => b.gainPct - a.gainPct);
+    const maxGain = Math.max(0.01, rows[0]?.gainPct || 1);
+    rows.forEach((r, idx) => {
+      r.barWidth = Math.min(100, Math.max(5, (r.gainPct / maxGain) * 100));
+      if (r.key === 'aoeStat' || r.key === 'comboStat' || (r.key === 'critStat' && fullStats.critOvercap > 8 && r.gainPct < 0.7)) {
+        r.tier = 'reforge_out';
+        r.tierLabel = '優先洗出';
+        r.tierBadge = 'px-badge px-tone-danger';
+      } else if (idx < 3) {
+        r.tier = 'priority';
+        r.tierLabel = '優先堆疊';
+        r.tierBadge = 'px-badge px-tone-ok';
+      } else if (idx < 6) {
+        r.tier = 'keep';
+        r.tierLabel = '次要有效';
+        r.tierBadge = 'px-badge px-tone-info';
+      } else {
+        r.tier = 'low';
+        r.tierLabel = '低效過渡';
+        r.tierBadge = 'px-badge px-tone-neutral';
+      }
+    });
+
+    // Build concrete reforge / prism / stat distribution advice items
+    const advice = [];
+    const top1 = rows[0];
+    const top2 = rows[1];
+    const top3 = rows[2];
+    const donorAoe = Number(raw.aoeStat || 0);
+    const donorCombo = Number(raw.comboStat || 0);
+    const donorPool = donorAoe + donorCombo;
+
+    // 1) Primary five-stat & glowStat check
+    const pKey = clsMeta.primary;
+    const sKey = clsMeta.secondary;
+    const pLabel = FIVE_STAT_LABELS[pKey] || pKey;
+    const sLabel = FIVE_STAT_LABELS[sKey] || sKey;
+    if (raw.glowStat && raw.glowStat !== pKey) {
+      const glowLabel = FIVE_STAT_LABELS[raw.glowStat] || raw.glowStat;
+      advice.push({
+        tone: 'warn',
+        title: `截圖主屬光暈提示（偵測為「${glowLabel}」，目前職業為${cls.name}）`,
+        body: `截圖中金色高亮主屬為「${glowLabel}」，而${cls.name}的主屬為「${pLabel}」（副屬「${sLabel}」）。若此截圖屬於其他職業分身，請先由上方角色列或職業按鈕切換對應職業以獲得精準診斷。`,
+      });
+    } else {
+      const fiveVals = ['str', 'dex', 'int', 'will', 'luck']
+        .filter((k) => raw[k] !== undefined)
+        .sort((a, b) => (raw[b] || 0) - (raw[a] || 0));
+      if (fiveVals.length >= 3) {
+        const highestKey = fiveVals[0];
+        if (highestKey === pKey) {
+          advice.push({
+            tone: 'ok',
+            title: `五維主屬與星光稜晶對齊（${pLabel} ${(raw[pKey] || 0).toLocaleString()} 最高）`,
+            body: `${cls.name}主屬「${pLabel}」已為五維最高，副屬建議維持「${sLabel}」（目前 ${(raw[sKey] || 0).toLocaleString()}）與「幸運」（暴擊／追擊連動）；星光稜晶優先鎖定【${cls.gemPriority}】。`,
+          });
+        } else {
+          advice.push({
+            tone: 'warn',
+            title: `五維主屬偏移（目前 ${FIVE_STAT_LABELS[highestKey]} ${(raw[highestKey] || 0).toLocaleString()} 高於主屬 ${pLabel} ${(raw[pKey] || 0).toLocaleString()}）`,
+            body: `${cls.name}技能倍率吃主屬「${pLabel}」，建議檢查裝備基礎屬性與卡片／稜晶配置，優先拉高「${pLabel}」與副屬「${sLabel}」。`,
+          });
+        }
+      }
+    }
+
+    // 2) Memory Engraving Reset (記憶刻印重設) donor → target conversion estimate
+    if (top1 && top2) {
+      const avgTopGainPer500 = (top1.gainPct + top2.gainPct) / 2;
+      const aoeRow = rows.find((x) => x.key === 'aoeStat');
+      const comboRow = rows.find((x) => x.key === 'comboStat');
+      const avgDonorLossPer500 = ((aoeRow?.gainPct || 0.2) + (comboRow?.gainPct || 0.4)) / 2;
+      const netPer1000 = Math.max(0.5, (avgTopGainPer500 - avgDonorLossPer500) * 2);
+      advice.push({
+        tone: 'primary',
+        title: `記憶刻印重設（洗詞條）首選方向：${top1.label} ＞ ${top2.label}${top3 ? ` ＞ ${top3.label}` : ''}`,
+        body:
+          donorPool >= 1200
+            ? `目前面板共有「廣域強化 ${donorAoe.toLocaleString()} + 連段強化 ${donorCombo.toLocaleString()} = ${donorPool.toLocaleString()} 點」低效詞條池。若透過記憶刻印重設將其中約 1,000 點轉移至【${top1.label}／${top2.label}】，預估可直接淨增約 +${netPer1000.toFixed(1)}% 實戰總傷！`
+            : `廣域強化（${donorAoe.toLocaleString()}）與連段強化（${donorCombo.toLocaleString()}）控制得相當低；後續新換 8★／神話裝備洗詞條時，持續優先鎖定【${top1.label}】(+${top1.gainPct.toFixed(2)}%/500) 與【${top2.label}】(+${top2.gainPct.toFixed(2)}%/500)。`,
+      });
+    }
+
+    // 3) Crit Sweet Spot & Multiplicative Crit Damage Diagnostic
+    if (raw.critStat !== undefined) {
+      const cs = raw.critStat;
+      if (fullStats.critOvercap > 3) {
+        advice.push({
+          tone: 'warn',
+          title: `暴擊率溢出警告（實戰暴率達 ${fullStats.rawCR.toFixed(1)}%，溢出 +${fullStats.critOvercap.toFixed(1)}%）`,
+          body: `面板暴擊 ${cs.toLocaleString()} 搭配目前符文暴率（+${fullStats.crSum.toFixed(1)}%）已超過 100%。建議將高暴率符文換為「暴擊傷害%／攻擊%／強連擊%」符文，或把部分暴擊詞條分流至【${
+            top1?.key === 'critStat' ? top2?.label || '強擊／連擊強化' : top1?.label || '強擊／連擊強化'
+          }】。`,
+        });
+      } else if (cs >= 3500) {
+        advice.push({
+          tone: 'ok',
+          title: `高暴擊乘算甜蜜點（面板暴擊 ${cs.toLocaleString()} → 基暴傷 ${panelCombat.baseCritDmg.toFixed(1)}%）`,
+          body: `台／韓版公式中「面板基礎暴傷 × (1 + 符文暴傷%)」為獨立乘算而非加算！在基暴傷達 ${panelCombat.baseCritDmg.toFixed(0)}% 的高面板下，【絢爛／遙遠之光／破滅+】等暴率+暴傷雙詞條符文會獲得額外乘算放大，實戰價值顯著高於低暴擊時期。`,
+        });
+      } else if (cs < 2600 && cls.id !== 'healer' && cls.id !== 'bard') {
+        advice.push({
+          tone: 'info',
+          title: `暴擊基底偏低（目前 ${cs.toLocaleString()} → 基礎暴率僅 ${panelCombat.baseCritRate.toFixed(1)}%）`,
+          body: `暴擊能力值在 2,000 → 4,000 區間同時享有高斜率暴率與基礎暴傷雙重成長；建議優先將裝備副詞條洗出「暴擊」，並搭配提供暴擊率的武器／紋章／防具穩定觸發。`,
+        });
+      }
+    }
+
+    // 4) Armor Option 1 Defense Pool check
+    if (raw.dmgReduce !== undefined || raw.recovery !== undefined || raw.evasion !== undefined) {
+      const dr = Number(raw.dmgReduce || 0);
+      const rec = Number(raw.recovery || 0);
+      const eva = Number(raw.evasion || 0);
+      advice.push({
+        tone: 'neutral',
+        title: `防具第 1 詞條池檢視（減傷 ${dr.toLocaleString()}・恢復 ${rec.toLocaleString()}・迴避 ${eva.toLocaleString()}）`,
+        body: `防具第 1 條固定僅能洗出【傷害減少／恢復力／要害迴避】三選一，無法洗出攻擊詞條；深淵與高難團本防猝死首選保留「傷害減少」（目前約減傷 ${panelCombat.dmgReducePct.toFixed(1)}%），無須浪費刻印石強求洗掉第 1 條。`,
+      });
+    }
+
+    return {
+      rows,
+      advice,
+      fullStats,
+      panelCombat: Data.convertCharStatsToCombat(raw, 2),
+    };
+  }
+
+  function buildPanelFitReason(rune, panelCombat, baseStats) {
+    const reasons = [];
+    const ab = rune.awakenBonus || {};
+    const cr = (Number(rune.critRate) || 0) + (Number(ab.critRate) || 0) * 0.35;
+    const cd = (Number(rune.critDmg) || 0) + (Number(ab.critDmg) || 0) * 0.35;
+    const hv = (Number(rune.heavyDmg) || 0) + (Number(ab.heavyDmg) || 0) * 0.35;
+    const mu = (Number(rune.multiDmg) || 0) + (Number(ab.multiDmg) || 0) * 0.35;
+    const sk = (Number(rune.skillDmg) || 0) + (Number(ab.skillDmg) || 0) * 0.35;
+    const atk = (Number(rune.atk) || 0) + (Number(ab.atk) || 0) * 0.35;
+    const dmg = (Number(rune.dmg) || 0) + (Number(ab.dmg) || 0) * 0.35;
+    const pur =
+      (Number(rune.pursuitRate) || 0) +
+      (Number(rune.pursuit) || 0) +
+      (Number(rune.basicPursuitRate) || 0) * 0.4 +
+      (Number(ab.pursuitRate) || 0) * 0.35;
+    const proc = (Number(rune.procDmg) || 0) + (Number(ab.procDmg) || 0) * 0.35;
+    const cdr = (Number(rune.cdr) || 0) + (Number(ab.cdr) || 0) * 0.35;
+    const spd =
+      (Number(rune.castSpd) || 0) +
+      (Number(rune.basicAtkSpd) || 0) * 0.6 +
+      ((Number(ab.castSpd) || 0) + (Number(ab.basicAtkSpd) || 0) * 0.6) * 0.35;
+
+    if ((cr > 0 || cd > 0) && (panelCombat?.raw?.critStat || 0) >= 3300) {
+      reasons.push(`放大高暴擊面板 (${panelCombat.raw.critStat.toLocaleString()}) 乘算暴傷`);
+    } else if (cr >= 10) {
+      reasons.push(`補足實戰暴擊率穩定度`);
+    } else if (cd >= 15) {
+      reasons.push(`獨立乘算放大基礎暴傷`);
+    }
+
+    if (hv > 0 && (panelCombat?.raw?.heavyStat || 0) >= 2500) {
+      reasons.push(`契合高強擊強化 (${panelCombat.raw.heavyStat.toLocaleString()})`);
+    }
+    if (mu > 0 && (panelCombat?.raw?.multiStat || 0) >= 2500) {
+      reasons.push(`契合高連擊強化 (${panelCombat.raw.multiStat.toLocaleString()})`);
+    }
+    if (sk > 0 && (panelCombat?.raw?.skillPower || 0) >= 1600) {
+      reasons.push(`連動技能威力基底乘算`);
+    }
+    if (atk >= 18 && (baseStats?.atkSum || 0) < 42) {
+      reasons.push(`補強低稀釋 B 桶攻擊力%`);
+    }
+    if (dmg >= 16 && (baseStats?.dmgSum || 0) < 38) {
+      reasons.push(`補強 C 桶給予傷害%`);
+    }
+    if (Number(rune.finalDmg) > 0 || Number(rune.vuln) > 0 || Number(rune.armorBreak) > 0) {
+      reasons.push(`獨立終傷／易傷乘區不稀釋`);
+    }
+    if (pur >= 8 || proc >= 6) {
+      reasons.push(`疊加 K 桶獨立追擊／直傷`);
+    }
+    if ((rune.tags || []).some((t) => t.includes('覺醒')) || rune.awakenDur) {
+      reasons.push(rune.id === 's1_e_predator' ? `破防無防備爆發重置冷卻` : `覺醒爆發軸高覆蓋增益`);
+    }
+    if (rune.id === 's1_a_blindprophet') {
+      reasons.push(`縮短覺醒紋章 38 秒冷卻週期`);
+    }
+    if (cdr > 0 || spd > 0) {
+      reasons.push(`優化技能冷卻循環與手感`);
+    }
+    if (rune.id === 's2_a_eternity' || rune.id === 's1_a_eternity') {
+      reasons.push(`消除缺陷負面並鎖定暴傷疊層`);
+    }
+    return reasons.slice(0, 2).join('・') || '綜合六大乘區期望值領先';
+  }
+
+  function getStatsAllowedSeasons() {
+    if (seasonFilter === 'ALL') return new Set(['S0', 'S1', 'S2']);
+    if (seasonFilter === 'S0') return new Set(['S0']);
+    if (seasonFilter === 'S1') return new Set(['S0', 'S1']); // Always compare S0 carryovers (e.g. 絢爛) alongside S1 ★8!
+    return new Set(['S0', 'S1', 'S2']);
+  }
+
+  function computePanelRuneRecommendations(char, cls, slotMap, params, baseFull) {
+    const allowedSeasons = getStatsAllowedSeasons();
+    const ownedSet = getCharOwnedSet(char.id);
+    const panelCombat = params.importedStats
+      ? Data.convertCharStatsToCombat(params.importedStats, 2)
+      : null;
+
+    const baseTotal = baseFull.totalMultiplier || 1;
+    const equippedIdSet = new Set(Object.values(slotMap).filter(Boolean));
+
+    const filterCandidate = (r, slotType) => {
+      if (r.slot !== slotType) return false;
+      if (slotType === 'accessory' && r.classId !== cls.id) return false;
+      if (!allowedSeasons.has(r.season)) return false;
+      if (statsRecOnlyOwned && !ownedSet.has(r.id) && !equippedIdSet.has(r.id)) return false;
+      return true;
+    };
+
+    // (A) Best Single-Slot Upgrades on Current 7 Stat-Bearing Gear Slots (accessories are skill-change only)
+    const slotUpgrades = [];
+    if (baseFull.equippedCount > 0) {
+      Data.SLOT_DEFS.forEach((def) => {
+        if (def.type === 'accessory') return;
+        const curId = slotMap[def.key] || null;
+        const curRune = curId ? Data.findRuneById(curId) : null;
+        const otherIds = new Set(
+          Object.entries(slotMap)
+            .filter(([k, v]) => k !== def.key && v)
+            .map(([, v]) => v)
+        );
+
+        let bestForSlot = null;
+        Data.OFFICIAL_RUNES.forEach((cand) => {
+          if (!filterCandidate(cand, def.type)) return;
+          if (cand.id === curId || otherIds.has(cand.id)) return;
+          const nextMap = { ...slotMap, [def.key]: cand.id };
+          const nextStats = calcBuildStats(nextMap, {
+            char,
+            classId: cls.id,
+            params,
+            totalOnly: true,
+          });
+          if (nextStats.hasRaidConflict && !baseFull.hasRaidConflict) return;
+          const deltaPct = (nextStats.totalMultiplier / baseTotal - 1) * 100;
+          if (deltaPct > 0.15 && (!bestForSlot || deltaPct > bestForSlot.deltaPct)) {
+            bestForSlot = {
+              slotKey: def.key,
+              slotLabel: def.shortLabel || def.label,
+              curRune,
+              rune: cand,
+              deltaPct,
+              newMult: nextStats.totalMultiplier,
+              isOwned: ownedSet.has(cand.id),
+              reason: buildPanelFitReason(cand, panelCombat, baseFull),
+            };
+          }
+        });
+        if (bestForSlot) slotUpgrades.push(bestForSlot);
+      });
+      slotUpgrades.sort((a, b) => b.deltaPct - a.deltaPct);
+    }
+
+    // (B) Panel-Matched Top Runes per Core Slot (Weapon / Emblem / Armor)
+    // Evaluated against the character's real panel & remaining slots so synergy & dilution are exact
+    const rankSlotType = (slotType, refSlotKey, topN) => {
+      const baseWithoutSlot = { ...slotMap };
+      if (refSlotKey) delete baseWithoutSlot[refSlotKey];
+      const strippedStats = calcBuildStats(baseWithoutSlot, {
+        char,
+        classId: cls.id,
+        params,
+        totalOnly: true,
+      });
+      const strippedMult = strippedStats.totalMultiplier || 1;
+      const otherIds = new Set(Object.values(baseWithoutSlot).filter(Boolean));
+
+      const scored = [];
+      Data.OFFICIAL_RUNES.forEach((cand) => {
+        if (!filterCandidate(cand, slotType)) return;
+        const testMap = refSlotKey ? { ...baseWithoutSlot, [refSlotKey]: cand.id } : { [slotType]: cand.id };
+        // If testing armor and another armor slot already holds cand, evaluate by removing duplicate first
+        if (slotType === 'armor' && otherIds.has(cand.id)) {
+          Object.keys(testMap).forEach((k) => {
+            if (k !== refSlotKey && testMap[k] === cand.id) delete testMap[k];
+          });
+        }
+        const stTest = calcBuildStats(testMap, {
+          char,
+          classId: cls.id,
+          params,
+          totalOnly: true,
+        });
+        let baseDenom = strippedMult;
+        if (slotType === 'armor' && otherIds.has(cand.id)) {
+          const withoutSelf = { ...slotMap };
+          Object.keys(withoutSelf).forEach((k) => {
+            if (withoutSelf[k] === cand.id) delete withoutSelf[k];
+          });
+          baseDenom = calcBuildStats(withoutSelf, {
+            char,
+            classId: cls.id,
+            params,
+            totalOnly: true,
+          }).totalMultiplier || 1;
+        }
+        const gainPct = (stTest.totalMultiplier / baseDenom - 1) * 100;
+        scored.push({
+          rune: cand,
+          gainPct,
+          isEquipped: equippedIdSet.has(cand.id),
+          isOwned: ownedSet.has(cand.id),
+          reason: buildPanelFitReason(cand, panelCombat, baseFull),
+        });
+      });
+
+      scored.sort((a, b) => b.gainPct - a.gainPct);
+      return scored.slice(0, topN);
+    };
+
+    return {
+      slotUpgrades: slotUpgrades.slice(0, 5),
+      topWeapons: rankSlotType('weapon', 'weapon', 4),
+      topEmblems: rankSlotType('emblem', 'emblem', 4),
+      topArmors: rankSlotType('armor', 'armor5', 6),
+    };
+  }
+
+  function renderStatInputCell(fieldKey, rawStats, panelCombat, isPrimaryFive, isSecondaryFive) {
+    const f = Data.CHAR_STAT_FIELD_BY_KEY.get(fieldKey);
+    if (!f) return '';
+    const val = rawStats && rawStats[f.key] !== undefined ? rawStats[f.key] : '';
+    const subText =
+      f.group === 'five'
+        ? isPrimaryFive
+          ? '本職主屬'
+          : isSecondaryFive
+          ? '本職副屬'
+          : f.subHint || ''
+        : val !== ''
+        ? formatStatConvertedText(f.key, val, panelCombat)
+        : f.kr || '';
+    const highlightCls = isPrimaryFive
+      ? 'border-gold'
+      : isSecondaryFive
+      ? 'border-mana'
+      : '';
+    return `
+      <label class="p-2 px-slot ${highlightCls} flex flex-col justify-between gap-1">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-[11px] font-extrabold ${isPrimaryFive ? 'text-gold-ink' : 'text-ink'} truncate">${Sync.escapeHtml(f.label)}</span>
+          <span class="text-[10px] font-mono text-ink-muted truncate">${Sync.escapeHtml(subText)}</span>
+        </div>
+        <input
+          type="number"
+          min="0"
+          max="${f.max}"
+          step="1"
+          data-stat-input="${f.key}"
+          aria-label="${Sync.escapeHtml(f.label)}"
+          value="${val}"
+          placeholder="未填"
+          onchange="RunesApp.updateSingleCharStat('${f.key}', this.value)"
+          class="w-full px-2 py-1 text-xs font-mono font-bold px-input tabular-nums"
+        />
+      </label>
+    `;
+  }
+
+  function renderStatsTab() {
+    const rootEl = document.getElementById('statsTabRoot');
+    if (!rootEl) return;
+
+    // Preserve any uncommitted draft text inside #statsQuickPasteInput across re-renders
+    const prevDraft = document.getElementById('statsQuickPasteInput')?.value || '';
+
+    const char = getActiveChar();
+    const cls = getActiveClass();
+    const slotMap = getCharSlots(char.id);
+    const params = getCharParams(char.id);
+    const raw = params.importedStats;
+    const isLinked = Boolean(raw && params.useImportedStats !== false);
+    const clsMeta = Data.CLASS_PRIMARY_STATS?.[cls.id] || { primary: 'dex', secondary: 'will' };
+    const panelCombat = raw ? Data.convertCharStatsToCombat(raw, 2) : null;
+    const lastOcr = lastOcrPreviewByChar[char.id] || null;
+
+    const diag = raw ? computeStatMarginalRanking(char, cls, slotMap, params) : null;
+    const baseFull = diag ? diag.fullStats : calcBuildStats(slotMap, { char, classId: cls.id, params });
+    const recs = computePanelRuneRecommendations(char, cls, slotMap, params, baseFull);
+
+    const subRows = [
+      ['breakStat', 'dmgReduce'],
+      ['heavyStat', 'fastAtk'],
+      ['comboStat', 'multiStat'],
+      ['skillPower', 'fastSkill'],
+      ['aoeStat', 'hp'],
+      ['recovery', 'ultStat'],
+      ['evasion', 'critStat'],
+      ['pursuit', null],
+    ];
+
+    const renderRecCard = (item, targetSlotKey) => {
+      const r = item.rune;
+      const rs = rarityStyle(r.rarity);
+      return `
+        <div class="p-2.5 px-slot ${rs.border} flex flex-col justify-between gap-1.5">
+          <div>
+            <div class="flex items-center justify-between gap-1 flex-wrap">
+              <div class="flex items-center gap-1 min-w-0">
+                <span class="text-[10px] font-mono px-1 py-0.5 ${seasonBadgeStyle(r.season)}">${r.season}★${r.star}</span>
+                <span class="text-[10px] px-1 py-0.5 ${rs.badge}">${rs.label}</span>
+                ${item.isOwned ? '<span class="text-[10px] px-1 py-0.5 px-badge px-tone-ok">已持有</span>' : ''}
+              </div>
+              <span class="text-xs font-mono font-extrabold text-jade-ink shrink-0">+${item.gainPct.toFixed(1)}%</span>
+            </div>
+            <div class="mt-1 text-xs sm:text-sm font-extrabold truncate">${Sync.escapeHtml(r.name)}</div>
+            <div class="text-[11px] font-bold text-mana-ink truncate">${Sync.escapeHtml(formatRuneStatsBrief(r))}</div>
+            <div class="text-[10px] text-ink-sub mt-0.5 leading-snug">${Sync.escapeHtml(item.reason)}</div>
+          </div>
+          <div class="pt-1 border-t border-line/60 flex items-center justify-between gap-1.5">
+            <span class="text-[10px] text-ink-muted">覆蓋 ${Math.round((r.uptime || 1) * 100)}%</span>
+            ${
+              item.isEquipped
+                ? '<span class="text-[10px] font-bold px-2 py-0.5 px-badge px-tone-primary">穿戴中</span>'
+                : `<button type="button" onclick="RunesApp.equipRecommendedRune('${targetSlotKey}', '${r.id}')" class="px-btn px-btn-primary-soft px-2 py-0.5 text-[11px] font-bold">一鍵裝備</button>`
+            }
+          </div>
+        </div>
+      `;
+    };
+
+    const seasonScopeLabel =
+      seasonFilter === 'ALL'
+        ? '全賽季 S0+S1+S2'
+        : seasonFilter === 'S1'
+        ? '台服 S1 ★8 + S0 跨季神裝'
+        : `${seasonFilter} 賽季`;
+
+    rootEl.innerHTML = `
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <!-- 左側 5 欄：雙模匯入區（截圖自動辨識 + 文字/JSON 貼上 + 對齊實機排版的 25 欄表單） -->
+        <div class="lg:col-span-5 space-y-2.5">
+          <div class="px-window p-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-extrabold">角色能力值匯入（${Sync.escapeHtml(char.name)}・${Sync.escapeHtml(cls.name)}）</h2>
+                <p class="text-[11px] text-ink-muted">支援遊戲「能力值」截圖自動辨識、Ctrl+V 貼圖、文字／JSON 或手動微調</p>
+              </div>
+              ${
+                raw
+                  ? `<label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-xs font-bold ${
+                      isLinked ? 'text-jade-ink' : 'text-ink-muted'
+                    }">
+                      <input type="checkbox" id="chkUseImportedStats" ${
+                        isLinked ? 'checked' : ''
+                      } onchange="RunesApp.toggleUseImportedStats(this.checked)" class="px-check" />
+                      <span>連動六桶計算機</span>
+                    </label>`
+                  : `<button type="button" id="btnLoadSampleStats" onclick="RunesApp.loadSampleStatsFromCurrentClass()" class="px-btn px-btn-info px-2.5 py-1 text-xs font-bold shrink-0">載入實戰範例</button>`
+              }
+            </div>
+
+            <!-- 截圖上傳 / 拖曳 / Ctrl+V 區 -->
+            <div
+              id="statsDropZone"
+              ondragover="RunesApp.handleStatsDragOver(event, true)"
+              ondragleave="RunesApp.handleStatsDragOver(event, false)"
+              ondrop="RunesApp.handleStatsDrop(event)"
+              class="p-3 px-card border-dashed text-center space-y-2"
+            >
+              <div class="text-xs font-extrabold text-ink">
+                拖曳「能力值面板」遊戲截圖至此，或直接按 <kbd class="px-1.5 py-0.5 px-slot font-mono text-[11px]">Ctrl+V</kbd> 貼上圖片
+              </div>
+              <div class="text-[11px] text-ink-muted">
+                自動定位戰鬥力／五維／攻防與 15 項戰鬥副屬性，資料僅於本機瀏覽器運算不外傳
+              </div>
+              <div class="flex flex-wrap items-center justify-center gap-2 pt-0.5">
+                <label class="px-btn px-btn-primary px-3 py-1.5 text-xs font-extrabold cursor-pointer">
+                  <span>選擇遊戲截圖辨識</span>
+                  <input
+                    type="file"
+                    id="statsImageInput"
+                    accept="image/*"
+                    onchange="RunesApp.handleStatsImageInput(this)"
+                    class="hidden"
+                  />
+                </label>
+                ${
+                  raw
+                    ? `<button type="button" onclick="RunesApp.loadSampleStatsFromCurrentClass()" class="px-btn px-btn-neutral px-2.5 py-1.5 text-xs font-bold">套用範例</button>`
+                    : ''
+                }
+              </div>
+            </div>
+
+            <div id="statsOcrStatusBanner" class="${
+              lastOcr?.statusMsg ? 'p-2 px-badge px-tone-ok w-full block text-xs font-bold' : 'hidden'
+            }">${lastOcr?.statusMsg ? Sync.escapeHtml(lastOcr.statusMsg) : ''}</div>
+
+            ${
+              lastOcr?.dataUrl
+                ? `<details class="px-drawer text-xs">
+                    <summary class="px-2.5 py-1.5 px-slot flex items-center justify-between font-bold text-mana-ink">
+                      <span>檢視截圖辨識定位預覽（綠框為擷取欄位）</span>
+                      <span class="px-drawer-chevron text-[10px] text-ink-muted"></span>
+                    </summary>
+                    <div class="pt-2">
+                      <img src="${lastOcr.dataUrl}" alt="能力值截圖辨識定位預覽" class="w-full max-h-72 object-contain border-2 border-line bg-black/40" />
+                    </div>
+                  </details>`
+                : ''
+            }
+
+            <!-- 文字 / JSON 快速貼上與匯出摺疊匣 -->
+            <details class="px-drawer text-xs">
+              <summary class="px-2.5 py-1.5 px-slot flex items-center justify-between font-bold text-ink-sub">
+                <span>文字／JSON 快速貼上與匯出分享</span>
+                <span class="px-drawer-chevron text-[10px] text-ink-muted"></span>
+              </summary>
+              <div class="pt-2 space-y-2">
+                <textarea
+                  id="statsQuickPasteInput"
+                  rows="3"
+                  aria-label="貼上能力值文字或 JSON"
+                  placeholder="支援自由格式貼上，例如：戰鬥力 54,716 攻擊力 22,241 強擊強化 3,812 連擊強化 2,928 暴擊 3,952 ... 或匯出之 JSON"
+                  class="w-full p-2 text-xs font-mono px-input"
+                ></textarea>
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                  <button type="button" id="btnApplyStatsText" onclick="RunesApp.applyStatsTextImport()" class="px-btn px-btn-primary px-2.5 py-1 text-xs font-bold">解析文字並套用</button>
+                  <div class="flex flex-wrap items-center gap-1">
+                    <button type="button" onclick="RunesApp.copyCharStatsText(false)" ${raw ? '' : 'disabled'} class="px-btn px-btn-neutral px-2 py-1 text-[11px] font-bold">複製摘要</button>
+                    <button type="button" onclick="RunesApp.copyCharStatsText(true)" ${raw ? '' : 'disabled'} class="px-btn px-btn-neutral px-2 py-1 text-[11px] font-bold">複製 JSON</button>
+                  </div>
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <!-- 1:1 對齊台版遊戲畫面的 25 欄手動檢視／微調面板 -->
+          <div class="px-window p-3 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-xs font-extrabold text-ink-sub">實機面板 25 項數值（可直接點擊微調）</h3>
+              ${
+                raw
+                  ? `<button type="button" onclick="RunesApp.clearCharImportedStats()" class="px-btn px-btn-danger-soft px-2 py-0.5 text-[11px] font-bold">清除面板</button>`
+                  : '<span class="text-[11px] text-ink-muted">輸入任一欄位即自動儲存</span>'
+              }
+            </div>
+
+            <!-- 頂部 3 評分 -->
+            <div class="grid grid-cols-3 gap-1.5">
+              ${['combatPower', 'lifePower', 'charmPower']
+                .map((k) => renderStatInputCell(k, raw, panelCombat, false, false))
+                .join('')}
+            </div>
+
+            <!-- 五維主屬 -->
+            <div>
+              <div class="text-[10px] font-bold text-ink-muted mb-1">五維基本屬性（金框＝${Sync.escapeHtml(cls.name)}主屬・藍框＝副屬）</div>
+              <div class="grid grid-cols-5 gap-1">
+                ${['str', 'dex', 'int', 'will', 'luck']
+                  .map((k) =>
+                    renderStatInputCell(k, raw, panelCombat, clsMeta.primary === k, clsMeta.secondary === k)
+                  )
+                  .join('')}
+              </div>
+            </div>
+
+            <!-- 基礎攻擊 / 防禦 -->
+            <div class="grid grid-cols-2 gap-1.5">
+              ${['atk', 'def'].map((k) => renderStatInputCell(k, raw, panelCombat, false, false)).join('')}
+            </div>
+
+            <!-- 8×2 實機副屬性表 -->
+            <div>
+              <div class="text-[10px] font-bold text-ink-muted mb-1">戰鬥與防禦副屬性（排列順序與台版遊戲畫面一致）</div>
+              <div class="grid grid-cols-2 gap-1.5">
+                ${subRows
+                  .map(([lk, rk]) => {
+                    const leftHtml = renderStatInputCell(lk, raw, panelCombat, false, false);
+                    const rightHtml = rk
+                      ? renderStatInputCell(rk, raw, panelCombat, false, false)
+                      : '<div class="p-2 px-slot opacity-50 flex items-center justify-center text-[10px] text-ink-muted">（遊戲空白格）</div>';
+                    return leftHtml + rightHtml;
+                  })
+                  .join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右側 7 欄：能力診斷儀表板（換算總覽 → 11 項攻擊副屬 +500 邊際收益排行 → 洗鍊與養成建議 → 量身推薦符文） -->
+        <div class="lg:col-span-7 space-y-2.5">
+          ${
+            !raw
+              ? `
+                <div class="px-window p-5 text-center space-y-3">
+                  <div class="text-sm font-extrabold">尚未匯入「${Sync.escapeHtml(char.name)}」的能力值面板</div>
+                  <p class="text-xs text-ink-sub max-w-lg mx-auto leading-relaxed">
+                    上傳或貼上一張遊戲內「角色 → 能力值」畫面截圖（或在左側輸入關鍵數值），系統會自動換算<strong>真實暴率／乘算基礎暴傷／強連擊強化／技能威力／追擊基底</strong>，計算各屬性 <strong>+500 邊際總傷收益排行</strong>、標出<strong>記憶刻印優先洗掉的低效詞條</strong>，並找出最契合你目前面板的符文！
+                  </p>
+                  <div class="flex flex-wrap items-center justify-center gap-2">
+                    <button type="button" onclick="document.getElementById('statsImageInput')?.click()" class="px-btn px-btn-primary px-3.5 py-1.5 text-xs font-extrabold">上傳遊戲截圖自動辨識</button>
+                    <button type="button" onclick="RunesApp.loadSampleStatsFromCurrentClass()" class="px-btn px-btn-info px-3.5 py-1.5 text-xs font-bold">先看 ${Sync.escapeHtml(cls.name)} 實戰範例診斷</button>
+                  </div>
+                </div>
+              `
+              : `
+                <!-- 1. 實戰換算英雄摘要板 -->
+                <div class="px-hero-plate p-3.5 space-y-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs font-bold text-hero-sub">實機面板 × 目前 ${baseFull.equippedCount}/10 格符文實戰概況</span>
+                      ${
+                        !isLinked
+                          ? '<span class="text-[10px] px-1.5 py-0.5 px-badge px-tone-warn">目前未勾選連動至配裝頁</span>'
+                          : ''
+                      }
+                    </div>
+                    <span class="text-xs font-mono font-bold text-hero-gain">${
+                      raw.combatPower ? `戰鬥力 ${raw.combatPower.toLocaleString()}｜` : ''
+                    }符文倍率 ${baseFull.totalMultiplier.toFixed(2)}x</span>
+                  </div>
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
+                    <div class="p-2 border border-hero-accent/45 bg-black/25">
+                      <div class="text-[10px] text-hero-sub">實戰總暴擊率</div>
+                      <div class="text-base font-mono font-extrabold text-hero-ink">${baseFull.effCR.toFixed(1)}%</div>
+                      <div class="text-[10px] font-mono text-hero-sub">面板 ${panelCombat.baseCritRate.toFixed(1)}% + 符文 ${baseFull.crSum.toFixed(1)}%</div>
+                    </div>
+                    <div class="p-2 border border-hero-accent/45 bg-black/25">
+                      <div class="text-[10px] text-hero-sub">乘算總暴擊傷害</div>
+                      <div class="text-base font-mono font-extrabold text-hero-gain">${baseFull.effCD.toFixed(0)}%</div>
+                      <div class="text-[10px] font-mono text-hero-sub">基 ${panelCombat.baseCritDmg.toFixed(0)}% × (1+${baseFull.cdSum.toFixed(0)}%)</div>
+                    </div>
+                    <div class="p-2 border border-hero-accent/45 bg-black/25">
+                      <div class="text-[10px] text-hero-sub">強擊／連擊基底</div>
+                      <div class="text-base font-mono font-extrabold text-hero-ink">+${panelCombat.heavyPct.toFixed(0)}% / +${panelCombat.multiPct.toFixed(0)}%</div>
+                      <div class="text-[10px] font-mono text-hero-sub">符文 +${baseFull.heavyDmgSum.toFixed(0)}% / +${baseFull.multiDmgSum.toFixed(0)}%</div>
+                    </div>
+                    <div class="p-2 border border-hero-accent/45 bg-black/25">
+                      <div class="text-[10px] text-hero-sub">技能威力／總追擊</div>
+                      <div class="text-base font-mono font-extrabold text-hero-ink">+${panelCombat.skillPowerPct.toFixed(1)}% / ${(panelCombat.pursuitPct + baseFull.effPursuitRate).toFixed(1)}%</div>
+                      <div class="text-[10px] font-mono text-hero-sub">絕招週期約 ${baseFull.ultIntervalSec.toFixed(1)}s</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 2. 記憶刻印重設（洗詞條）與五維養成診斷建議 -->
+                <div class="px-window p-3 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-xs sm:text-sm font-extrabold">養成與記憶刻印洗鍊方向診斷</h3>
+                    <span class="text-[10px] font-mono px-1.5 py-0.5 px-badge px-tone-primary">${Sync.escapeHtml(cls.name)}專屬模型</span>
+                  </div>
+                  <div class="space-y-1.5">
+                    ${diag.advice
+                      .map((a) => {
+                        const badgeCls =
+                          a.tone === 'ok'
+                            ? 'px-tone-ok'
+                            : a.tone === 'warn'
+                            ? 'px-tone-warn'
+                            : a.tone === 'primary'
+                            ? 'px-tone-primary'
+                            : a.tone === 'info'
+                            ? 'px-tone-info'
+                            : 'px-tone-neutral';
+                        return `
+                          <div class="p-2.5 px-slot space-y-0.5">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                              <span class="text-[10px] px-1.5 py-0.5 px-badge ${badgeCls} font-extrabold">${Sync.escapeHtml(a.title)}</span>
+                            </div>
+                            <p class="text-xs text-ink-sub leading-relaxed">${Sync.escapeHtml(a.body)}</p>
+                          </div>
+                        `;
+                      })
+                      .join('')}
+                  </div>
+                </div>
+
+                <!-- 3. 11 項可洗鍊攻擊副屬性「每 +500 點」邊際總傷收益排行 -->
+                <div class="px-window p-3 space-y-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 class="text-xs sm:text-sm font-extrabold">攻擊副屬性「每 +500 點」邊際總傷收益排行</h3>
+                      <p class="text-[11px] text-ink-muted">已納入本角目前穿戴的 ${baseFull.equippedCount} 顆符文詞條乘算與稀釋效應</p>
+                    </div>
+                    <span class="text-[10px] font-mono px-1.5 py-0.5 px-badge px-tone-neutral">記憶刻印攻擊池 (11 項)</span>
+                  </div>
+                  <div id="statsMarginalList" class="space-y-1.5">
+                    ${diag.rows
+                      .map((r, i) => {
+                        const barColor =
+                          r.tier === 'priority'
+                            ? 'bg-jade'
+                            : r.tier === 'reforge_out'
+                            ? 'bg-ruby'
+                            : r.tier === 'keep'
+                            ? 'bg-mana'
+                            : 'bg-gold';
+                        return `
+                          <div class="p-2 px-slot space-y-1">
+                            <div class="flex items-center justify-between gap-2 text-xs">
+                              <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                                <span class="font-mono font-extrabold text-[11px] text-ink-muted w-4">#${i + 1}</span>
+                                <span class="font-extrabold">${Sync.escapeHtml(r.label)}</span>
+                                <span class="font-mono text-[11px] text-mana-ink">${
+                                  r.hasExactVal ? r.curVal.toLocaleString() : '未填'
+                                }</span>
+                                ${
+                                  r.convertedText
+                                    ? `<span class="text-[10px] text-ink-muted">(${Sync.escapeHtml(r.convertedText)})</span>`
+                                    : ''
+                                }
+                                <span class="text-[10px] px-1.5 py-0.5 ${r.tierBadge}">${r.tierLabel}</span>
+                              </div>
+                              <span class="font-mono font-extrabold ${
+                                r.tier === 'priority'
+                                  ? 'text-jade-ink'
+                                  : r.tier === 'reforge_out'
+                                  ? 'text-ruby-ink'
+                                  : 'text-ink'
+                              } shrink-0">+${r.gainPct.toFixed(2)}%</span>
+                            </div>
+                            <div class="px-gauge-track px-gauge-track-sm">
+                              <div class="px-gauge-fill ${barColor}" style="width:${r.barWidth.toFixed(1)}%"></div>
+                            </div>
+                            <div class="text-[10px] text-ink-sub leading-snug">${Sync.escapeHtml(r.reason)}</div>
+                          </div>
+                        `;
+                      })
+                      .join('')}
+                  </div>
+                </div>
+              `
+          }
+
+          <!-- 4. 依匯入面板量身推薦的符文（單格最佳升級 + 各部位契合排行） -->
+          <div class="px-window p-3 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-xs sm:text-sm font-extrabold">依本角面板量身推薦符文</h3>
+                <p class="text-[11px] text-ink-muted">範圍：${Sync.escapeHtml(seasonScopeLabel)}（可由頂部賽季按鈕切換）</p>
+              </div>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-xs font-bold text-ink-sub">
+                <input
+                  type="checkbox"
+                  id="chkStatsRecOnlyOwned"
+                  ${statsRecOnlyOwned ? 'checked' : ''}
+                  onchange="RunesApp.toggleStatsRecOnlyOwned(this.checked)"
+                  class="px-check"
+                />
+                <span>僅推薦本角已持有符文</span>
+              </label>
+            </div>
+
+            ${
+              baseFull.equippedCount > 0
+                ? `
+                  <div class="space-y-1.5">
+                    <div class="text-xs font-extrabold text-ink-sub">目前 10 格配裝・最佳單格替換升級建議</div>
+                    ${
+                      recs.slotUpgrades.length === 0
+                        ? `<div class="p-2.5 px-slot text-xs text-jade-ink font-bold">目前 ${baseFull.equippedCount} 格配置在所選範圍（${
+                            statsRecOnlyOwned ? '本角已持有庫' : seasonScopeLabel
+                          }）內已無單格正成長替換項！可至「持有推薦」執行跨格雙件聯動全局搜尋。</div>`
+                        : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            ${recs.slotUpgrades
+                              .map((u) => {
+                                const rs = rarityStyle(u.rune.rarity);
+                                return `
+                                  <div class="p-2.5 px-slot ${rs.border} flex flex-col justify-between gap-1.5">
+                                    <div>
+                                      <div class="flex items-center justify-between gap-1">
+                                        <span class="text-[10px] font-bold px-1.5 py-0.5 px-badge px-tone-info">${Sync.escapeHtml(u.slotLabel)}：${Sync.escapeHtml(
+                                          u.curRune ? u.curRune.shortName || u.curRune.name : '空槽'
+                                        )} →</span>
+                                        <span class="text-xs font-mono font-extrabold text-jade-ink">+${u.deltaPct.toFixed(1)}%</span>
+                                      </div>
+                                      <div class="mt-1 flex items-center gap-1.5 flex-wrap">
+                                        <span class="text-[10px] font-mono px-1 py-0.5 ${seasonBadgeStyle(u.rune.season)}">${u.rune.season}★${u.rune.star}</span>
+                                        <span class="text-xs sm:text-sm font-extrabold">${Sync.escapeHtml(u.rune.name)}</span>
+                                        ${u.isOwned ? '<span class="text-[10px] px-1 py-0.5 px-badge px-tone-ok">已持有</span>' : ''}
+                                      </div>
+                                      <div class="text-[11px] font-bold text-mana-ink mt-0.5">${Sync.escapeHtml(formatRuneStatsBrief(u.rune))}</div>
+                                      <div class="text-[10px] text-ink-sub mt-0.5">${Sync.escapeHtml(u.reason)}</div>
+                                    </div>
+                                    <div class="pt-1 border-t border-line/60 flex items-center justify-between">
+                                      <span class="text-[10px] font-mono text-ink-muted">總倍率 → ${u.newMult.toFixed(2)}x</span>
+                                      <button type="button" onclick="RunesApp.equipRecommendedRune('${u.slotKey}', '${u.rune.id}')" class="px-btn px-btn-primary px-2 py-0.5 text-[11px] font-bold">替換此格</button>
+                                    </div>
+                                  </div>
+                                `;
+                              })
+                              .join('')}
+                          </div>`
+                    }
+                  </div>
+                `
+                : ''
+            }
+
+            <!-- 主武器 Top 4 -->
+            <div class="space-y-1.5">
+              <div class="text-xs font-extrabold text-ink-sub">契合本角面板・主武器符文 Top 4</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${
+                  recs.topWeapons.length
+                    ? recs.topWeapons.map((it) => renderRecCard(it, 'weapon')).join('')
+                    : '<div class="p-2 px-slot text-xs text-ink-muted col-span-2">無符合條件之武器符文</div>'
+                }
+              </div>
+            </div>
+
+            <!-- 紋章 Top 4 -->
+            <div class="space-y-1.5">
+              <div class="text-xs font-extrabold text-ink-sub">契合本角面板・紋章／徽章符文 Top 4</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${
+                  recs.topEmblems.length
+                    ? recs.topEmblems.map((it) => renderRecCard(it, 'emblem')).join('')
+                    : '<div class="p-2 px-slot text-xs text-ink-muted col-span-2">無符合條件之紋章符文</div>'
+                }
+              </div>
+            </div>
+
+            <!-- 防具 Top 6 -->
+            <div class="space-y-1.5">
+              <div class="text-xs font-extrabold text-ink-sub">契合本角面板・防具符文 Top 6</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${
+                  recs.topArmors.length
+                    ? recs.topArmors.map((it) => renderRecCard(it, 'auto_armor')).join('')
+                    : '<div class="p-2 px-slot text-xs text-ink-muted col-span-2">無符合條件之防具符文</div>'
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    if (prevDraft) {
+      const nextTa = document.getElementById('statsQuickPasteInput');
+      if (nextTa) nextTa.value = prevDraft;
+    }
+  }
+
+  // ===========================================================================
   // 11. Shared Character Management Modal on runes.html
   // ===========================================================================
   function openCharModal() {
@@ -3803,6 +5317,7 @@
     if (activeSubTab === 'builder') renderBuilderTab();
     else if (activeSubTab === 'presets') renderPresetsTab();
     else if (activeSubTab === 'top3') renderTop3Tab();
+    else if (activeSubTab === 'stats') renderStatsTab();
     else renderCodexTab();
   }
 
@@ -3820,6 +5335,23 @@
     if (getActiveClass().introSeason === 'S2') {
       seasonFilter = 'S2';
     }
+    // Support Ctrl+V direct screenshot pasting on the 能力診斷 sub-tab
+    window.addEventListener('paste', (ev) => {
+      if (activeSubTab !== 'stats') return;
+      const items = ev.clipboardData?.items;
+      if (!items) return;
+      for (let i = 0; i < items.length; i += 1) {
+        const it = items[i];
+        if (it && it.type && it.type.startsWith('image/')) {
+          const blob = it.getAsFile();
+          if (blob) {
+            ev.preventDefault();
+            processStatsImageBlob(blob);
+            return;
+          }
+        }
+      }
+    });
     renderAll();
   }
 
@@ -3861,6 +5393,21 @@
     selectAllVisibleOwnedRunes,
     runBestCombinationSearch,
     renderTop3Tab,
+    handleStatsImageInput,
+    handleStatsDrop,
+    handleStatsDragOver,
+    processStatsImageBlob,
+    applyStatsTextImport,
+    updateSingleCharStat,
+    toggleUseImportedStats,
+    loadSampleStatsFromCurrentClass,
+    copyCharStatsText,
+    clearCharImportedStats,
+    toggleStatsRecOnlyOwned,
+    equipRecommendedRune,
+    computeStatMarginalRanking,
+    computePanelRuneRecommendations,
+    renderStatsTab,
     setCodexClassFilter,
     renderCodexTab,
     openCharModal,
