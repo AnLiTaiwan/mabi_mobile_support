@@ -3795,19 +3795,39 @@
       }
     ]
   };
-  // Season stat scaling multipliers relative to S1 (★8) baseline:
-  // S0 (★6): ~0.78x | S1 (★8): 1.00x | S2 (★10): ~1.26x
   const SEASON_META = {
-    S0: { star: 6, scale: 0.78, suffix: '' },
-    S1: { star: 8, scale: 1.0, suffix: '' },
-    S2: { star: 10, scale: 1.26, suffix: ' (★10)' },
+    S0: { star: 6, suffix: '' },
+    S1: { star: 8, suffix: '' },
+    S2: { star: 10, suffix: ' (★10)' },
   };
 
-  function scaleStat(val, mult) {
-    if (!val) return 0;
-    return Math.round(val * mult);
-  }
+  // S2 韓服各職業社群主流 Top 3 飾品 key（S0／S1 主流順位即為 CLASS_ACCESSORY_TEMPLATES 前 3 項）
+  const S2_META_ACC_KEYS = {
+    warrior: ['gladiator_acc', 'collapse', 'charge'],
+    greatsword: ['merciless', 'elastic', 'sever'],
+    swordmaster: ['heavysword', 'pierce', 'flash'],
+    knight: ['breakthrough', 'courage', 'earthquake'],
+    archer: ['spiral', 'anchor', 'hawk'],
+    crossbow: ['piercebolt', 'gunpowder', 'buckshot'],
+    longbow: ['ultrasound', 'whirlwind', 'response'],
+    mage: ['meteor', 'thunderclap', 'icelance'],
+    firemage: ['bombard', 'eruption', 'blueflame'],
+    icemage: ['glacier', 'snowfield', 'icesword'],
+    lightningmage: ['flashbolt', 'thunderstorm', 'conduit'],
+    healer: ['wave', 'halo', 'blessing'],
+    priest: ['judgment', 'execution', 'crusade'],
+    monk: ['lantern', 'thunderclap_m', 'karma'],
+    darkmage: ['shackle', 'temperance', 'madness'],
+    bard: ['ecstasy', 'ensemble', 'deception'],
+    dancer: ['footstep', 'transition', 'cheer'],
+    musician: ['tuning', 'finale', 'circulation'],
+    thief: ['explosion', 'trap', 'dusk'],
+    dualblade: ['thousandneedles', 'intersect', 'whirlwind_db'],
+    fighter: ['ascension', 'advance', 'strike'],
+  };
 
+  // 職業專屬飾品皆為「技能機制變化」（無面板攻%／傷%／暴擊%數值，無法以公式量化）：
+  // 數值欄位一律設為 0（不計入六大乘區倍率），僅標記社群推薦順位 communityRank 供排序與自動配裝填格
   function buildClassAccessories() {
     const list = [];
     const classMap = new Map(CLASSES.map((c) => [c.id, c]));
@@ -3822,6 +3842,27 @@
           : cls.introSeason === 'S1'
           ? ['S1', 'S2']
           : ['S0', 'S1', 'S2'];
+
+      const rankMapBySeason = {};
+      ['S0', 'S1', 'S2'].forEach((season) => {
+        const availKeys = templates
+          .filter((t) => (t.seasons || defaultSeasons).includes(season))
+          .map((t) => t.key);
+        const ordered = [];
+        if (season === 'S2' && S2_META_ACC_KEYS[classId]) {
+          S2_META_ACC_KEYS[classId].forEach((k) => {
+            if (availKeys.includes(k) && !ordered.includes(k)) ordered.push(k);
+          });
+        }
+        availKeys.forEach((k) => {
+          if (!ordered.includes(k)) ordered.push(k);
+        });
+        const map = {};
+        ordered.forEach((k, idx) => {
+          map[k] = idx + 1;
+        });
+        rankMapBySeason[season] = map;
+      });
 
       templates.forEach((tpl) => {
         const seasons = tpl.seasons || defaultSeasons;
@@ -3839,25 +3880,33 @@
             }
           }
 
+          const communityRank = rankMapBySeason[season]?.[tpl.key] || 99;
+          const isCommunityRecommended = communityRank <= 3;
+          const skillTag = tpl.skill.split(' ')[0];
+
           list.push({
             id,
             season,
             star: sm.star,
             classId,
             className: cls.name,
+            accKey: tpl.key,
+            skillName: tpl.skill,
+            communityRank,
+            isCommunityRecommended,
             name: `【${cls.name}】${tpl.zh}${sm.suffix}`,
             shortName: `${tpl.zh}${sm.suffix}`,
             krName: `${tpl.kr} (${season})`,
             slot: 'accessory',
             rarity: 'legendary',
-            tags: [cls.name, tpl.skill.split(' ')[0]],
-            atk: scaleStat(tpl.base.atk, sm.scale),
-            dmg: scaleStat(tpl.base.dmg, sm.scale),
-            critRate: scaleStat(tpl.base.critRate, sm.scale),
-            critDmg: scaleStat(tpl.base.critDmg, sm.scale),
-            addDmg: scaleStat(tpl.base.addDmg, sm.scale),
-            speed: scaleStat(tpl.base.speed, sm.scale),
-            uptime: tpl.base.uptime || 0.95,
+            tags: isCommunityRecommended ? ['社群推薦', cls.name, skillTag] : [cls.name, skillTag],
+            atk: 0,
+            dmg: 0,
+            critRate: 0,
+            critDmg: 0,
+            addDmg: 0,
+            speed: 0,
+            uptime: 1,
             desc: `${cls.name}專用（${tpl.skill}）：${tpl.desc}${season !== 'S0' ? '｜超越刻印每階最終傷害+1.5%' : ''}`,
           });
         });
@@ -3936,36 +3985,14 @@
     fighter: 'cd_melee',
   };
 
-  const S2_META_ACC_KEYS = {
-    crossbow: ['piercebolt', 'gunpowder', 'buckshot'],
-    longbow: ['ultrasound', 'whirlwind', 'response'],
-    mage: ['meteor', 'thunderclap', 'icelance'],
-    firemage: ['bombard', 'eruption', 'blueflame'],
-    icemage: ['glacier', 'snowfield', 'icesword'],
-    lightningmage: ['flashbolt', 'thunderstorm', 'conduit'],
-    healer: ['wave', 'halo', 'blessing'],
-    priest: ['judgment', 'execution', 'crusade'],
-    monk: ['lantern', 'thunderclap_m', 'karma'],
-    darkmage: ['shackle', 'temperance', 'madness'],
-    bard: ['ecstasy', 'ensemble', 'deception'],
-    dancer: ['footstep', 'transition', 'cheer'],
-    musician: ['tuning', 'finale', 'circulation'],
-    thief: ['explosion', 'trap', 'dusk'],
-    dualblade: ['thousandneedles', 'intersect', 'whirlwind_db'],
-  };
-
   function getTop3AccIdsForClassSeason(classId, season, preferAuto = false) {
-    const accs = CLASS_ACCESSORY_RUNES.filter((r) => r.classId === classId && r.season === season);
-    if (classId === 'fighter' && season === 'S2') {
-      if (preferAuto) return ['s2_c_fighter_ascension', 's2_c_f_advance10', 's2_c_fighter_passion'];
-      return ['s2_c_fighter_ascension', 's2_c_f_advance10', 's2_c_f_strike10'];
+    if (classId === 'fighter' && season === 'S2' && preferAuto) {
+      return ['s2_c_fighter_ascension', 's2_c_f_advance10', 's2_c_fighter_passion'];
     }
-    if (season === 'S2' && S2_META_ACC_KEYS[classId]) {
-      const wanted = S2_META_ACC_KEYS[classId].map((k) => `s2_c_${classId}_${k}`);
-      const valid = wanted.filter((id) => accs.some((r) => r.id === id));
-      if (valid.length === 3) return valid;
-    }
-    return accs.slice(0, 3).map((r) => r.id);
+    return CLASS_ACCESSORY_RUNES.filter((r) => r.classId === classId && r.season === season)
+      .sort((a, b) => (a.communityRank || 99) - (b.communityRank || 99))
+      .slice(0, 3)
+      .map((r) => r.id);
   }
 
   function buildSlotMap(gear, accIds) {

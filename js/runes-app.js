@@ -737,17 +737,23 @@
 
     // Second pass: accumulate effective sub-bucket stats
     equippedRunes.forEach(({ slotKey, slotType, rune }) => {
-      if (seenIds.has(rune.id)) {
+      const dupKey = rune.accKey ? `acc:${rune.classId}:${rune.accKey}` : rune.id;
+      if (seenIds.has(dupKey)) {
         duplicates.push(rune.name);
         duplicateSlotKeys.add(slotKey);
-        return; // In-game duplicate runes do not stack
+        return; // In-game duplicate runes do not stack (including cross-season same accessory)
       }
-      seenIds.add(rune.id);
+      seenIds.add(dupKey);
 
       if (slotType === 'accessory' && rune.classId && rune.classId !== classId) {
         offClassAccessories.push(rune.name);
         offClassSlotKeys.add(slotKey);
         return; // Off-class skill accessories do not activate on another class
+      }
+
+      // 職業專屬飾品為「技能機制變化」（無法以面板公式量化），不計入六大乘區數值計算
+      if (rune.slot === 'accessory' || slotType === 'accessory') {
+        return;
       }
 
       let up = Math.min(1, Math.max(0.1, Number(rune.uptime ?? 1)));
@@ -1242,14 +1248,33 @@
 
   function tagBadgeStyle(tag) {
     if (tag === '神話' || tag === 'T0' || tag === 'T0畢業') return 'px-badge px-tone-danger';
-    if (tag === '覺醒' || tag === '覺醒套') return 'px-badge px-tone-gold';
+    if (tag === '覺醒' || tag === '覺醒套' || tag === '社群推薦') return 'px-badge px-tone-gold';
     if (tag === '缺陷' || tag === '永恆' || tag === '消缺陷') return 'px-badge px-tone-teal';
     if (tag === '團本' || tag === '侵蝕套' || tag === '侵蝕核心' || tag === '夜之祝福')
       return 'px-badge px-tone-info';
     return 'px-badge px-tone-neutral';
   }
 
+  // 飾品排序：優先當季 → 社群推薦 Top 3 核心技能 → 高星等 → 社群推薦名次
+  function compareAccessoriesByCommunity(a, b, preferredSeason) {
+    if (preferredSeason && preferredSeason !== 'ALL' && preferredSeason !== 'S0_S1') {
+      const aMatch = a.season === preferredSeason ? 1 : 0;
+      const bMatch = b.season === preferredSeason ? 1 : 0;
+      if (aMatch !== bMatch) return bMatch - aMatch;
+    }
+    const aTop = (a.communityRank || 99) <= 3 ? 1 : 0;
+    const bTop = (b.communityRank || 99) <= 3 ? 1 : 0;
+    if (aTop !== bTop) return bTop - aTop;
+    if ((b.star || 0) !== (a.star || 0)) return (b.star || 0) - (a.star || 0);
+    return (a.communityRank || 99) - (b.communityRank || 99);
+  }
+
   function formatRuneStatsBrief(r) {
+    if (r.slot === 'accessory') {
+      const rankLabel =
+        r.communityRank && r.communityRank <= 3 ? `社群推薦 #${r.communityRank}` : '流派選配';
+      return r.skillName ? `${rankLabel}・${r.skillName}` : `${rankLabel}・技能特化`;
+    }
     const parts = [];
     if (r.atk) parts.push(`攻${r.atk > 0 ? '+' : ''}${r.atk}%`);
     if (r.dmg) parts.push(`給傷+${r.dmg}%`);
@@ -1688,7 +1713,7 @@
 
     const accHeaderEl = document.getElementById('accSectionHeader');
     if (accHeaderEl) {
-      accHeaderEl.textContent = `${cls.name}專屬飾品 (3 格)`;
+      accHeaderEl.textContent = `${cls.name}專屬飾品 (3 格・技能變化依社群推薦，不計入倍率)`;
     }
 
     // Conflict & Error Alerts
@@ -2158,10 +2183,10 @@
         seasonFilter === 'ALL' || pickerCrossSeason ? '全部賽季 (S0+S1+S2)' : `${seasonFilter} 賽季`;
       hintEl.innerHTML =
         def.type === 'accessory'
-          ? `<span class="inline-flex items-center gap-1">自動篩選：${Data.renderClassIcon(
+          ? `<span class="inline-flex items-center gap-1 flex-wrap">自動篩選：${Data.renderClassIcon(
               cls,
               'w-3.5 h-3.5'
-            )}<span>${Sync.escapeHtml(cls.name)}專屬飾品｜${Sync.escapeHtml(seasonText)}</span></span>`
+            )}<span>${Sync.escapeHtml(cls.name)}專屬飾品｜${Sync.escapeHtml(seasonText)}（技能變化依社群推薦排序，不計入倍率）</span></span>`
           : Sync.escapeHtml(`目前顯示：通用${def.shortLabel}｜${seasonText}`);
     }
 
@@ -2175,9 +2200,15 @@
         .map((id) => Data.findRuneById(id)?.raidExclusiveGroup)
         .filter(Boolean)
     );
+    const otherEquippedAccKeys = new Set(
+      Array.from(otherEquippedIds)
+        .map((id) => Data.findRuneById(id)?.accKey)
+        .filter(Boolean)
+    );
+    const isAccPicker = def.type === 'accessory';
 
     const candidates = Data.OFFICIAL_RUNES.filter((r) => r.slot === def.type)
-      .filter((r) => (def.type === 'accessory' ? r.classId === cls.id : true))
+      .filter((r) => (isAccPicker ? r.classId === cls.id : true))
       .filter((r) => seasonFilter === 'ALL' || pickerCrossSeason || r.season === seasonFilter)
       .filter(
         (r) =>
@@ -2189,9 +2220,13 @@
           formatRuneStatsBrief(r).toLowerCase().includes(kw)
       )
       .map((r) => {
-        const testMap = { ...currentSlots, [currentPickSlotKey]: r.id };
-        const newTotal = calcBuildStats(testMap, { char, classId: cls.id, params }).totalMultiplier;
-        const deltaPct = (newTotal / currentTotal - 1) * 100;
+        const isDup =
+          otherEquippedIds.has(r.id) || Boolean(r.accKey && otherEquippedAccKeys.has(r.accKey));
+        const newTotal = isAccPicker
+          ? currentTotal
+          : calcBuildStats({ ...currentSlots, [currentPickSlotKey]: r.id }, { char, classId: cls.id, params })
+              .totalMultiplier;
+        const deltaPct = isAccPicker ? 0 : (newTotal / currentTotal - 1) * 100;
         const isRaidConflict = Boolean(
           r.raidExclusiveGroup &&
             !otherEquippedIds.has(r.id) &&
@@ -2202,11 +2237,17 @@
           newTotal,
           deltaPct,
           isCurrent: currentSlots[currentPickSlotKey] === r.id,
-          isDup: otherEquippedIds.has(r.id),
+          isDup,
           isRaidConflict,
         };
       })
-      .sort((a, b) => b.deltaPct - a.deltaPct);
+      .sort((a, b) =>
+        isAccPicker
+          ? Number(b.isCurrent) - Number(a.isCurrent) ||
+            Number(a.isDup) - Number(b.isDup) ||
+            compareAccessoriesByCommunity(a.rune, b.rune, seasonFilter)
+          : b.deltaPct - a.deltaPct
+      );
 
     const listEl = document.getElementById('runePickerList');
     if (!listEl) return;
@@ -2257,19 +2298,38 @@
               </div>
               <div class="text-[11px] font-bold text-ink mt-1">
                 ${Sync.escapeHtml(formatRuneStatsBrief(rune))}
-                <span class="text-[10px] font-normal text-ink-muted ml-1">（覆蓋率 ${Math.round(
-                  (rune.uptime || 1) * 100
-                )}%）</span>
+                ${
+                  isAccPicker
+                    ? '<span class="text-[10px] font-normal text-ink-muted ml-1">（技能變化・不計入倍率）</span>'
+                    : `<span class="text-[10px] font-normal text-ink-muted ml-1">（覆蓋率 ${Math.round(
+                        (rune.uptime || 1) * 100
+                      )}%）</span>`
+                }
               </div>
               ${rune.desc ? `<div class="text-[11px] text-ink-sub mt-0.5 leading-relaxed">${Sync.escapeHtml(rune.desc)}</div>` : ''}
               ${tagsHtml ? `<div class="flex flex-wrap gap-1 mt-1.5">${tagsHtml}</div>` : ''}
             </div>
-            <div class="shrink-0 text-right">
-              <span class="px-2.5 py-1 font-mono text-xs font-extrabold ${deltaCls}">
-                ${deltaPct >= 0 ? '+' : ''}${deltaPct.toFixed(2)}%
-              </span>
-              <div class="text-[10px] text-ink-muted mt-0.5">Δ 期望總傷</div>
-            </div>
+            ${
+              isAccPicker
+                ? `<div class="shrink-0 text-right">
+                    <span class="px-2 py-1 text-[11px] font-extrabold ${
+                      rune.communityRank === 1
+                        ? 'px-badge px-tone-gold'
+                        : (rune.communityRank || 99) <= 3
+                        ? 'px-badge px-tone-primary'
+                        : 'px-badge px-tone-neutral'
+                    }">
+                      ${(rune.communityRank || 99) <= 3 ? `社群推薦 #${rune.communityRank}` : '流派選配'}
+                    </span>
+                    <div class="text-[10px] text-ink-muted mt-0.5">技能特化</div>
+                  </div>`
+                : `<div class="shrink-0 text-right">
+                    <span class="px-2.5 py-1 font-mono text-xs font-extrabold ${deltaCls}">
+                      ${deltaPct >= 0 ? '+' : ''}${deltaPct.toFixed(2)}%
+                    </span>
+                    <div class="text-[10px] text-ink-muted mt-0.5">Δ 期望總傷</div>
+                  </div>`
+            }
           </button>
         `;
       })
@@ -2855,7 +2915,18 @@
         }
         pinnedArmors.push(r);
       });
-    const pinnedAccs = byType.accessory.filter((r) => pinnedSet.has(r.id)).slice(0, 3);
+    const pinnedAccs = [];
+    const seenPinAccKeys = new Set();
+    byType.accessory
+      .filter((r) => pinnedSet.has(r.id))
+      .sort((a, b) => compareAccessoriesByCommunity(a, b, seasonFilter))
+      .forEach((r) => {
+        if (pinnedAccs.length >= 3) return;
+        const ak = r.accKey || r.id;
+        if (seenPinAccKeys.has(ak)) return;
+        seenPinAccKeys.add(ak);
+        pinnedAccs.push(r);
+      });
 
     // Synergy context awareness in candidate pre-scoring so partner runes are never pruned
     const innate = new Set(cls.innateStatuses || []);
@@ -3017,16 +3088,20 @@
         return true;
       });
 
-    const pinnedAccIds = new Set(pinnedAccs.map((r) => r.id));
-    const remAccsTop = byType.accessory
-      .filter((r) => !pinnedAccIds.has(r.id))
-      .sort((a, b) => scoreSingle(b) - scoreSingle(a))
-      .slice(0, 6);
+    // 飾品為技能機制變化（不計入倍率公式）：直接依玩家必帶鎖定＋社群推薦順位填滿 3 格（不與同名跨季飾品重複）
     const accNeed = Math.max(0, 3 - pinnedAccs.length);
-    const accCombos = pickK(remAccsTop, accNeed).map((picked) => [
-      ...pinnedAccs.map((r) => r.id),
-      ...picked,
-    ]);
+    const chosenRemAccIds = [];
+    const usedAccKeys = new Set(pinnedAccs.map((r) => r.accKey || r.id));
+    [...byType.accessory]
+      .sort((a, b) => compareAccessoriesByCommunity(a, b, seasonFilter))
+      .forEach((r) => {
+        if (chosenRemAccIds.length >= accNeed) return;
+        const ak = r.accKey || r.id;
+        if (usedAccKeys.has(ak)) return;
+        usedAccKeys.add(ak);
+        chosenRemAccIds.push(r.id);
+      });
+    const accCombos = [[...pinnedAccs.map((r) => r.id), ...chosenRemAccIds]];
 
     const topResults = [];
     const seenSigs = new Set();
@@ -3357,7 +3432,11 @@
       } else {
         checklistEl.innerHTML = visibleGroups
           .map((g) => {
-            const items = filteredPool.filter((r) => r.slot === g.type);
+            const rawItems = filteredPool.filter((r) => r.slot === g.type);
+            const items =
+              g.type === 'accessory'
+                ? [...rawItems].sort((a, b) => compareAccessoriesByCommunity(a, b, ownedSeasonFilter))
+                : rawItems;
             const ownedInGroup = items.filter((i) => ownedSet.has(i.id)).length;
             return `
               <div>
@@ -3555,9 +3634,13 @@
               </div>
               <div class="text-xs font-bold text-mana-ink mt-0.5">
                 ${Sync.escapeHtml(formatRuneStatsBrief(r))}
-                <span class="text-[10px] font-normal text-ink-muted ml-1">覆蓋 ${Math.round(
-                  (r.uptime || 1) * 100
-                )}%</span>
+                ${
+                  r.slot === 'accessory'
+                    ? '<span class="text-[10px] font-normal text-ink-muted ml-1">（技能變化・不計倍率）</span>'
+                    : `<span class="text-[10px] font-normal text-ink-muted ml-1">覆蓋 ${Math.round(
+                        (r.uptime || 1) * 100
+                      )}%</span>`
+                }
               </div>
               ${r.desc ? `<div class="text-[11px] text-ink-sub mt-1 leading-relaxed">${Sync.escapeHtml(r.desc)}</div>` : ''}
             </div>
