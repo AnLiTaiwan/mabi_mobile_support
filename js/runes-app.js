@@ -228,11 +228,123 @@
   const BASE_ULT_INTERVAL_SEC = 45; // 估計：無絕招量條加成時約 45 秒一次絕招
   const SKILL_CASTS_PER_SEC = 0.4; // 估計：約 2.5 秒施放一次技能
   const MULTI_HITS_PER_SKILL = 4; // 估計：連擊技能平均 4 段命中
-  const THIEF_FAMILY = ['thief', 'dualblade', 'fighter'];
-  const GUARD_MASTERY_CLASSES = ['warrior', 'knight', 'icemage'];
-  const ALLY_HEAL_CLASSES = ['healer', 'priest', 'monk', 'bard'];
   const BOSS_FIRST_BREAK_SEC = 55;    // 估計：開戰削減破防條至首次無防備（Break）約 55 秒
   const BOSS_BREAK_INTERVAL_SEC = 120; // 估計：Boss 破防間隔約 120 秒（木樁／無破防王則為 0 次）
+  const FAMILY_LABELS = {
+    warrior: '戰士系',
+    archer: '弓手系',
+    mage: '魔法師系',
+    healer: '治癒師系',
+    bard: '吟遊詩人系',
+    thief: '盜賊系',
+  };
+
+  function getClassTraits(classId) {
+    const cls = Data.findClassById(classId);
+    return (
+      cls?.traits ||
+      Data.CLASS_SKILL_TRAITS?.[classId] || {
+        family: 'warrior',
+        mastery: 'dps',
+        hasTaunt: false,
+        canHealAlly: false,
+        range: 'melee',
+        moveSkillFreq: 'mid',
+        chargeCastShare: 0.35,
+        breakSkillShare: 0.2,
+        counterRate: 'low',
+        auxSkillRate: 'mid',
+        lowResourceUptime: 0.4,
+        innateStatuses: [],
+      }
+    );
+  }
+
+  // Unified status/DoT trigger detector shared by calcBuildStatsCore, picker, and Top 3 optimizer
+  function detectStatusTriggers(idSet, runeList, classId, traits) {
+    const tr = traits || getClassTraits(classId);
+    const innate = new Set(tr.innateStatuses || []);
+    const hasCounter = tr.counterRate !== 'none';
+    const hasFireTrigger =
+      innate.has('fire') ||
+      idSet.has('s1_w_flame') ||
+      idSet.has('s1_w_echoingwrath') ||
+      idSet.has('s0_w_burningember') ||
+      idSet.has('s0_w_harmony') ||
+      idSet.has('s0_a_frozenflame') ||
+      (hasCounter && idSet.has('s0_a_blackflame'));
+    const hasIceTrigger =
+      innate.has('ice') ||
+      idSet.has('s1_w_crystal') ||
+      idSet.has('s1_w_echoingwrath') ||
+      idSet.has('s0_w_harshwinter') ||
+      idSet.has('s0_w_harmony') ||
+      idSet.has('s0_a_frozenflame') ||
+      (tr.range !== 'ranged' && idSet.has('s0_a_permafrost'));
+    const hasLightningTrigger =
+      innate.has('lightning') ||
+      idSet.has('s1_w_thunder') ||
+      idSet.has('s0_w_livinglightning') ||
+      idSet.has('s0_w_harmony') ||
+      idSet.has('s0_a_overcharge0') ||
+      idSet.has('s2_a_lightningbreath');
+    const hasPoisonTrigger =
+      innate.has('poison') ||
+      idSet.has('s1_w_viper') ||
+      idSet.has('s0_w_plague') ||
+      idSet.has('s0_w_agony') ||
+      idSet.has('s0_a_poisonmist0') ||
+      idSet.has('s2_w_decay');
+    const hasBleedTrigger =
+      innate.has('bleed') ||
+      idSet.has('s1_w_beast') ||
+      idSet.has('s0_w_rupture') ||
+      idSet.has('s0_w_burst') ||
+      idSet.has('s0_w_agony') ||
+      idSet.has('s0_a_winstreak') ||
+      (tr.family === 'warrior' && idSet.has('s0_a_bladebastion')) ||
+      (tr.hasTaunt && idSet.has('s0_a_wanderingknight')) ||
+      runeList.some(
+        (r) =>
+          (!r.classId || r.classId === classId) &&
+          ['sever', 'bloodwind', 'internalinjury', 'laceration'].some((k) => r.id.endsWith(`_${k}`))
+      );
+    const hasMentalTrigger =
+      innate.has('mental') ||
+      idSet.has('s1_w_night') ||
+      idSet.has('s0_w_agony') ||
+      (tr.hasTaunt && idSet.has('s0_a_wanderingknight')) ||
+      (hasCounter && idSet.has('s0_a_blackflame'));
+    const hasHolyTrigger =
+      innate.has('holy') || idSet.has('s1_w_executor') || idSet.has('s0_w_lightdark');
+    const hasDarkTrigger =
+      innate.has('dark') ||
+      idSet.has('s1_w_fear') ||
+      idSet.has('s0_w_lightdark') ||
+      idSet.has('s0_w_twistedblade') ||
+      idSet.has('s0_a_loomingshadow') ||
+      (hasHolyTrigger && idSet.has('s0_a_polarnight'));
+    const hasAnyDot =
+      hasFireTrigger ||
+      hasIceTrigger ||
+      hasLightningTrigger ||
+      hasPoisonTrigger ||
+      hasBleedTrigger ||
+      hasMentalTrigger ||
+      hasDarkTrigger ||
+      hasHolyTrigger;
+    return {
+      hasFireTrigger,
+      hasIceTrigger,
+      hasLightningTrigger,
+      hasPoisonTrigger,
+      hasBleedTrigger,
+      hasMentalTrigger,
+      hasDarkTrigger,
+      hasHolyTrigger,
+      hasAnyDot,
+    };
+  }
 
   const rampMemo = new Map();
   function memoRamp(key, fn) {
@@ -325,6 +437,20 @@
     return Math.min(1, area / T);
   }
 
+  // 加護：開戰 30s 及每次絕招 30s 的聯集覆蓋率
+  function graceWindowCoverage(T, interval, windowSec) {
+    let covered = 0;
+    for (let t = 0; t < T; t++) {
+      if (t < windowSec) {
+        covered++;
+        continue;
+      }
+      const k = Math.floor(t / interval);
+      if (k >= 1 && t - k * interval < windowSec) covered++;
+    }
+    return Math.min(1, covered / T);
+  }
+
   // 地鳴：開戰額外 +30% 攻，每 3 秒 -2%（45 秒歸零）
   function earthRumbleAvgBonus(T) {
     let area = 0;
@@ -352,10 +478,12 @@
     return Math.min(cap, Math.max(u, 1 / (1 + (1 - u) / (u * speedup))));
   }
 
-  // Returns { stats?, up?, deferred?, note? } for runes with a `model` id; null = use static stats.
+  // Returns { stats?, up?, deferred?, hardIncompatible?, note? } for runes with a `model` id; null = use static stats.
   function runDynamicModel(rune, ctx) {
     const T = ctx.fightSec;
     const g = ctx.hasGemini ? 2 : 1;
+    const traits = ctx.traits || getClassTraits(ctx.classId);
+    const prof = ctx.prof || Data.findClassById(ctx.classId)?.profile || { basicAtkShare: 0.15 };
     switch (rune.model) {
       case 'tyrant':
         return { deferred: true };
@@ -403,31 +531,283 @@
         const cov = periodicWindowCoverage(T, ctx.ultIntervalSec, 30);
         return { up: cov, note: `絕招約每 ${Math.round(ctx.ultIntervalSec)} 秒，覆蓋率 ${Math.round(cov * 100)}%` };
       }
+      case 'ult10':
+      case 'ult15':
+      case 'ult20': {
+        const win = rune.model === 'ult10' ? 10 : rune.model === 'ult15' ? 15 : 20;
+        const cov = periodicWindowCoverage(T, ctx.ultIntervalSec, win);
+        return { up: cov, note: `絕招 ${win}s 窗口覆蓋率 ${Math.round(cov * 100)}%` };
+      }
+      case 'grace30': {
+        const cov = graceWindowCoverage(T, ctx.ultIntervalSec, 30);
+        return { up: cov, note: `開戰 30s＋絕招 30s 覆蓋率 ${Math.round(cov * 100)}%` };
+      }
       case 'guidinglight': {
         const ultCov = periodicWindowCoverage(T, ctx.ultIntervalSec, 15);
-        const canHeal = ALLY_HEAL_CLASSES.includes(ctx.classId);
-        const healAtk = canHeal ? 20 * 0.9 : 0;
+        const healMode = traits.canHealAlly;
+        const healAtk = healMode === 'full' ? 20 * 0.9 : healMode === 'minor' ? 20 * 0.4 : 0;
         const avgAtk = 8 * ultCov + healAtk;
         return {
           stats: { atk: avgAtk },
           up: 1,
-          note: canHeal
-            ? `絕招 15s 攻+8%（覆蓋 ${Math.round(ultCov * 100)}%）＋治療職業常駐恢復隊友攻+20% → 平均攻+${avgAtk.toFixed(1)}%`
-            : `非治療職業無法觸發「恢復隊友+20%攻」，僅吃絕招 15s 攻+8%（覆蓋 ${Math.round(ultCov * 100)}% → 平均攻+${avgAtk.toFixed(1)}%）`,
+          note:
+            healMode === 'full'
+              ? `絕招 15s 攻+8%（覆蓋 ${Math.round(ultCov * 100)}%）＋治療職業常駐恢復隊友攻+20% → 平均攻+${avgAtk.toFixed(1)}%`
+              : healMode === 'minor'
+              ? `絕招 15s 攻+8%＋被動微幅回血部分觸發攻+20% → 平均攻+${avgAtk.toFixed(1)}%`
+              : `非治療職業無法觸發「恢復隊友+20%攻」，僅吃絕招 15s 攻+8%（覆蓋 ${Math.round(ultCov * 100)}% → 平均攻+${avgAtk.toFixed(1)}%）`,
         };
       }
+      case 'tauntOnly':
+        if (!traits.hasTaunt) {
+          return {
+            up: 0,
+            hardIncompatible: true,
+            note: '本職無挑釁／嘲諷技能，無法觸發（僅戰士／冰霜術士／騎士可用）',
+          };
+        }
+        return { up: Number(rune.uptime ?? 0.9), note: '挑釁技能常駐觸發' };
+      case 'allyHealOnly':
+        if (!traits.canHealAlly) {
+          return {
+            up: 0,
+            hardIncompatible: true,
+            note: '本職無恢復隊友技能，無法觸發',
+          };
+        }
+        if (traits.canHealAlly === 'minor') {
+          return { up: 0.35, note: '被動印記微幅回血，觸發覆蓋率約 35%' };
+        }
+        return { up: Number(rune.uptime ?? 0.9) };
+      case 'familyOnly': {
+        if (traits.family !== rune.reqFamily) {
+          return {
+            up: 0,
+            hardIncompatible: true,
+            note: `${FAMILY_LABELS[rune.reqFamily] || rune.reqFamily}職業專用，本職不生效`,
+          };
+        }
+        if (rune.partyOnly && ctx.combatMode !== 'party') {
+          return { up: 0, hardIncompatible: true, note: '單人模式不生效（需組隊遊戲）' };
+        }
+        if (rune.lowRes) {
+          const lr = traits.lowResourceUptime ?? 0.55;
+          return { up: lr, note: `低資源覆蓋約 ${Math.round(lr * 100)}%` };
+        }
+        if (rune.auxScale) {
+          const au = traits.auxSkillRate === 'high' ? 0.92 : traits.auxSkillRate === 'mid' ? 0.55 : 0.25;
+          return { up: au, note: `輔助技能維持率約 ${Math.round(au * 100)}%` };
+        }
+        if (rune.id === 's0_a_silentwind') {
+          return { up: traits.range === 'ranged' ? 0.92 : 0.72 };
+        }
+        return { up: Number(rune.uptime ?? 0.9) };
+      }
+      case 'thiefOnly': {
+        if (traits.family !== 'thief') {
+          return { up: 0, hardIncompatible: true, note: '盜賊系職業專用，本職不生效' };
+        }
+        const hasPB = ctx.hasPoisonTrigger || ctx.hasBleedTrigger;
+        const effDmg = (hasPB ? 12 * 0.9 : 0) + 5 * 0.14;
+        return {
+          stats: { dmg: effDmg },
+          up: 1,
+          note: hasPB ? '中毒／創傷常駐觸發+12%給傷' : '缺中毒／創傷來源，僅吃無防備+5%',
+        };
+      }
+      case 'mastery':
+        return traits.mastery === 'guard'
+          ? { up: Number(rune.uptime ?? 0.95) }
+          : { up: 0, hardIncompatible: true, note: '需戰鬥熟練：守護（戰士／冰霜術士／騎士）' };
+      case 'supportMastery':
+        return traits.mastery === 'support'
+          ? { up: Number(rune.uptime ?? 0.95) }
+          : { up: 0, hardIncompatible: true, note: '需戰鬥熟練：支援（治癒師／祭司／修道士／吟遊詩人）' };
       case 'opener':
         return { up: Math.min(1, 30 / T) };
       case 'earthrumble':
         return { stats: { atk: 8 + earthRumbleAvgBonus(T) }, up: 1 };
-      case 'crowd':
-        return { up: ctx.combatMode === 'party' ? 0.5 : 0.85 };
+      case 'crowd': {
+        const rangeFac = traits.range === 'melee' ? 1.0 : traits.range === 'mid' ? 0.6 : 0.2;
+        return {
+          up: (ctx.combatMode === 'party' ? 0.5 : 0.85) * rangeFac,
+          note: traits.range === 'ranged' ? '遠程站位難以涵蓋 5m 周圍敵人' : undefined,
+        };
+      }
+      case 'brawler': {
+        const rangeFac = traits.range === 'melee' ? 1.0 : traits.range === 'mid' ? 0.6 : 0.18;
+        const effDmg = (ctx.combatMode === 'party' ? 12.5 : 15) * rangeFac;
+        return {
+          stats: { dmg: effDmg },
+          up: 1,
+          note:
+            traits.range === 'melee'
+              ? `近戰 6m 常駐保底+12%（平均+${effDmg.toFixed(1)}%）`
+              : `中遠程 6m 覆蓋折減（等效給傷+${effDmg.toFixed(1)}%）`,
+        };
+      }
+      case 'meleeRange': {
+        const baseUp = Number(rune.uptime ?? 0.9);
+        const rangeFac = traits.range === 'melee' ? 1.0 : traits.range === 'mid' ? 0.55 : 0.15;
+        return {
+          up: baseUp * rangeFac,
+          note: traits.range === 'ranged' ? '遠程站位難以覆蓋近身光環' : undefined,
+        };
+      }
+      case 'rangedDist': {
+        const baseUp = Number(rune.uptime ?? 0.92);
+        const distFac = traits.range === 'ranged' ? 1.0 : traits.range === 'mid' ? 0.72 : 0.45;
+        return {
+          up: Math.min(0.96, baseUp * distFac),
+          note: traits.range === 'melee' ? '近戰貼身難以拉滿遠距加成' : undefined,
+        };
+      }
+      case 'stationary': {
+        const up = traits.moveSkillFreq === 'none' ? 0.82 : traits.moveSkillFreq === 'mid' ? 0.52 : 0.25;
+        return { up, note: `依位移頻率估算站樁覆蓋率 ${Math.round(up * 100)}%` };
+      }
+      case 'redpact': {
+        const up = traits.moveSkillFreq === 'none' ? 0.65 : traits.moveSkillFreq === 'mid' ? 0.45 : 0.22;
+        return { up, note: `站陣覆蓋率約 ${Math.round(up * 100)}%` };
+      }
+      case 'moveSkill': {
+        if (traits.moveSkillFreq === 'none') {
+          if (rune.id === 's0_a_plainswanderer') {
+            return { up: 0, hardIncompatible: true, note: '本職無移動技能，無法觸發' };
+          }
+          return { up: 0.35, note: '本職無移動技能，僅靠閃避觸發' };
+        }
+        return { up: traits.moveSkillFreq === 'high' ? 0.9 : 0.55 };
+      }
+      case 'breeze': {
+        const openerAvg = Math.min(0.625, 10 / T);
+        if (traits.moveSkillFreq === 'none') {
+          return { up: openerAvg, note: '本職無移動技能，僅吃開戰 16 秒遞減層數' };
+        }
+        const up = traits.moveSkillFreq === 'high' ? 0.85 : Math.max(openerAvg, 0.52);
+        return { up, note: `加速層維持約 ${(up * 4).toFixed(1)}/4 層` };
+      }
+      case 'windarrow': {
+        const up = traits.moveSkillFreq === 'high' ? 0.88 : traits.moveSkillFreq === 'mid' ? 0.62 : 0.35;
+        return { up };
+      }
+      case 'basicCdr': {
+        const bShare = prof.basicAtkShare ?? 0.15;
+        const cdrScale = Math.min(1.08, Math.max(0.42, 0.36 + bShare * 2.7));
+        const effCdr = (Number(rune.cdr) || 0) * cdrScale;
+        return {
+          stats: { cdr: effCdr },
+          up: Number(rune.uptime ?? 1),
+          note: `普攻穿插係數 ${Math.round(cdrScale * 100)}% → 等效冷卻+${effCdr.toFixed(1)}%`,
+        };
+      }
+      case 'basicStack': {
+        const bShare = prof.basicAtkShare ?? 0.15;
+        return { up: Math.min(0.95, Math.max(0.45, 0.38 + bShare * 2.2)) };
+      }
+      case 'counterHit': {
+        const up = traits.counterRate === 'high' ? 0.55 : traits.counterRate === 'low' ? 0.24 : 0.08;
+        return { up, note: `迎擊觸發覆蓋約 ${Math.round(up * 100)}%` };
+      }
+      case 'auxSkill': {
+        const up = traits.auxSkillRate === 'high' ? 0.9 : traits.auxSkillRate === 'mid' ? 0.48 : 0.16;
+        return { up, note: `輔助／生存技能維持約 ${Math.round(up * 100)}%` };
+      }
+      case 'breakSkill': {
+        const bSkill = traits.breakSkillShare ?? 0.2;
+        const effDmg = 24 * bSkill + 24 * 0.14;
+        return {
+          stats: { dmg: effDmg },
+          up: 1,
+          note: `破防技占比 ${Math.round(bSkill * 100)}%＋無防備窗口 → 等效給傷+${effDmg.toFixed(1)}%`,
+        };
+      }
+      case 'lowResource': {
+        const up = traits.lowResourceUptime ?? 0.45;
+        return { up, note: `低資源覆蓋約 ${Math.round(up * 100)}%` };
+      }
+      case 'fierceHit': {
+        const up = Math.min(0.5, 0.5 * Math.min(1, ctx.pMulti / 0.45));
+        return { up };
+      }
+      case 'nimbleHit': {
+        const up = Math.min(0.5, 0.5 * Math.min(1, ctx.pHeavy / 0.45));
+        return { up };
+      }
+      case 'worldMalice': {
+        const hasElem = ctx.hasFireTrigger || ctx.hasIceTrigger || ctx.hasLightningTrigger;
+        const elemDmg = hasElem ? 16 * 0.94 : ctx.combatMode === 'party' ? 16 * 0.3 : 0;
+        const effDmg = 6 + elemDmg + 16 * 0.14;
+        return {
+          stats: { dmg: effDmg },
+          up: 1,
+          note: hasElem ? '元素持續傷常駐觸發' : '缺元素持續傷來源，無法穩定吃滿+16%元素給傷',
+        };
+      }
+      case 'dotGate': {
+        const map = {
+          ice: ctx.hasIceTrigger,
+          fire: ctx.hasFireTrigger,
+          lightning: ctx.hasLightningTrigger,
+          poison: ctx.hasPoisonTrigger,
+          bleed: ctx.hasBleedTrigger,
+          mental: ctx.hasMentalTrigger,
+          dark: ctx.hasDarkTrigger,
+          holy: ctx.hasHolyTrigger,
+        };
+        const ok = Boolean(map[rune.reqDot]);
+        return {
+          up: ok ? 0.88 : ctx.combatMode === 'party' ? 0.2 : 0,
+          note: ok ? undefined : '缺對應持續傷害來源',
+        };
+      }
+      case 'radianceDot': {
+        const ok =
+          ctx.hasFireTrigger || ctx.hasIceTrigger || ctx.hasLightningTrigger || ctx.hasHolyTrigger;
+        const fac = ok ? 1 : ctx.combatMode === 'party' ? 0.25 : 0;
+        return {
+          stats: { critDmg: (Number(rune.critDmg) || 30) * fac },
+          up: Number(rune.uptime ?? 0.95),
+          note: ok ? undefined : '缺元素／神聖持續傷來源，暴傷難以觸發',
+        };
+      }
+      case 'darkcloudDot': {
+        const ok =
+          ctx.hasPoisonTrigger || ctx.hasBleedTrigger || ctx.hasMentalTrigger || ctx.hasDarkTrigger;
+        const fac = ok ? 1 : ctx.combatMode === 'party' ? 0.25 : 0;
+        return {
+          stats: {
+            skillDmg: (Number(rune.skillDmg) || 16) * fac,
+            procDmg: (Number(rune.procDmg) || 10) * fac,
+          },
+          up: Number(rune.uptime ?? 0.92),
+          note: ok ? undefined : '缺中毒／創傷／恐懼／絕望來源，技傷與直傷難以觸發',
+        };
+      }
+      case 'gravekeeperDot': {
+        const ok = ctx.hasDarkTrigger || ctx.hasMentalTrigger || ctx.erosionCount > 0;
+        return { up: ok ? 0.92 : ctx.combatMode === 'party' ? 0.28 : 0.1 };
+      }
+      case 'seaserpentDot': {
+        const fac = ctx.hasPoisonTrigger ? 1 : 0.3;
+        return {
+          stats: {
+            atk: (Number(rune.atk) || 12) * fac,
+            dmg: (Number(rune.dmg) || 12) * fac,
+            addDmg: (Number(rune.addDmg) || 10) * fac,
+          },
+          up: Number(rune.uptime ?? 0.92),
+        };
+      }
       case 'elementalist': {
         const n = (ctx.hasFireTrigger ? 1 : 0) + (ctx.hasIceTrigger ? 1 : 0) + (ctx.hasLightningTrigger ? 1 : 0);
         return { stats: { atk: 3.5 * n }, up: 0.9, note: `元素來源 ${n}/3 系` };
       }
       case 'mental':
-        return { up: ctx.hasMentalTrigger ? 0.9 : 0.3 };
+        return {
+          up: ctx.hasMentalTrigger ? 0.92 : ctx.combatMode === 'party' ? 0.25 : 0,
+          note: ctx.hasMentalTrigger ? undefined : '缺精神（恐懼）持續傷來源',
+        };
       case 'resetMulti': {
         const p = ctx.pMulti;
         let s = 0;
@@ -442,16 +822,16 @@
         const frac = s / 4;
         return { stats: { skillDmg: (Number(rune.skillDmg) || 0) * frac }, note: `強擊比例 ${Math.round(p * 100)}% → 平均 ${(frac * 4).toFixed(1)}/4 層` };
       }
-      case 'hitReset':
-        return { up: ctx.combatMode === 'party' ? 0.8 : 0.5 };
-      case 'beHit':
-        return { up: ctx.combatMode === 'party' ? 0.45 : 0.75 };
+      case 'hitReset': {
+        const rBase = traits.range === 'ranged' ? 0.86 : traits.range === 'mid' ? 0.74 : 0.6;
+        return { up: ctx.combatMode === 'party' ? rBase : Math.max(0.32, rBase - 0.22) };
+      }
+      case 'beHit': {
+        const rBase = traits.range === 'melee' ? 0.58 : traits.range === 'mid' ? 0.42 : 0.25;
+        return { up: ctx.combatMode === 'party' ? rBase : Math.min(0.88, rBase + 0.25) };
+      }
       case 'dotNeeded':
-        return { up: ctx.hasAnyDot ? 0.9 : 0.35 };
-      case 'mastery':
-        return GUARD_MASTERY_CLASSES.includes(ctx.classId) ? null : { up: 0, note: '需戰鬥熟練：守護（戰士／騎士／冰法）' };
-      case 'thiefOnly':
-        return THIEF_FAMILY.includes(ctx.classId) ? null : { up: 0, note: '盜賊系職業專用' };
+        return { up: ctx.hasAnyDot ? 0.9 : 0.3 };
       case 'formless': {
         const fx = [];
         const stats = { atk: 0, dmg: 0, skillDmg: 0, procDmg: 0 };
@@ -621,7 +1001,11 @@
     const duplicates = [];
     const offClassAccessories = [];
     const offClassSlotKeys = new Set();
+    const incompatibleRunes = [];
+    const incompatibleSlotKeys = new Set();
     const equippedRunes = [];
+    const traits = getClassTraits(classId);
+    const chargeScale = Math.min(1, (traits.chargeCastShare ?? 0.35) / 0.75);
 
     // First pass: inspect equipped runes for set synergies, awakening CD & conflicts
     Data.SLOT_DEFS.forEach((def) => {
@@ -686,43 +1070,23 @@
     const awakenUptime =
       options._awakenState === 'on' ? (awakenDurSec > 0 ? 1 : 0) : options._awakenState === 'off' ? 0 : awakenTimeUptime;
 
+    const equippedRuneObjs = equippedRunes.map((x) => x.rune);
+    const triggers = detectStatusTriggers(uniqueIds, equippedRuneObjs, classId, traits);
+    const {
+      hasFireTrigger,
+      hasIceTrigger,
+      hasLightningTrigger,
+      hasPoisonTrigger,
+      hasBleedTrigger,
+      hasMentalTrigger,
+      hasDarkTrigger,
+      hasHolyTrigger,
+      hasAnyDot,
+    } = triggers;
     const hasSnowMountain = uniqueIds.has('s1_a_snowmountain') || uniqueIds.has('s0_a_icebreaker');
-    const hasIceTrigger =
-      uniqueIds.has('s1_w_crystal') ||
-      uniqueIds.has('s1_w_echoingwrath') ||
-      uniqueIds.has('s1_a_elemental') ||
-      uniqueIds.has('s0_w_harshwinter') ||
-      uniqueIds.has('s0_w_harmony') ||
-      uniqueIds.has('s0_a_permafrost') ||
-      classId === 'icemage' ||
-      classId === 'mage';
     const hasWildfire = uniqueIds.has('s1_a_wildfire') || uniqueIds.has('s0_a_torch') || uniqueIds.has('s2_a_heatwave');
-    const hasFireTrigger =
-      uniqueIds.has('s1_w_flame') ||
-      uniqueIds.has('s1_w_echoingwrath') ||
-      uniqueIds.has('s1_a_elemental') ||
-      uniqueIds.has('s0_w_burningember') ||
-      uniqueIds.has('s0_w_harmony') ||
-      classId === 'firemage' ||
-      classId === 'mage' ||
-      classId === 'crossbow' ||
-      classId === 'warrior';
     const hasIncision = uniqueIds.has('s1_a_incision') || uniqueIds.has('s0_a_vampiric');
-    const hasBleedTrigger =
-      uniqueIds.has('s1_w_beast') ||
-      uniqueIds.has('s0_w_rupture') ||
-      uniqueIds.has('s0_w_agony') ||
-      uniqueIds.has('s0_a_bladebastion') ||
-      uniqueIds.has('s0_a_wanderingknight') ||
-      equippedRunes.some((x) =>
-        ['sever', 'bloodwind', 'internalinjury', 'laceration'].some((k) => x.rune.id.endsWith(`_${k}`))
-      );
     const hasPhantom = uniqueIds.has('s1_a_phantom');
-    const hasMentalTrigger =
-      uniqueIds.has('s1_w_night') ||
-      uniqueIds.has('s0_w_agony') ||
-      uniqueIds.has('s0_a_wanderingknight') ||
-      ['healer', 'priest', 'monk', 'darkmage', 'bard', 'musician', 'dancer'].includes(classId);
     // 雙子星只加倍「疊層」，翡翠森林只加速「計數」，兩者互不影響
     const hasGemini = uniqueIds.has('s1_a_gemini');
     const hasCelestialGemini =
@@ -740,13 +1104,6 @@
     const ultStatBonusPct = panelCombat && panelCombat.raw.ultStat > 0 ? panelCombat.ultPct : 0;
     const ultGaugeSum = equippedRunes.reduce((s, x) => s + (Number(x.rune.ultGauge) || 0), 0);
     const ultIntervalSec = BASE_ULT_INTERVAL_SEC / Math.max(0.35, 1 + (ultGaugeSum + ultStatBonusPct) / 100);
-    const hasLightningTrigger =
-      ['lightningmage', 'mage'].includes(classId) ||
-      uniqueIds.has('s1_a_elemental') ||
-      uniqueIds.has('s0_w_harmony') ||
-      uniqueIds.has('s0_w_livinglightning') ||
-      uniqueIds.has('s1_w_thunder') ||
-      uniqueIds.has('s1_a_lightningwhip');
     const pMulti = Math.min(1, Math.max(0.05, prof.multiHitRate * (0.5 + 0.5 * weights.multi)));
     const pHeavy = Math.min(1, Math.max(0.05, prof.heavyRate * (0.5 + 0.5 * weights.burst)));
     const dynCtx = {
@@ -757,11 +1114,17 @@
       hasEternity,
       combatMode,
       classId,
+      traits,
+      prof,
       hasFireTrigger,
       hasIceTrigger,
       hasLightningTrigger,
+      hasPoisonTrigger,
+      hasBleedTrigger,
       hasMentalTrigger,
-      hasAnyDot: hasFireTrigger || hasIceTrigger || hasBleedTrigger || hasMentalTrigger,
+      hasDarkTrigger,
+      hasHolyTrigger,
+      hasAnyDot,
       pMulti,
       pHeavy,
       erosionCount,
@@ -808,17 +1171,17 @@
 
       // 2) Ice Pursuit Synergy: 雪山 / 碎冰 (+pursuit on frozen targets)
       if (rune.id === 's1_a_snowmountain' || rune.id === 's0_a_icebreaker') {
-        up = hasIceTrigger ? 0.98 : 0.45;
+        up = hasIceTrigger ? 0.98 : combatMode === 'party' ? 0.35 : 0;
       }
 
       // 3) Burn Crit Synergy: 野火 / 火炬 / 暴炎+ (+crit rate on burning targets)
       if (rune.id === 's1_a_wildfire' || rune.id === 's0_a_torch' || rune.id === 's2_a_heatwave') {
-        up = hasFireTrigger ? 0.98 : 0.45;
+        up = hasFireTrigger ? 0.98 : combatMode === 'party' ? 0.35 : 0;
       }
 
       // 4) Bleed ATK Synergy: 切割+ / 吸血+ (+ATK% on bleeding/wounded targets, e.g. 野獸+)
       if (rune.id === 's1_a_incision' || rune.id === 's0_a_vampiric') {
-        up = hasBleedTrigger ? 0.98 : 0.4;
+        up = hasBleedTrigger ? 0.98 : combatMode === 'party' ? 0.3 : 0;
       }
 
       // 5) S2 Erosion Set Synergy with Eternal Night emblem
@@ -831,7 +1194,7 @@
         }
       }
 
-      // 6) Dynamic models: 戰鬥時長 ramp / 缺陷期望值 / 職業連動重置層數 / 無形條件效果
+      // 6) Dynamic models: 戰鬥時長 ramp / 缺陷期望值 / 職業技能定位與條件判定 / 無形條件效果
       let src = rune;
       const dyn = rune.model ? runDynamicModel(rune, dynCtx) : null;
       if (dyn) {
@@ -841,6 +1204,15 @@
         }
         if (dyn.stats) src = { ...rune, ...dyn.stats };
         if (dyn.up !== undefined) up = Math.min(1, Math.max(0, dyn.up));
+        if (dyn.hardIncompatible) {
+          incompatibleSlotKeys.add(slotKey);
+          incompatibleRunes.push({
+            slotKey,
+            id: rune.id,
+            name: rune.shortName || rune.name,
+            reason: dyn.note || '本職技能無法觸發',
+          });
+        }
         if (dyn.formless) formlessEffects = dyn.formless;
         if (dyn.note) dynamicNotes.push({ id: rune.id, name: rune.shortName || rune.name, note: dyn.note });
         if (dyn.gemini) {
@@ -853,7 +1225,7 @@
       }
 
       // 7) 雙子星 (「疊層」額外多疊 1 層): per-hit 疊層 runes reach/maintain max stacks twice as fast
-      if (hasGemini && !rune.model && rune.stackRule === 'stack' && rune.id !== 's1_a_gemini') {
+      if (hasGemini && up > 0 && !rune.model && rune.stackRule === 'stack' && rune.id !== 's1_a_gemini') {
         const before = up;
         const after = boostedUptime(before, 2, 0.99);
         if (after > before) {
@@ -871,7 +1243,7 @@
       // 8) 翡翠森林 (「計數」額外多計 1 次): N required hits → ceil(N/2).
       //    Uptime model u = D / (D + T_charge): charge time shrinks by speedup s = N / ceil(N/2),
       //    so u' = 1 / (1 + (1 - u) / (u * s)), capped at 98% (internal CDs / combat downtime).
-      if (hasEmerald && !rune.model && rune.id !== 's1_a_emerald' && (rune.tags || []).includes('計數')) {
+      if (hasEmerald && up > 0 && !dyn?.verdantNeeded && rune.id !== 's1_a_emerald' && (rune.tags || []).includes('計數')) {
         const n = Math.max(2, Number(rune.accumCount) || 6);
         const needed = Math.ceil(n / 2);
         const speedup = n / needed;
@@ -894,7 +1266,7 @@
 
       atkSum += cleanStat(src.atk) * factor;
       dmgSum += cleanStat(src.dmg) * factor;
-      skillDmgSum += cleanStat(src.skillDmg) * factor;
+      skillDmgSum += (cleanStat(src.skillDmg) + cleanStat(src.chargeSkillDmg) * chargeScale) * factor;
       finalDmgSum += cleanStat(src.finalDmg) * factor;
       heavyDmgSum += cleanStat(src.heavyDmg) * factor;
       multiDmgSum += cleanStat(src.multiDmg) * factor;
@@ -902,42 +1274,55 @@
       cdSum += cleanStat(src.critDmg) * factor;
       pursuitExtraMultSum += cleanStat(src.pursuitExtraMult) * factor;
 
-      // Route pursuit vs direct proc damage cleanly (including generic class accessories with addDmg)
+      // Route pursuit vs direct proc damage cleanly
       if (src.pursuitRate !== undefined || src.basicPursuitRate !== undefined || src.procDmg !== undefined) {
         pursuitSum += cleanStat(src.pursuitRate) * factor;
         basicPursuitSum += cleanStat(src.basicPursuitRate) * factor;
         procDmgSum += cleanStat(src.procDmg) * factor;
       } else if (src.addDmg) {
-        // Class skill-modifying accessories with additional hit / compression effects: 75% pursuit-like + 25% proc
         pursuitSum += cleanStat(src.addDmg) * 0.75 * factor;
         procDmgSum += cleanStat(src.addDmg) * 0.25 * factor;
       }
 
-      // Route CDR vs Cast/Action speed cleanly (including generic class accessories with speed)
-      if (src.cdr !== undefined || src.castSpd !== undefined || src.basicAtkSpd !== undefined) {
+      // Route CDR vs Skill Speed vs Charge/Cast Speed vs Basic Attack Speed cleanly
+      if (
+        src.cdr !== undefined ||
+        src.castSpd !== undefined ||
+        src.chargeCastSpd !== undefined ||
+        src.basicAtkSpd !== undefined
+      ) {
         cdrSum += cleanStat(src.cdr) * factor;
-        castSpdSum += cleanStat(src.castSpd) * factor;
+        castSpdSum += (cleanStat(src.castSpd) + cleanStat(src.chargeCastSpd) * chargeScale) * factor;
         basicAtkSpdSum += cleanStat(src.basicAtkSpd) * factor;
       } else if (src.speed) {
         cdrSum += cleanStat(src.speed) * 0.55 * factor;
         castSpdSum += cleanStat(src.speed) * 0.45 * factor;
       }
 
-      // Non-stacking C_passive debuffs
-      if (src.vulnDmg) {
+      // Non-stacking C_passive debuffs (skip when up <= 0 so dead runes don't trigger overlap warnings)
+      if (src.vulnDmg && up > 0) {
         vulnSources.push({ name: rune.shortName || rune.name, val: Number(src.vulnDmg) * up });
       }
-      if (src.armorBreakDmg) {
-        const abUp = rune.id === 's1_a_phantom' ? (hasMentalTrigger ? up : 0.25) : up;
-        armorBreakSources.push({ name: rune.shortName || rune.name, val: Number(src.armorBreakDmg) * abUp });
+      if (src.armorBreakDmg && up > 0) {
+        const abUp =
+          rune.id === 's1_a_phantom'
+            ? hasMentalTrigger
+              ? up
+              : combatMode === 'party'
+              ? 0.25
+              : 0
+            : up;
+        if (abUp > 0) {
+          armorBreakSources.push({ name: rune.shortName || rune.name, val: Number(src.armorBreakDmg) * abUp });
+        }
       }
 
       // Add Emblem Awakening window bonuses weighted by exact awakenUptime
-      if (rune.awakenBonus && awakenUptime > 0) {
+      if (rune.awakenBonus && awakenUptime > 0 && up > 0) {
         const ab = rune.awakenBonus;
         atkSum += (Number(ab.atk) || 0) * awakenUptime;
         dmgSum += (Number(ab.dmg) || 0) * awakenUptime;
-        skillDmgSum += (Number(ab.skillDmg) || 0) * awakenUptime;
+        skillDmgSum += ((Number(ab.skillDmg) || 0) + (Number(ab.chargeSkillDmg) || 0) * chargeScale) * awakenUptime;
         heavyDmgSum += (Number(ab.heavyDmg) || 0) * awakenUptime;
         multiDmgSum += (Number(ab.multiDmg) || 0) * awakenUptime;
         crSum += (Number(ab.critRate) || 0) * awakenUptime;
@@ -946,7 +1331,7 @@
         basicPursuitSum += (Number(ab.basicPursuitRate) || 0) * awakenUptime;
         procDmgSum += (Number(ab.procDmg) || 0) * awakenUptime;
         cdrSum += (Number(ab.cdr) || 0) * awakenUptime;
-        castSpdSum += (Number(ab.castSpd) || 0) * awakenUptime;
+        castSpdSum += ((Number(ab.castSpd) || 0) + (Number(ab.chargeCastSpd) || 0) * chargeScale) * awakenUptime;
         basicAtkSpdSum += (Number(ab.basicAtkSpd) || 0) * awakenUptime;
       }
     });
@@ -1200,6 +1585,8 @@
       duplicateSlotKeys,
       offClassAccessories: [...new Set(offClassAccessories)],
       offClassSlotKeys,
+      incompatibleRunes,
+      incompatibleSlotKeys,
       hasRaidConflict,
       raidConflictNames: [...new Set(raidConflictNames)],
       hasDefect,
@@ -1218,10 +1605,14 @@
       hasIceTrigger,
       hasWildfire,
       hasFireTrigger,
+      hasLightningTrigger,
+      hasPoisonTrigger,
       hasIncision,
       hasBleedTrigger,
       hasPhantom,
       hasMentalTrigger,
+      hasDarkTrigger,
+      hasHolyTrigger,
       hasCelestialGemini,
       erosionCount,
       hasEternalNight,
@@ -1352,37 +1743,47 @@
         r.communityRank && r.communityRank <= 3 ? `社群推薦 #${r.communityRank}` : '流派選配';
       return r.skillName ? `${rankLabel}・${r.skillName}` : `${rankLabel}・技能特化`;
     }
+    const fmt = (label, v) => `${label}${v > 0 ? '+' : ''}${v}%`;
     const parts = [];
-    if (r.atk) parts.push(`攻${r.atk > 0 ? '+' : ''}${r.atk}%`);
-    if (r.dmg) parts.push(`給傷+${r.dmg}%`);
-    if (r.skillDmg) parts.push(`技傷+${r.skillDmg}%`);
-    if (r.finalDmg) parts.push(`終傷+${r.finalDmg}%`);
-    if (r.vulnDmg) parts.push(`易傷+${r.vulnDmg}%`);
-    if (r.armorBreakDmg) parts.push(`破甲+${r.armorBreakDmg}%`);
-    if (r.heavyDmg) parts.push(`強擊+${r.heavyDmg}%`);
-    if (r.multiDmg) parts.push(`連擊+${r.multiDmg}%`);
-    if (r.critRate) parts.push(`暴率+${r.critRate}%`);
-    if (r.critDmg) parts.push(`暴傷+${r.critDmg}%`);
-    if (r.pursuitRate) parts.push(`追擊+${r.pursuitRate}%`);
-    if (r.basicPursuitRate) parts.push(`普攻追+${r.basicPursuitRate}%`);
-    if (r.procDmg) parts.push(`直傷+${r.procDmg}%`);
+    if (r.atk) parts.push(fmt('攻', r.atk));
+    if (r.dmg) parts.push(fmt('給傷', r.dmg));
+    if (r.skillDmg) parts.push(fmt('技傷', r.skillDmg));
+    if (r.chargeSkillDmg) parts.push(fmt('蓄力技傷', r.chargeSkillDmg));
+    if (r.finalDmg) parts.push(fmt('終傷', r.finalDmg));
+    if (r.vulnDmg) parts.push(fmt('易傷', r.vulnDmg));
+    if (r.armorBreakDmg) parts.push(fmt('破甲', r.armorBreakDmg));
+    if (r.heavyDmg) parts.push(fmt('強擊', r.heavyDmg));
+    if (r.multiDmg) parts.push(fmt('連擊', r.multiDmg));
+    if (r.critRate) parts.push(fmt('暴率', r.critRate));
+    if (r.critDmg) parts.push(fmt('暴傷', r.critDmg));
+    if (r.pursuitRate) parts.push(fmt('追擊', r.pursuitRate));
+    if (r.basicPursuitRate) parts.push(fmt('普攻追', r.basicPursuitRate));
+    if (r.procDmg) parts.push(fmt('直傷', r.procDmg));
     if (
       r.addDmg &&
       r.pursuitRate === undefined &&
       r.basicPursuitRate === undefined &&
       r.procDmg === undefined
     ) {
-      parts.push(`追傷+${r.addDmg}%`);
+      parts.push(fmt('追傷', r.addDmg));
     }
-    if (r.cdr) parts.push(`冷卻${r.cdr > 0 ? '+' : ''}${r.cdr}%`);
-    if (r.castSpd) parts.push(`讀條/技速+${r.castSpd}%`);
-    if (r.basicAtkSpd) parts.push(`普攻速+${r.basicAtkSpd}%`);
-    if (r.speed && r.cdr === undefined && r.castSpd === undefined && r.basicAtkSpd === undefined) {
-      parts.push(`速冷${r.speed > 0 ? '+' : ''}${r.speed}%`);
+    if (r.cdr) parts.push(fmt('冷卻', r.cdr));
+    if (r.castSpd) parts.push(fmt('讀條/技速', r.castSpd));
+    if (r.chargeCastSpd) parts.push(fmt('詠唱蓄力速', r.chargeCastSpd));
+    if (r.basicAtkSpd) parts.push(fmt('普攻速', r.basicAtkSpd));
+    if (
+      r.speed &&
+      r.cdr === undefined &&
+      r.castSpd === undefined &&
+      r.chargeCastSpd === undefined &&
+      r.basicAtkSpd === undefined
+    ) {
+      parts.push(fmt('速冷', r.speed));
     }
+    if (r.ultGauge) parts.push(fmt('絕招量條', r.ultGauge));
     if (r.awakenDur) parts.push(`覺醒${r.awakenDur}s`);
     if (r.awakenCdReduce) parts.push(`覺醒CD-${r.awakenCdReduce}s`);
-    return parts.join('・') || '特殊機制';
+    return parts.join('・') || '防禦／續航機制';
   }
 
   // ===========================================================================
@@ -1701,7 +2102,8 @@
     const rs = rarityStyle(r.rarity);
     const isDup = stats.duplicateSlotKeys.has(def.key);
     const isOffClass = stats.offClassSlotKeys.has(def.key);
-    const borderCls = isDup || isOffClass ? 'border-ruby' : rs.border;
+    const isIncompat = Boolean(stats.incompatibleSlotKeys && stats.incompatibleSlotKeys.has(def.key));
+    const borderCls = isDup || isOffClass || isIncompat ? 'border-ruby' : rs.border;
     const isCrossSeason = seasonFilter !== 'ALL' && r.season !== seasonFilter;
 
     const params = stats.params || getCharParams(getActiveChar()?.id);
@@ -1735,6 +2137,8 @@
               ? '<span class="text-ruby-ink font-bold">[重複不生效]</span>'
               : isOffClass
               ? `<span class="text-ruby-ink font-bold">[非${Sync.escapeHtml(activeCls.name)}飾品]</span>`
+              : isIncompat
+              ? '<span class="text-ruby-ink font-bold">[本職無法觸發]</span>'
               : Sync.escapeHtml(formatRuneStatsBrief(r))
           }
         </div>
@@ -1858,6 +2262,12 @@
     if (stats.offClassAccessories.length > 0) {
       alerts.push(
         `非「${cls.name}」專屬飾品（${stats.offClassAccessories.join('、')}），請點擊替換。`
+      );
+    }
+    if (stats.incompatibleRunes && stats.incompatibleRunes.length > 0) {
+      const descList = stats.incompatibleRunes.map((x) => `${x.name}：${x.reason}`).join('；');
+      alerts.push(
+        `「${cls.name}」無法觸發（${descList}），該符文效果已計為 0%，請點擊替換。`
       );
     }
 
@@ -2071,12 +2481,12 @@
     }
     if (stats.hasSnowMountain && !stats.hasIceTrigger) {
       criticalTips.push(
-        `<div class="p-2 px-badge px-tone-gold block w-full font-normal"><strong>[提示] 雪山缺冰凍源：</strong>建議搭配「結晶／迴盪震怒／元素調和」常駐 +16% 追擊。</div>`
+        `<div class="p-2 px-badge px-tone-gold block w-full font-normal"><strong>[提示] 雪山缺冰凍源：</strong>建議搭配「結晶／迴盪震怒／凜冽寒冬／調和」常駐 +16% 追擊。</div>`
       );
     }
     if (stats.hasWildfire && !stats.hasFireTrigger) {
       criticalTips.push(
-        `<div class="p-2 px-badge px-tone-gold block w-full font-normal"><strong>[提示] 野火缺灼燒源：</strong>建議搭配「烈焰／迴盪震怒／元素調和」常駐 +14% 暴率。</div>`
+        `<div class="p-2 px-badge px-tone-gold block w-full font-normal"><strong>[提示] 野火缺灼燒源：</strong>建議搭配「烈焰／迴盪震怒／燃燒餘燼／調和」常駐 +14% 暴率。</div>`
       );
     }
     if (stats.hasAwakenArmor && !stats.hasAwakenEmblem) {
@@ -2346,11 +2756,16 @@
       .map((r) => {
         const isDup =
           otherEquippedIds.has(r.id) || Boolean(r.accKey && otherEquippedAccKeys.has(r.accKey));
-        const newTotal = isAccPicker
-          ? currentTotal
-          : calcBuildStats({ ...currentSlots, [currentPickSlotKey]: r.id }, { char, classId: cls.id, params })
-              .totalMultiplier;
+        const candidateStats = isAccPicker
+          ? null
+          : calcBuildStats({ ...currentSlots, [currentPickSlotKey]: r.id }, { char, classId: cls.id, params });
+        const newTotal = isAccPicker ? currentTotal : candidateStats.totalMultiplier;
         const deltaPct = isAccPicker ? 0 : (newTotal / currentTotal - 1) * 100;
+        const incompatEntry = candidateStats?.incompatibleRunes?.find(
+          (x) => x.slotKey === currentPickSlotKey
+        );
+        const isIncompat = Boolean(incompatEntry);
+        const incompatReason = incompatEntry?.reason || '';
         const isRaidConflict = Boolean(
           r.raidExclusiveGroup &&
             !otherEquippedIds.has(r.id) &&
@@ -2362,6 +2777,8 @@
           deltaPct,
           isCurrent: currentSlots[currentPickSlotKey] === r.id,
           isDup,
+          isIncompat,
+          incompatReason,
           isRaidConflict,
         };
       })
@@ -2370,7 +2787,7 @@
           ? Number(b.isCurrent) - Number(a.isCurrent) ||
             Number(a.isDup) - Number(b.isDup) ||
             compareAccessoriesByCommunity(a.rune, b.rune, seasonFilter)
-          : b.deltaPct - a.deltaPct
+          : Number(a.isIncompat) - Number(b.isIncompat) || b.deltaPct - a.deltaPct
       );
 
     const listEl = document.getElementById('runePickerList');
@@ -2386,14 +2803,15 @@
     }
 
     listEl.innerHTML = candidates
-      .map(({ rune, deltaPct, isCurrent, isDup, isRaidConflict }) => {
+      .map(({ rune, deltaPct, isCurrent, isDup, isIncompat, incompatReason, isRaidConflict }) => {
         const rs = rarityStyle(rune.rarity);
-        const deltaCls =
-          deltaPct > 0.05
-            ? 'px-badge px-tone-primary'
-            : deltaPct < -0.05
-            ? 'px-badge px-tone-danger'
-            : 'px-badge px-tone-neutral';
+        const deltaCls = isIncompat
+          ? 'px-badge px-tone-danger'
+          : deltaPct > 0.05
+          ? 'px-badge px-tone-primary'
+          : deltaPct < -0.05
+          ? 'px-badge px-tone-danger'
+          : 'px-badge px-tone-neutral';
 
         const tagsHtml = (rune.tags || [])
           .map(
@@ -2417,6 +2835,7 @@
                 <span class="text-xs sm:text-sm font-extrabold">${Sync.escapeHtml(rune.name)}</span>
                 <span class="text-[11px] text-ink-muted">${Sync.escapeHtml(rune.krName || '')}</span>
                 ${isCurrent ? '<span class="text-[10px] font-extrabold text-mana-ink">（▶ 目前裝備）</span>' : ''}
+                ${isIncompat ? '<span class="text-[10px] font-bold px-1.5 py-0.5 px-badge px-tone-danger">[本職無法觸發]</span>' : ''}
                 ${isDup ? '<span class="text-[10px] font-bold text-ruby-ink">他格已裝（不疊加）</span>' : ''}
                 ${isRaidConflict ? '<span class="text-[10px] font-bold text-gold-ink">團本互斥</span>' : ''}
               </div>
@@ -2425,6 +2844,10 @@
                 ${
                   isAccPicker
                     ? '<span class="text-[10px] font-normal text-ink-muted ml-1">（技能變化・不計入倍率）</span>'
+                    : isIncompat
+                    ? `<span class="text-[10px] font-bold text-ruby-ink ml-1">（${Sync.escapeHtml(
+                        incompatReason || '本職無法觸發・覆蓋率 0%'
+                      )}）</span>`
                     : `<span class="text-[10px] font-normal text-ink-muted ml-1">（覆蓋率 ${Math.round(
                         (rune.uptime || 1) * 100
                       )}%）</span>`
@@ -3052,76 +3475,128 @@
         pinnedAccs.push(r);
       });
 
-    // Synergy context awareness in candidate pre-scoring so partner runes are never pruned
-    const innate = new Set(cls.innateStatuses || []);
-    const poolHasAwakenEmblem = byType.emblem.some((r) => (r.tags || []).includes('覺醒') || r.awakenDur);
-    const poolHasHitAwakenEmblem = byType.emblem.some(
-      (r) => ((r.tags || []).includes('覺醒') || r.awakenDur) && r.awakenTrigger !== 'break'
-    );
-    const poolHasIce =
-      innate.has('ice') ||
-      pool.some((r) => (r.inflicts || []).includes('ice') || r.synergyKey === 'ice_trigger');
-    const poolHasFire =
-      innate.has('fire') ||
-      pool.some((r) => (r.inflicts || []).includes('fire') || r.synergyKey === 'fire_trigger');
-    const poolHasBleed =
-      innate.has('bleed') ||
-      pool.some((r) => (r.inflicts || []).includes('bleed') || r.synergyKey === 'bleed_trigger');
-    const poolHasMental =
-      innate.has('mental') ||
-      pool.some((r) => (r.inflicts || []).includes('mental') || r.synergyKey === 'mental_trigger');
-    const poolHasDefect = pool.some((r) => (r.tags || []).includes('缺陷') || r.hasDefect);
-    const poolHasEmerald = pool.some((r) => r.id === 's1_a_emerald');
-    const poolAccumCount = pool.filter((r) => r.accumCount).length;
-    const poolHasGemini = pool.some((r) => r.id === 's1_a_gemini');
-    const poolStackCount = pool.filter((r) => r.stackRule === 'stack' && r.id !== 's1_a_gemini').length;
-
+    // Synergy & class-trait context awareness in candidate pre-scoring so incompatible runes are excluded and partner runes are never pruned
+    const traits = getClassTraits(cls.id);
+    const chargeScale = Math.min(1, (traits.chargeCastShare ?? 0.35) / 0.75);
+    const innate = new Set(traits.innateStatuses || []);
+    const poolIdSet = new Set(pool.map((r) => r.id));
     const prof = cls.profile || {
+      baseAtkPct: 14,
       heavyRate: 0.6,
       multiHitRate: 0.7,
       basicAtkShare: 0.15,
       cdSensitivity: 0.72,
       castSensitivity: 0.52,
     };
+    const fightSec = Math.max(10, Number(params.fightDuration ?? DEFAULT_FIGHT_SEC) || DEFAULT_FIGHT_SEC);
+    const combatMode = params.combatMode || 'party';
+    const poolTriggers = detectStatusTriggers(poolIdSet, pool, cls.id, traits);
+    const poolHasAwakenEmblem = byType.emblem.some((r) => (r.tags || []).includes('覺醒') || r.awakenDur);
+    const poolHasHitAwakenEmblem = byType.emblem.some(
+      (r) => ((r.tags || []).includes('覺醒') || r.awakenDur) && r.awakenTrigger !== 'break'
+    );
+    const poolHasDefect = pool.some((r) => (r.tags || []).includes('缺陷') || r.hasDefect);
+    const poolHasEternity = poolIdSet.has('s1_a_eternity');
+    const poolHasFormless = poolIdSet.has('s2_a_formless');
+    const poolHasEmerald = poolIdSet.has('s1_a_emerald');
+    const poolAccumCount = pool.filter((r) => (r.tags || []).includes('計數') && r.id !== 's1_a_emerald').length;
+    const poolHasGemini = poolIdSet.has('s1_a_gemini');
+    const poolStackCount = pool.filter((r) => r.stackRule === 'stack' && r.id !== 's1_a_gemini').length;
+    const pMulti = Math.min(1, Math.max(0.05, prof.multiHitRate * (0.5 + 0.5 * weights.multi)));
+    const pHeavy = Math.min(1, Math.max(0.05, prof.heavyRate * (0.5 + 0.5 * weights.burst)));
+    const poolDynCtx = {
+      fightSec,
+      ultIntervalSec: BASE_ULT_INTERVAL_SEC,
+      hasGemini: poolHasGemini,
+      hasEmerald: poolHasEmerald,
+      hasEternity: poolHasEternity,
+      combatMode,
+      classId: cls.id,
+      traits,
+      prof,
+      ...poolTriggers,
+      pMulti,
+      pHeavy,
+      erosionCount: pool.filter((r) => (r.tags || []).includes('侵蝕套')).length,
+      hasCurseRune: pool.some((r) => r.id !== 's2_a_formless' && (r.tags || []).includes('詛咒高傷')),
+      hasDragonSet: pool.some((r) => (r.tags || []).includes('龍紋章套')),
+    };
+
     const scoreSingle = (r) => {
+      const dyn = r.model ? runDynamicModel(r, poolDynCtx) : null;
+      if (dyn && (dyn.hardIncompatible || dyn.up === 0)) return -999;
+
+      let src = dyn?.stats ? { ...r, ...dyn.stats } : r;
+      let up = dyn?.up !== undefined ? dyn.up : Number(r.uptime ?? 1);
+      if (r.model === 'tyrant') {
+        const estCr = Math.min(1, Math.max(0, ((params.baseCritRate ?? 28) + 18) / 100));
+        const estStacks = poolHasEternity ? 10 : tyrantAvgStacks((1 + 2 * prof.multiHitRate) * estCr);
+        src = { ...r, critDmg: 3.5 * estStacks };
+        up = 1;
+      }
+      if (r.id === 's1_a_snowmountain' || r.id === 's0_a_icebreaker') {
+        up = poolTriggers.hasIceTrigger ? 0.98 : combatMode === 'party' ? 0.35 : 0;
+      } else if (r.id === 's1_a_wildfire' || r.id === 's0_a_torch' || r.id === 's2_a_heatwave') {
+        up = poolTriggers.hasFireTrigger ? 0.98 : combatMode === 'party' ? 0.35 : 0;
+      } else if (r.id === 's1_a_incision' || r.id === 's0_a_vampiric') {
+        up = poolTriggers.hasBleedTrigger ? 0.98 : combatMode === 'party' ? 0.3 : 0;
+      }
+      if (up <= 0) return -999;
+
+      const canForgiveNeg =
+        (poolHasEternity && (r.tags || []).includes('缺陷')) ||
+        (poolHasFormless && (r.tags || []).includes('詛咒高傷'));
+      const val = (v) => {
+        const n = Number(v) || 0;
+        return canForgiveNeg && n < 0 ? n * 0.25 : n;
+      };
+
       const ab = r.awakenBonus || {};
       const awEst = r.awakenDur
         ? r.awakenTrigger === 'break'
           ? Math.min(0.25, r.awakenDur / 135)
-          : Math.min(0.65, r.awakenDur / 68)
+          : Math.min(0.65, r.awakenDur / (poolIdSet.has('s1_a_blindprophet') ? 54 : 92))
         : 0;
       const hasSpecificAdd =
-        r.pursuitRate !== undefined || r.basicPursuitRate !== undefined || r.procDmg !== undefined;
-      const hasSpecificSpd = r.cdr !== undefined || r.castSpd !== undefined || r.basicAtkSpd !== undefined;
+        src.pursuitRate !== undefined || src.basicPursuitRate !== undefined || src.procDmg !== undefined;
+      const hasSpecificSpd =
+        src.cdr !== undefined ||
+        src.castSpd !== undefined ||
+        src.chargeCastSpd !== undefined ||
+        src.basicAtkSpd !== undefined;
       const addPart = hasSpecificAdd
-        ? (Number(r.pursuitRate) || 0) +
-          (Number(r.basicPursuitRate) || 0) * prof.basicAtkShare +
-          (Number(r.procDmg) || 0) * 0.85
-        : Number(r.addDmg) || 0;
+        ? val(src.pursuitRate) +
+          val(src.basicPursuitRate) * prof.basicAtkShare +
+          val(src.procDmg) * 0.85
+        : val(src.addDmg);
       const spdPart = hasSpecificSpd
-        ? (Number(r.cdr) || 0) * prof.cdSensitivity +
-          (Number(r.castSpd) || 0) * prof.castSensitivity +
-          (Number(r.basicAtkSpd) || 0) * prof.basicAtkShare
-        : (Number(r.speed) || 0) * 0.65;
+        ? val(src.cdr) * prof.cdSensitivity +
+          (val(src.castSpd) + val(src.chargeCastSpd) * chargeScale) * prof.castSensitivity +
+          val(src.basicAtkSpd) * prof.basicAtkShare
+        : val(src.speed) * 0.65;
+      const effArmorBreak =
+        r.id === 's1_a_phantom'
+          ? val(src.armorBreakDmg) * (poolTriggers.hasMentalTrigger ? 1 : combatMode === 'party' ? 0.25 : 0)
+          : val(src.armorBreakDmg);
       let s =
-        ((Number(r.atk) || 0) +
-          ((Number(r.dmg) || 0) +
-            (Number(r.skillDmg) || 0) * 1.12 +
-            (Number(r.finalDmg) || 0) * 1.35) *
+        (val(src.atk) +
+          (val(src.dmg) +
+            (val(src.skillDmg) + val(src.chargeSkillDmg) * chargeScale) * 1.12 +
+            val(src.finalDmg) * 1.35) *
             0.95 +
-          ((Number(r.vulnDmg) || 0) + (Number(r.armorBreakDmg) || 0)) * 1.15 +
-          (Number(r.heavyDmg) || 0) * prof.heavyRate * weights.burst +
-          (Number(r.multiDmg) || 0) * prof.multiHitRate * weights.multi +
-          (Number(r.critRate) || 0) * 1.25 +
-          (Number(r.critDmg) || 0) * 0.75 +
+          (val(src.vulnDmg) + effArmorBreak) * 1.15 +
+          val(src.heavyDmg) * prof.heavyRate * weights.burst +
+          val(src.multiDmg) * prof.multiHitRate * weights.multi +
+          val(src.critRate) * 1.25 +
+          val(src.critDmg) * 0.75 +
           addPart * 1.1 +
           spdPart) *
-        (Number(r.uptime) || 1);
+        up;
       if (awEst > 0) {
         s +=
           ((Number(ab.atk) || 0) +
             (Number(ab.dmg) || 0) +
-            (Number(ab.skillDmg) || 0) * 1.1 +
+            ((Number(ab.skillDmg) || 0) + (Number(ab.chargeSkillDmg) || 0) * chargeScale) * 1.1 +
             (Number(ab.heavyDmg) || 0) * prof.heavyRate +
             (Number(ab.multiDmg) || 0) * prof.multiHitRate +
             (Number(ab.critRate) || 0) * 1.25 +
@@ -3130,26 +3605,27 @@
             (Number(ab.basicPursuitRate) || 0) * prof.basicAtkShare * 1.15 +
             (Number(ab.procDmg) || 0) * 0.85 +
             (Number(ab.cdr) || 0) * prof.cdSensitivity +
-            (Number(ab.castSpd) || 0) * prof.castSensitivity +
+            ((Number(ab.castSpd) || 0) + (Number(ab.chargeCastSpd) || 0) * chargeScale) * prof.castSensitivity +
             (Number(ab.basicAtkSpd) || 0) * prof.basicAtkShare) *
           awEst;
       }
-      if (r.awakenCdReduce) s += poolHasHitAwakenEmblem ? 24 : 4;
+      if (r.awakenCdReduce) s += poolHasHitAwakenEmblem ? 24 : 2;
       if (r.awakenDouble) s += poolHasAwakenEmblem ? 22 : 8;
-      if (r.synergyKey === 'snow_mountain' && poolHasIce) s += 19;
-      if (r.synergyKey === 'wildfire' && poolHasFire) s += 17;
-      if (r.synergyKey === 'incision_bleed' && poolHasBleed) s += 22;
-      if (r.synergyKey === 'phantom_mental' && poolHasMental) s += 18;
+      if ((r.id === 's1_a_snowmountain' || r.id === 's0_a_icebreaker') && poolTriggers.hasIceTrigger) s += 6;
+      if ((r.id === 's1_a_wildfire' || r.id === 's0_a_torch' || r.id === 's2_a_heatwave') && poolTriggers.hasFireTrigger) s += 6;
+      if ((r.id === 's1_a_incision' || r.id === 's0_a_vampiric') && poolTriggers.hasBleedTrigger) s += 6;
+      if (r.id === 's1_a_phantom' && poolTriggers.hasMentalTrigger) s += 6;
+      if (!innate.has('ice') && (r.id === 's1_w_crystal' || r.id === 's1_w_echoingwrath') && (poolIdSet.has('s1_a_snowmountain') || poolIdSet.has('s0_a_icebreaker'))) s += 7;
+      if (!innate.has('fire') && (r.id === 's1_w_flame' || r.id === 's1_w_echoingwrath') && (poolIdSet.has('s1_a_wildfire') || poolIdSet.has('s0_a_torch'))) s += 7;
+      if (!innate.has('bleed') && r.id === 's1_w_beast' && (poolIdSet.has('s1_a_incision') || poolIdSet.has('s0_a_vampiric'))) s += 7;
+      if (!innate.has('mental') && r.id === 's1_w_night' && poolIdSet.has('s1_a_phantom')) s += 7;
       if ((r.clearsDefects || (r.tags || []).includes('永恆')) && poolHasDefect) s += 18;
-      if (r.synergyKey === 'celestial_gemini') s += 18;
+      if ((r.id === 's1_w_celestial' || r.id === 's1_a_skyfurnace') && poolHasGemini) s += 8;
       if ((r.tags || []).includes('侵蝕套') || (r.tags || []).includes('侵蝕核心')) s += 9;
       if (r.id === 's1_a_emerald') s += Math.min(3, poolAccumCount) * 5;
-      else if (poolHasEmerald && r.accumCount) s += 5;
+      else if (poolHasEmerald && (r.tags || []).includes('計數')) s += 5;
       if (r.id === 's1_a_gemini') s += Math.min(3, poolStackCount) * 5;
       else if (poolHasGemini && r.stackRule === 'stack') s += 5;
-      // Dynamic-model runes list their max/conditional stats; discount for the prefilter (exact value via calcBuildStats)
-      if (r.model === 'guidinglight' && !ALLY_HEAL_CLASSES.includes(cls.id)) s *= 0.15;
-      else if (r.model) s *= 0.75;
       // 武器主屬性（6★ / 原型 / 8★）→ 換算為等效攻擊力% 加分
       if (r.slot === 'weapon') {
         const b = getRuneBaseStatFor(r, params);
@@ -3181,20 +3657,22 @@
       return res;
     };
 
+    const validWeapons = byType.weapon.filter((r) => scoreSingle(r) > -900);
+    const validEmblems = byType.emblem.filter((r) => scoreSingle(r) > -900);
     const weapons = pinnedWeapons.length
       ? pinnedWeapons
-      : byType.weapon.length
-      ? [...byType.weapon].sort((a, b) => scoreSingle(b) - scoreSingle(a)).slice(0, 6)
+      : validWeapons.length
+      ? [...validWeapons].sort((a, b) => scoreSingle(b) - scoreSingle(a)).slice(0, 6)
       : [null];
     const emblems = pinnedEmblems.length
       ? pinnedEmblems
-      : byType.emblem.length
-      ? [...byType.emblem].sort((a, b) => scoreSingle(b) - scoreSingle(a)).slice(0, 5)
+      : validEmblems.length
+      ? [...validEmblems].sort((a, b) => scoreSingle(b) - scoreSingle(a)).slice(0, 5)
       : [null];
 
     const pinnedArmorIds = new Set(pinnedArmors.map((r) => r.id));
     const remArmorsTop = byType.armor
-      .filter((r) => !pinnedArmorIds.has(r.id))
+      .filter((r) => !pinnedArmorIds.has(r.id) && scoreSingle(r) > -900)
       .sort((a, b) => scoreSingle(b) - scoreSingle(a))
       .slice(0, 11);
     const armorNeed = Math.max(0, 5 - pinnedArmors.length);
@@ -4562,6 +5040,7 @@
             totalOnly: true,
           });
           if (nextStats.hasRaidConflict && !baseFull.hasRaidConflict) return;
+          if (nextStats.incompatibleSlotKeys && nextStats.incompatibleSlotKeys.has(def.key)) return;
           const deltaPct = (nextStats.totalMultiplier / baseTotal - 1) * 100;
           if (deltaPct > 0.15 && (!bestForSlot || deltaPct > bestForSlot.deltaPct)) {
             bestForSlot = {
@@ -4584,6 +5063,7 @@
     // (B) Panel-Matched Top Runes per Core Slot (Weapon / Emblem / Armor)
     // Evaluated against the character's real panel & remaining slots so synergy & dilution are exact
     const rankSlotType = (slotType, refSlotKey, topN) => {
+      const targetKey = refSlotKey || slotType;
       const baseWithoutSlot = { ...slotMap };
       if (refSlotKey) delete baseWithoutSlot[refSlotKey];
       const strippedStats = calcBuildStats(baseWithoutSlot, {
@@ -4611,6 +5091,7 @@
           params,
           totalOnly: true,
         });
+        if (stTest.incompatibleSlotKeys && stTest.incompatibleSlotKeys.has(targetKey)) return;
         let baseDenom = strippedMult;
         if (slotType === 'armor' && otherIds.has(cand.id)) {
           const withoutSelf = { ...slotMap };

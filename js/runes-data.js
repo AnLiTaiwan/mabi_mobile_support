@@ -3926,38 +3926,38 @@
   const CLASS_GEAR_ARCHETYPE_PROFILES = {
     // Cooldown + Awakening melee (Fighter, Thief, Monk)
     cd_melee: {
-      S0: { weapon: 's0_w_marvel', emblem: 's0_e_dazzling', armors: ['s0_a_berserkmask', 's0_a_crystal', 's0_a_burningheart', 's0_a_giantarm', 's0_a_spire'] },
+      S0: { weapon: 's0_w_marvel', emblem: 's0_e_dazzling', armors: ['s0_a_berserkmask', 's0_a_crystal', 's0_a_burningheart', 's0_a_giantarm', 's0_a_manatorrent'] },
       S1: { weapon: 's1_w_infinity', emblem: 's1_e_distantlight', armors: ['s1_a_paleflash', 's1_a_overwhelming', 's1_a_delicate', 's1_a_ancientguard', 's1_a_morningstar'] },
       S1_alt: { weapon: 's1_w_oblivion', emblem: 's1_e_distantlight', armors: ['s1_a_overwhelming', 's1_a_delicate', 's1_a_blindprophet', 's1_a_ancientguard', 's1_a_immortal'], label: '零神話高CP過渡流' },
       S2: { weapon: 's2_w_rockblade', emblem: 's2_e_eternalnight', armors: ['s2_a_dragonslayer', 's2_a_collapseborder', 's2_a_crackedseal', 's2_a_firstvow', 's2_a_opalchalice'] },
     },
     // Heavy Smash / Tank-DPS (Warrior, Greatsword, Knight)
     heavy_smash: {
-      S0: { weapon: 's0_w_thousandswords', emblem: 's0_e_dazzling', armors: ['s0_a_berserkmask', 's0_a_crystal', 's0_a_burningheart', 's0_a_giantarm', 's0_a_wanderingknight'] },
+      S0: { weapon: 's0_w_thousandswords', emblem: 's0_e_dazzling', armors: ['s0_a_berserkmask', 's0_a_crystal', 's0_a_burningheart', 's0_a_giantarm', 's0_a_rockgiant'] },
       S1: { weapon: 's1_w_tyrant', emblem: 's1_e_distantlight', armors: ['s1_a_eternity', 's1_a_paleflash', 's1_a_overwhelming', 's1_a_delicate', 's1_a_outlaw'] },
-      S1_alt: { weapon: 's1_w_gladiator', emblem: 's1_e_mountainlord', armors: ['s1_a_overwhelming', 's1_a_delicate', 's1_a_assaultcaptain', 's1_a_ancientguard', 's1_a_claw'], label: '零神話覺醒破防流' },
-      S2: { weapon: 's2_w_burningglory', emblem: 's2_e_liberation', armors: ['s2_a_dragonslayer', 's2_a_void', 's2_a_firstvow', 's2_a_opalchalice', 's2_a_dignity'] },
+      S1_alt: { weapon: 's1_w_gladiator', emblem: 's1_e_mountainlord', armors: ['s1_a_overwhelming', 's1_a_delicate', 's1_a_rockwatcher', 's1_a_ancientguard', 's1_a_claw'], label: '零神話覺醒破防流' },
+      S2: { weapon: 's2_w_burningglory', emblem: 's2_e_liberation', armors: ['s2_a_dragonslayer', 's2_a_void', 's2_a_firstvow', 's2_a_opalchalice', 's2_a_boilingblood'] },
     },
     // Fast Crit / Multi-Hit Blade & Bow (Swordmaster, Dualblade, Archer, Crossbow, Longbow, Dancer)
     multi_crit: {
-      S0: { weapon: 's0_w_thousandswords', emblem: 's0_e_dazzling', armors: ['s0_a_berserkmask', 's0_a_plainswanderer', 's0_a_crystal', 's0_a_burningheart', 's0_a_spire'] },
+      S0: { weapon: 's0_w_thousandswords', emblem: 's0_e_dazzling', armors: ['s0_a_berserkmask', 's0_a_manatorrent', 's0_a_crystal', 's0_a_burningheart', 's0_a_rockgiant'] },
       S1: { weapon: 's1_w_waters', emblem: 's1_e_distantlight', armors: ['s1_a_flickerflame', 's1_a_overwhelming', 's1_a_delicate', 's1_a_darkhalo', 's1_a_ancientguard'] },
-      S1_alt: { weapon: 's1_w_sworddance', emblem: 's1_e_distantlight', armors: ['s1_a_overwhelming', 's1_a_delicate', 's1_a_twilight', 's1_a_ancientguard', 's1_a_snowmountain'], label: '劍舞+覺醒高CP流' },
+      S1_alt: { weapon: 's1_w_sworddance', emblem: 's1_e_distantlight', armors: ['s1_a_overwhelming', 's1_a_delicate', 's1_a_twilight', 's1_a_ancientguard', 's1_a_dawn'], label: '劍舞+覺醒高CP流' },
       S2: { weapon: 's2_w_death', emblem: 's2_e_eternalnight', armors: ['s2_a_dragonslayer', 's2_a_collapseborder', 's2_a_grayveil', 's2_a_crosschain', 's2_a_opalchalice'] },
     },
     // Elemental Caster (Mage, Firemage, Icemage, Lightningmage)
     caster: {
-      S0: { weapon: 's0_w_soulreaper', emblem: 's0_e_dazzling', armors: ['s0_a_crystal', 's0_a_burningheart', 's0_a_giantarm', 's0_a_spire', 's0_a_silentwind'] },
+      S0: { weapon: 's0_w_forged', emblem: 's0_e_dazzling', armors: ['s0_a_crystal', 's0_a_burningheart', 's0_a_giantarm', 's0_a_manatorrent', 's0_a_condensedmana'] },
       S1: { weapon: 's1_w_echoingwrath', emblem: 's1_e_distantlight', armors: ['s1_a_paleflash', 's1_a_overwhelming', 's1_a_delicate', 's1_a_worldmalice', 's1_a_ancientguard'] },
-      S1_alt: { weapon: 's1_w_frostwind', emblem: 's1_e_archmage', armors: ['s1_a_overwhelming', 's1_a_delicate', 's1_a_snowmountain', 's1_a_ancientguard', 's1_a_elemental'], label: '霜風+大魔法師詠唱流' },
+      S1_alt: { weapon: 's1_w_frostwind', emblem: 's1_e_archmage', armors: ['s1_a_overwhelming', 's1_a_delicate', 's1_a_blindprophet', 's1_a_ancientguard', 's1_a_obsession'], label: '霜風+大魔法師詠唱流' },
       S2: { weapon: 's2_w_radiance', emblem: 's2_e_liberation', armors: ['s2_a_dragonslayer', 's2_a_boneseal', 's2_a_opalchalice', 's2_a_sealmage', 's2_a_successor'] },
     },
     // Spirit / Hybrid Support-DPS (Healer, Priest, Bard, Musician, Darkmage)
     spirit_hybrid: {
-      S0: { weapon: 's0_w_forged', emblem: 's0_e_wise', armors: ['s0_a_crystal', 's0_a_burningheart', 's0_a_giantarm', 's0_a_spire', 's0_a_silentwind'] },
+      S0: { weapon: 's0_w_forged', emblem: 's0_e_wise', armors: ['s0_a_crystal', 's0_a_burningheart', 's0_a_giantarm', 's0_a_manatorrent', 's0_a_enlightenment'] },
       S1: { weapon: 's1_w_tyrant', emblem: 's1_e_distantlight', armors: ['s1_a_eternity', 's1_a_flickerflame', 's1_a_overwhelming', 's1_a_delicate', 's1_a_phantom'] },
       S1_alt: { weapon: 's1_w_sworddance', emblem: 's1_e_crackedearth', armors: ['s1_a_overwhelming', 's1_a_delicate', 's1_a_phantom', 's1_a_ancientguard', 's1_a_morningstar'], label: '幻影+覺醒實戰流' },
-      S2: { weapon: 's2_w_suppressed', emblem: 's2_e_eternalnight', armors: ['s2_a_dragonslayer', 's2_a_opalchalice', 's2_a_collapseborder', 's2_a_crackedseal', 's2_a_pride'] },
+      S2: { weapon: 's2_w_suppressed', emblem: 's2_e_eternalnight', armors: ['s2_a_dragonslayer', 's2_a_opalchalice', 's2_a_collapseborder', 's2_a_crackedseal', 's2_a_void'] },
     },
   };
 
@@ -4011,6 +4011,18 @@
 
   // Pre-calculated S1 class-specific community builds (Bahamut & KR Meta: Pursuit / Crit-Pursuit / Counting Combos)
   const CLASS_S1_COMMUNITY_PRESETS = {
+    warrior: [
+      {
+        suffix: 'taunt_armorbreak',
+        title: '突擊隊長+＋鉤爪+・挑釁破甲前線流',
+        desc: '戰士（守護熟練・自帶挑釁技能）專屬紅利配裝：施放挑釁常駐觸發「突擊隊長+」攻+20% 與 10% 防具破壞易傷，搭配高破防技能占比放大「鉤爪+」+24% 破防技傷。',
+        gear: {
+          weapon: 's1_w_gladiator',
+          emblem: 's1_e_mountainlord',
+          armors: ['s1_a_overwhelming', 's1_a_delicate', 's1_a_assaultcaptain', 's1_a_ancientguard', 's1_a_claw'],
+        },
+      },
+    ],
     greatsword: [
       {
         suffix: 'pursuit_ice',
@@ -4108,8 +4120,8 @@
     longbow: [
       {
         suffix: 'celestial_gemini',
-        title: '天體排列＋雙子星・計數疊層追擊流',
-        desc: '巴哈弓系專文推薦套裝：「雙子星」讓「天體排列」計數疊層翻倍加速暖機，搭配「遙遠之光」乘算暴傷、「超音波+」尋心箭音波追擊與團本「搖曳火焰」，六大乘區極度均衡。',
+        title: '天體排列＋雙子星・疊層追擊流',
+        desc: '巴哈弓系專文推薦套裝：「雙子星」讓「天體排列」疊層翻倍加速暖機，搭配「遙遠之光」乘算暴傷、「超音波+」尋心箭音波追擊與團本「搖曳火焰」，六大乘區極度均衡。',
         gear: {
           weapon: 's1_w_celestial',
           emblem: 's1_e_distantlight',
@@ -4320,8 +4332,55 @@
     fighter:       { baseAtkPct: 14, skillPowerPct: 10, passiveDmgPct: 14, heavyRate: 0.68, multiHitRate: 0.74, pursuitShare: 0.94, basicAtkShare: 0.24, cdSensitivity: 0.86, castSensitivity: 0.48 },
   };
 
+  // ===========================================================================
+  // 4.6 Per-Class Skill Traits, Role Passives & Positioning (21 Classes)
+  // Verified against official 전투 숙련 passives, KR Arca.live empirical mechanics, and TW DB:
+  //   - hasTaunt: ONLY 戰士 (warrior), 冰霜術士 (icemage 2技挑釁), 騎士 (knight) possess 挑釁/嘲諷 skills
+  //   - mastery: 'guard' (守護: warrior/icemage/knight) | 'support' (支援: healer/priest/monk/bard) | 'dps'
+  //   - canHealAlly: 'full' (healer/priest/monk/bard) | 'minor' (knight 百合印記) | false
+  //   - range: 'melee' | 'mid' | 'ranged' (gates 2.5m~6m melee auras vs 18m ranged projectiles)
+  //   - moveSkillFreq: 'high' | 'mid' | 'none' (gates 移動技能 runes vs 站樁未移動 runes)
+  //   - chargeCastShare: fraction of kit using 施法/蓄力 (scales 霜風+/執念+/大魔法師/超自然+/啟示+/封印術士)
+  //   - breakSkillShare: fraction of kit with 破防技能 tag (scales 鉤爪+)
+  //   - counterRate: 'high' | 'low' | 'none' (gates 迎擊/反擊 runes)
+  //   - auxSkillRate: 'high' | 'mid' | 'low' (gates 輔助/生存技能 runes)
+  //   - lowResourceUptime: average fraction of combat below 50% resource
+  //   - innateStatuses: class native DoT triggers ('fire'|'ice'|'lightning'|'poison'|'bleed'|'mental'|'dark'|'holy')
+  // ===========================================================================
+  const CLASS_SKILL_TRAITS = {
+    // 1. 戰士系
+    warrior:       { family: 'warrior', mastery: 'guard',   hasTaunt: true,  canHealAlly: false,   range: 'melee',  moveSkillFreq: 'mid',  chargeCastShare: 0.20, breakSkillShare: 0.42, counterRate: 'high', auxSkillRate: 'mid',  lowResourceUptime: 0.35, innateStatuses: [] },
+    greatsword:    { family: 'warrior', mastery: 'dps',     hasTaunt: false, canHealAlly: false,   range: 'melee',  moveSkillFreq: 'none', chargeCastShare: 0.75, breakSkillShare: 0.32, counterRate: 'high', auxSkillRate: 'mid',  lowResourceUptime: 0.25, innateStatuses: [] },
+    swordmaster:   { family: 'warrior', mastery: 'dps',     hasTaunt: false, canHealAlly: false,   range: 'melee',  moveSkillFreq: 'high', chargeCastShare: 0.25, breakSkillShare: 0.18, counterRate: 'high', auxSkillRate: 'mid',  lowResourceUptime: 0.30, innateStatuses: ['bleed'] },
+    knight:        { family: 'warrior', mastery: 'guard',   hasTaunt: true,  canHealAlly: 'minor', range: 'melee',  moveSkillFreq: 'high', chargeCastShare: 0.20, breakSkillShare: 0.35, counterRate: 'high', auxSkillRate: 'mid',  lowResourceUptime: 0.35, innateStatuses: [] },
+    // 2. 弓手系
+    archer:        { family: 'archer',  mastery: 'dps',     hasTaunt: false, canHealAlly: false,   range: 'ranged', moveSkillFreq: 'high', chargeCastShare: 0.22, breakSkillShare: 0.10, counterRate: 'none', auxSkillRate: 'low',  lowResourceUptime: 0.55, innateStatuses: [] },
+    crossbow:      { family: 'archer',  mastery: 'dps',     hasTaunt: false, canHealAlly: false,   range: 'mid',    moveSkillFreq: 'mid',  chargeCastShare: 0.15, breakSkillShare: 0.12, counterRate: 'none', auxSkillRate: 'low',  lowResourceUptime: 0.65, innateStatuses: ['fire', 'lightning'] },
+    longbow:       { family: 'archer',  mastery: 'dps',     hasTaunt: false, canHealAlly: false,   range: 'ranged', moveSkillFreq: 'none', chargeCastShare: 0.75, breakSkillShare: 0.15, counterRate: 'none', auxSkillRate: 'low',  lowResourceUptime: 0.55, innateStatuses: [] },
+    // 3. 魔法師系
+    mage:          { family: 'mage',    mastery: 'dps',     hasTaunt: false, canHealAlly: false,   range: 'ranged', moveSkillFreq: 'none', chargeCastShare: 0.72, breakSkillShare: 0.22, counterRate: 'none', auxSkillRate: 'mid',  lowResourceUptime: 0.65, innateStatuses: ['fire', 'ice', 'lightning'] },
+    firemage:      { family: 'mage',    mastery: 'dps',     hasTaunt: false, canHealAlly: false,   range: 'ranged', moveSkillFreq: 'none', chargeCastShare: 0.80, breakSkillShare: 0.12, counterRate: 'none', auxSkillRate: 'low',  lowResourceUptime: 0.65, innateStatuses: ['fire'] },
+    icemage:       { family: 'mage',    mastery: 'guard',   hasTaunt: true,  canHealAlly: false,   range: 'mid',    moveSkillFreq: 'mid',  chargeCastShare: 0.58, breakSkillShare: 0.20, counterRate: 'low',  auxSkillRate: 'mid',  lowResourceUptime: 0.55, innateStatuses: ['ice'] },
+    lightningmage: { family: 'mage',    mastery: 'dps',     hasTaunt: false, canHealAlly: false,   range: 'ranged', moveSkillFreq: 'none', chargeCastShare: 0.78, breakSkillShare: 0.12, counterRate: 'none', auxSkillRate: 'mid',  lowResourceUptime: 0.65, innateStatuses: ['lightning'] },
+    // 4. 治癒師系
+    healer:        { family: 'healer',  mastery: 'support', hasTaunt: false, canHealAlly: 'full',  range: 'ranged', moveSkillFreq: 'none', chargeCastShare: 0.40, breakSkillShare: 0.15, counterRate: 'none', auxSkillRate: 'high', lowResourceUptime: 0.50, innateStatuses: ['mental', 'holy'] },
+    priest:        { family: 'healer',  mastery: 'support', hasTaunt: false, canHealAlly: 'full',  range: 'ranged', moveSkillFreq: 'none', chargeCastShare: 0.55, breakSkillShare: 0.15, counterRate: 'none', auxSkillRate: 'high', lowResourceUptime: 0.55, innateStatuses: ['mental', 'holy'] },
+    monk:          { family: 'healer',  mastery: 'support', hasTaunt: false, canHealAlly: 'full',  range: 'melee',  moveSkillFreq: 'high', chargeCastShare: 0.10, breakSkillShare: 0.35, counterRate: 'high', auxSkillRate: 'high', lowResourceUptime: 0.35, innateStatuses: ['mental', 'holy'] },
+    darkmage:      { family: 'healer',  mastery: 'dps',     hasTaunt: false, canHealAlly: false,   range: 'mid',    moveSkillFreq: 'mid',  chargeCastShare: 0.45, breakSkillShare: 0.15, counterRate: 'none', auxSkillRate: 'mid',  lowResourceUptime: 0.55, innateStatuses: ['mental', 'dark'] },
+    // 5. 吟遊詩人系
+    bard:          { family: 'bard',    mastery: 'support', hasTaunt: false, canHealAlly: 'full',  range: 'ranged', moveSkillFreq: 'none', chargeCastShare: 0.35, breakSkillShare: 0.12, counterRate: 'none', auxSkillRate: 'high', lowResourceUptime: 0.50, innateStatuses: ['mental'] },
+    dancer:        { family: 'bard',    mastery: 'dps',     hasTaunt: false, canHealAlly: false,   range: 'melee',  moveSkillFreq: 'high', chargeCastShare: 0.05, breakSkillShare: 0.12, counterRate: 'low',  auxSkillRate: 'low',  lowResourceUptime: 0.30, innateStatuses: [] },
+    musician:      { family: 'bard',    mastery: 'dps',     hasTaunt: false, canHealAlly: false,   range: 'ranged', moveSkillFreq: 'none', chargeCastShare: 0.50, breakSkillShare: 0.12, counterRate: 'none', auxSkillRate: 'high', lowResourceUptime: 0.50, innateStatuses: ['mental'] },
+    // 6. 盜賊系
+    thief:         { family: 'thief',   mastery: 'dps',     hasTaunt: false, canHealAlly: false,   range: 'melee',  moveSkillFreq: 'high', chargeCastShare: 0.05, breakSkillShare: 0.18, counterRate: 'low',  auxSkillRate: 'low',  lowResourceUptime: 0.35, innateStatuses: ['poison'] },
+    dualblade:     { family: 'thief',   mastery: 'dps',     hasTaunt: false, canHealAlly: false,   range: 'melee',  moveSkillFreq: 'high', chargeCastShare: 0.05, breakSkillShare: 0.28, counterRate: 'low',  auxSkillRate: 'mid',  lowResourceUptime: 0.30, innateStatuses: ['bleed'] },
+    fighter:       { family: 'thief',   mastery: 'dps',     hasTaunt: false, canHealAlly: false,   range: 'melee',  moveSkillFreq: 'high', chargeCastShare: 0.18, breakSkillShare: 0.38, counterRate: 'high', auxSkillRate: 'mid',  lowResourceUptime: 0.30, innateStatuses: [] },
+  };
+
   CLASSES.forEach((cls) => {
     cls.profile = CLASS_COMBAT_PROFILES[cls.id] || CLASS_COMBAT_PROFILES.warrior;
+    cls.traits = CLASS_SKILL_TRAITS[cls.id] || CLASS_SKILL_TRAITS.warrior;
+    cls.innateStatuses = cls.traits.innateStatuses;
   });
 
   // Exact sub-bucket routing overrides matching verified KR/TW rune tooltips:
@@ -4331,7 +4390,7 @@
   // - finalDmg: 獨立 L[最終傷害+%]
   // - heavyDmg / multiDmg: 獨立 D[強化群：強擊傷害% / 連擊傷害%]
   // - pursuitRate / basicPursuitRate / pursuitExtraMult / procDmg: K[追擊率 vs 普攻追擊 vs 固定直傷]
-  // - cdr / castSpd: R[冷卻縮減·恢復 vs 施法·蓄力·動作速度]
+  // - cdr / castSpd / chargeCastSpd / basicAtkSpd: R[冷卻縮減·恢復 vs 技能速度 vs 詠唱蓄力速度 vs 普攻速]
   // - awakenDur / awakenBonus / awakenDouble / awakenCdReduce: 精確 90s(->52s) 覺醒週期模型
   const RUNE_MECHANIC_SPECS = {
     // S0
@@ -4416,35 +4475,82 @@
   });
 
   // ---------------------------------------------------------------------------
-  // 台版 (TW) 實機文字校正：以 starmoon.game-db.tw 收錄的 S0/S1 台版刻印說明為準。
+  // 台版 (TW) 實機文字校正與職業條件動態模型：以 starmoon.game-db.tw 收錄的 S0/S1 台版刻印說明為準。
   // 每筆會先把所有數值欄位歸零，再套用台版數值（避免舊估值殘留）。
   // 遊戲關鍵字：
   //   「計數」(舊稱積累)：需要達成 N 次條件才觸發 → 翡翠森林使每次多計 1 次
   //   「疊層」(舊稱累積)：每次觸發獲得層數        → 雙子星使每次多疊 1 層
   //   兩者互不影響（翡翠不加速疊層、雙子不加速計數）。
-  // model：交給 runes-app.js 的動態模型（戰鬥時長、職業參數、永恆消缺陷）計算實際期望值。
+  // model：交給 runes-app.js 的動態模型（戰鬥時長、職業技能特性與定位、永恆消缺陷）計算實際期望值。
   // ---------------------------------------------------------------------------
   const RUNE_STAT_KEYS = [
-    'atk', 'dmg', 'skillDmg', 'finalDmg', 'heavyDmg', 'multiDmg', 'critRate', 'critDmg', 'addDmg',
+    'atk', 'dmg', 'skillDmg', 'chargeSkillDmg', 'finalDmg', 'heavyDmg', 'multiDmg', 'critRate', 'critDmg', 'addDmg',
     'procDmg', 'pursuitRate', 'basicPursuitRate', 'pursuitExtraMult', 'vulnDmg', 'armorBreakDmg',
-    'cdr', 'castSpd', 'basicAtkSpd', 'speed',
+    'cdr', 'castSpd', 'chargeCastSpd', 'basicAtkSpd', 'speed', 'ultGauge',
   ];
   const TW_RUNE_OVERRIDES = {
-    // ---- 缺陷 ----
+    // ---- 缺陷與負面代價 ----
     s0_w_duel: { atk: 18, multiDmg: -6, uptime: 1, tags: ['單體'],
       desc: '攻擊力+18%，多重打擊傷害-6%（台版未標示「缺陷」，永恆無法消除此減益）' },
     s1_w_tyrant: { critDmg: 35, uptime: 1, model: 'tyrant', tags: ['缺陷', '高上限'],
       desc: '戰鬥中每秒暴擊傷害+3.5%（最多 10 層=+35%），開戰立即 10 層。缺陷：暴擊命中時失去 1 層（依職業命中頻率與暴擊率估算平均層數；搭「永恆」鎖滿 35%）' },
     s1_a_outlaw: { dmg: 20, critRate: 10, uptime: 1, model: 'outlaw', tags: ['缺陷'],
       desc: '戰鬥中每 5 秒有 75% 機率 5 秒內給傷+20%、暴擊率+10%。缺陷：未觸發時改為減少相同數值（期望值 給傷+10%／暴率+5%；搭「永恆」為 +15%／+7.5%）' },
+    s1_w_gladiator: { dmg: 33, multiDmg: -10, uptime: 1, tags: ['缺陷', '高給傷'],
+      desc: '對敵人造成的傷害+33%。缺陷：多段攻擊傷害-10%（搭「永恆」消除）' },
     s1_w_hermit: { skillDmg: 30, cdr: -9, uptime: 1, tags: ['缺陷', '技傷'],
       desc: '技能傷害+30%。缺陷：冷卻時間恢復速度-9%（搭「永恆」消除）' },
+    s1_w_ancientmage: { cdr: 29, dmg: -10, uptime: 1, tags: ['缺陷', '極速冷卻'],
+      desc: '冷卻時間恢復速度+29%。缺陷：對敵人造成的傷害-10%（搭「永恆」消除）' },
     s1_a_templar: { multiDmg: 23, critRate: -8, uptime: 1, tags: ['缺陷', '連擊'],
       desc: '連擊傷害+23%。缺陷：暴擊率-8%（搭「永恆」消除）' },
+    s1_a_royalguard: { atk: 23, cdr: -7, uptime: 1, tags: ['缺陷', '高攻'],
+      desc: '攻擊力+23%。缺陷：冷卻時間恢復速度-7%（搭「永恆」消除）' },
     s1_a_archon: { dmg: 23, castSpd: -8, uptime: 1, tags: ['缺陷', '給傷'],
       desc: '對敵人造成的傷害+23%。缺陷：技能使用速度與施法／蓄力速度-8%（搭「永恆」消除）' },
+    s1_a_ancientguard: { atk: 23, uptime: 1, tags: ['缺陷', '高攻'],
+      desc: '攻擊力+23%。缺陷：移動速度-8%（不扣輸出屬性之全職高 CP 防具）' },
     s1_a_eternity: { skillDmg: 15, uptime: 1,
       desc: '神話防具：移除所有「缺陷」效果；技能傷害與基本攻擊傷害+15%' },
+    s1_a_spelltangle: { name: '咒文繩結', atk: 24, ultGauge: -15, uptime: 1, tags: ['高攻'],
+      desc: '攻擊力+24%；絕招量條獲得量-15%（舊譯：咒文纏結；台版未標示「缺陷」，永恆不消除）' },
+
+    // ---- 挑釁／嘲諷技能限定 (僅戰士、冰霜術士、騎士可觸發) ----
+    s1_a_assaultcaptain: { atk: 20, armorBreakDmg: 10, uptime: 0.9, model: 'tauntOnly',
+      desc: '挑釁（嘲諷）敵人時賦予防具破壞（10 秒敵受傷+10%，不重複），並在 15 秒內使自身攻擊力+20%（僅具挑釁技能職業可觸發：戰士／冰霜術士／騎士）' },
+    s0_a_wanderingknight: { procDmg: 8, uptime: 0.9, model: 'tauntOnly',
+      desc: '嘲諷敵人時製造吸收 5% 體力護盾，並對被嘲諷敵人造成各 3.8 倍基準傷害的持續傷害：恐懼與創傷（僅具挑釁技能職業可觸發：戰士／冰霜術士／騎士）' },
+
+    // ---- 恢復隊友技能限定 (治癒師／祭司／修道士／吟遊詩人常駐，騎士微幅，其餘職業無法觸發) ----
+    s0_e_goddesspower: { name: '權能', atk: 13, uptime: 0.95, model: 'allyHealOnly',
+      desc: '恢復隊友體力時，目標與自身 12 秒內攻擊力+13%（冷卻 9 秒；舊譯：女神之權能，僅具恢復隊友技能職業可觸發）' },
+    s0_a_spire: { dmg: 15, uptime: 0.9, model: 'allyHealOnly',
+      desc: '恢復隊友體力時 15 秒內對敵人造成的傷害+5%（最多 3 層=+15%，冷卻 5 秒；僅具恢復隊友技能職業可觸發）' },
+    s1_a_sacreddecree: { atk: 15, uptime: 0.9, model: 'allyHealOnly',
+      desc: '恢復隊友體力時 5 秒內攻擊力+15%、恢復量+9%（僅具恢復隊友技能職業可觸發）' },
+    s1_w_endlesscycle: { procDmg: 14, uptime: 0.85, stackRule: 'count', model: 'allyHealOnly',
+      desc: '計數：恢復我方 20 次後下次攻擊展開 9m 黑暗傷害魔法陣（4.5 秒內每 0.5 秒造成 2.1 倍基準傷害）；攻擊敵人 20 次後下次恢復展開治療陣（每 0.5 秒最多計數 1 次；需具恢復隊友技能方可觸發）' },
+    s1_e_guidinglight: {
+      atk: 28,
+      uptime: 1,
+      model: 'guidinglight',
+      tags: ['支援'],
+      desc: '施放絕招時自身與周圍 15m 隊友 15 秒內攻擊力+8%；恢復隊友時自身 15 秒內攻擊力+20%（無恢復隊友技能職業僅能觸發絕招+8%）',
+    },
+
+    // ---- 職業系別專用 (XX系職業專用) ----
+    s0_a_bladebastion: { procDmg: 10, uptime: 0.9, model: 'familyOnly', reqFamily: 'warrior',
+      desc: '強擊命中時造成該技能威力 20% 的持續傷害：創傷（戰士系職業專用：戰士／大劍戰士／劍術士／騎士）' },
+    s0_a_silentwind: { dmg: 13, uptime: 0.9, model: 'familyOnly', reqFamily: 'archer',
+      desc: '周圍 3m 範圍內沒有敵人時，對敵人造成的傷害+13%（弓手系職業專用：弓手／弩手／長弓兵）' },
+    s0_a_condensedmana: { name: '濃縮魔力', atk: 15, uptime: 1, model: 'familyOnly', reqFamily: 'mage', lowRes: true,
+      desc: '持有資源低於 50% 時，攻擊力+15%（魔法師系職業專用；舊譯：凝縮魔力）' },
+    s0_a_sacredtraining: { atk: 12, uptime: 0.9, model: 'familyOnly', reqFamily: 'healer', auxScale: true,
+      desc: '使用輔助技能時 10 秒內攻擊力與對隊友治療量各+4%（最多 3 層=+12%；治癒師系職業專用）' },
+    s0_a_thrillingmotif: { atk: 12, uptime: 1, model: 'familyOnly', reqFamily: 'bard', partyOnly: true,
+      desc: '組隊遊戲時攻擊力+12%（吟遊詩人系職業專用；單人模式不生效）' },
+    s0_a_gambler: { dmg: 12, uptime: 1, model: 'thiefOnly',
+      desc: '對持有中毒／創傷的敵人給傷+12%，對無防備敵人給傷+5%（盜賊系職業專用；無中毒／創傷來源時僅吃無防備+5%）' },
 
     // ---- 疊層 (雙子星可加倍) ----
     s1_a_gemini: { castSpd: 7, uptime: 1, stackRule: 'stack', tags: ['疊層', '施法'],
@@ -4481,12 +4587,132 @@
       desc: '計數：暴擊命中 6 次時，下次攻擊造成 4.5 倍基準傷害，並使自身 10 秒內攻擊力+12%（冷卻 3 秒）' },
     s1_a_wooddeer: { atk: 12, procDmg: 8, uptime: 0.92, stackRule: 'count',
       desc: '計數：追加打擊命中 6 次時，下次攻擊造成 5.6 倍基準傷害，並使自身 10 秒內攻擊力+12%（冷卻 4 秒）' },
-    s1_a_forgottensanctum: { procDmg: 14, uptime: 0.85, stackRule: 'count',
-      desc: '計數：技能或基本攻擊使用 60 次時，5 秒內每 0.1 秒向周圍亂射元素箭矢（1.5 倍基準傷害）' },
-    s1_w_endlesscycle: { dmg: 6, procDmg: 12, uptime: 0.85, stackRule: 'count',
-      desc: '計數：恢復我方 20 次後展開 9m 黑暗傷害魔法陣；攻擊敵人 20 次後展開治療魔法陣（每 0.5 秒最多計數 1 次）' },
+    s1_a_forgottensanctum: { procDmg: 14, uptime: 0.85, stackRule: 'count', model: 'meleeRange',
+      desc: '計數：技能或基本攻擊使用 60 次時，5 秒內每 0.1 秒對自身周圍 2.5m 範圍亂射元素箭矢（1.5 倍基準傷害；近戰貼身向）' },
 
-    // ---- 台版數值校正 ----
+    // ---- 僅施法與蓄力加速 (依職業詠唱／蓄力技能占比折算) ----
+    s1_w_frostwind: { atk: 20, chargeCastSpd: 25, uptime: 1,
+      desc: '攻擊力+20%，施法與蓄力速度+25%（依職業詠唱／蓄力技能占比折算循環收益）' },
+    s1_a_obsession: { dmg: 10, chargeCastSpd: 25, uptime: 1,
+      desc: '施法與蓄力速度+25%，對敵人造成的傷害+10%（依職業詠唱／蓄力技能占比折算循環收益）' },
+    s0_a_supernatural: { chargeCastSpd: 25, uptime: 0.75,
+      desc: '使用技能或基本攻擊時，55% 機率 5 秒內施法及蓄力速度+25%（依職業詠唱／蓄力技能占比折算）' },
+    s1_e_archmage: {
+      chargeSkillDmg: 14,
+      castSpd: 14,
+      uptime: 1,
+      awakenDur: 20,
+      awakenBonus: { atk: 45, castSpd: 25 },
+      desc: '攻擊時 50% 機率覺醒 20 秒，攻擊力+45%、技能使用速度與施法蓄力速度+25%（CD 90s）；常駐技能使用與施法蓄力速度+14%、施法及蓄力技能傷害+14%',
+    },
+    s2_w_revelation: { atk: 25, chargeCastSpd: 28, uptime: 1,
+      desc: '法師／祭司／電法／大劍／長弓首選：常駐大幅提升攻擊力+25% 與施法／蓄力速度+28%（S2 版霜風+）' },
+    s2_a_sealmage: { skillDmg: 20, chargeCastSpd: 14, uptime: 0.95,
+      desc: '大劍（74% 採用率）與法系必帶：提升技能傷害+20% 與施法／蓄力速度+14%' },
+    s2_a_scaledsage: { atk: 14, skillDmg: 16, chargeCastSpd: 12, uptime: 0.95,
+      desc: '龍鱗法系防具：提升攻擊力+14%、技能傷害+16% 與施法／蓄力速度+12%' },
+
+    // ---- 站樁／位移技能／交戰距離定位連動 ----
+    s1_a_silentmountain: { atk: 22, uptime: 1, model: 'stationary',
+      desc: '4 秒期間若未移動，攻擊力+22%（遠程站樁向；高頻位移職業覆蓋率低）' },
+    s0_a_snipe: { atk: 15, uptime: 1, model: 'stationary',
+      desc: '3 秒期間若未移動，攻擊力+15%（遠程站樁向；高頻位移職業覆蓋率低）' },
+    s0_a_redpact: { name: '紅色盟約', atk: 18, uptime: 1, model: 'redpact',
+      desc: '攻擊命中時於自身位置製造持續 10 秒魔力符文陣，站在符文上時攻擊力+18%（冷卻 15 秒；舊譯：赤紅盟約，依站樁率估算）' },
+    s0_a_plainswanderer: { dmg: 12, uptime: 1, model: 'moveSkill',
+      desc: '使用移動技能時，10 秒期間對敵人造成的傷害+12%、移動速度+30%（無位移技能職業無法觸發）' },
+    s1_a_breeze: { multiDmg: 22, uptime: 1, model: 'breeze',
+      desc: '戰鬥開始或使用移動技能時獲得 4 層持續 16 秒的加速（每層連擊傷害+5.5%，最高+22%），每 4 秒失去 1 層（依職業位移技能頻率估算）' },
+    s1_a_windcage: { name: '風之箭', procDmg: 12, uptime: 1, model: 'windarrow',
+      desc: '移動 10m 後下次攻擊向目標發射風之箭造成 12.7 倍基準傷害，並於 10 秒內使移動速度+20%（每 10 秒最多 2 次；舊譯：風之籠）' },
+    s1_a_sun: { procDmg: 11, uptime: 0.95, model: 'meleeRange',
+      desc: '每 3.5 秒對自身周圍 3m 範圍內的敵人造成 8.9 倍基準傷害（近戰貼身向，遠程職業覆蓋極低）' },
+    s0_a_permafrost: { procDmg: 8, uptime: 1, model: 'meleeRange',
+      desc: '戰鬥中每秒對周圍 4m 半徑內的敵人造成 1.2 倍基準傷害的持續傷害：冰凍（近戰／中距向）' },
+    s0_w_fiercebattle: { dmg: 18, uptime: 1, model: 'crowd',
+      desc: '自身周圍 5m 範圍內敵人越多，對敵人造成的傷害最多+18%（近戰群戰向，單王與遠程折減）' },
+    s0_a_mercenaryking: { dmg: 12, uptime: 1, model: 'crowd',
+      desc: '自身周圍 5m 範圍內敵人越多，對敵人造成的傷害最多+12%、受傷最多-6%（近戰群戰向，單王與遠程折減）' },
+    s1_a_brawler: { dmg: 16, uptime: 1, model: 'brawler',
+      desc: '自身周圍 6m 範圍內有敵人時給傷+12%~16%、減傷 8%~12%（3 名敵人達上限；近戰單王保底+12%，遠程職業難覆蓋）' },
+    s1_a_approachingdeath: { procDmg: 14, uptime: 1, model: 'rangedDist',
+      desc: '每 10 秒發射緩速黑暗球體，依飛行距離造成 14.4~31.2 倍基準傷害（18m 達最大倍率；遠程職業收益更高）' },
+
+    // ---- 普攻減CD／迎擊／輔助技／破防技／低資源／絕招窗口連動 ----
+    s1_w_infinity: { atk: 20, cdr: 20, basicAtkSpd: 12, uptime: 0.95, model: 'basicCdr',
+      desc: '神話武器：攻擊力+20%；使用基本攻擊時所有技能冷卻時間減少 9%；使用技能時 5 秒內攻擊速度+12%（依職業普攻穿插頻率折算減 CD）' },
+    s1_w_oblivion: { atk: 19, cdr: 16, uptime: 1, model: 'basicCdr',
+      desc: '攻擊力+19%；基本攻擊命中時所有技能冷卻時間減少 9%（依職業普攻穿插頻率折算減 CD）' },
+    s0_w_marvel: { cdr: 18, uptime: 1, model: 'basicCdr',
+      desc: '基本攻擊命中時，所有技能冷卻時間減少 8%（依職業普攻穿插頻率折算減 CD）' },
+    s0_w_ragingwind: { name: '席捲狂風', atk: 24, uptime: 1, model: 'basicStack',
+      desc: '基本攻擊時 6 秒內攻擊力每次+4%（最多 6 層=+24% 攻；舊譯：狂風，依職業普攻頻率估算維持率）' },
+    s0_a_sneakstrike: { atk: 24, uptime: 1, model: 'counterHit',
+      desc: '迎擊（反擊）攻擊命中時，4 秒內攻擊力+24%（依職業迎擊頻率估算覆蓋率）' },
+    s0_a_blackflame: { name: '黑色火焰', procDmg: 8, uptime: 1, model: 'counterHit',
+      desc: '交叉迎擊命中對 3m 敵人造成 6.8 倍灼傷持續傷；迎擊攻擊對目標造成 8.7 倍恐懼持續傷（冷卻各 3 秒；舊譯：漆黑烈焰）' },
+    s0_w_magicseeker: { name: '魔法探究者', dmg: 21, uptime: 1, model: 'auxSkill',
+      desc: '使用輔助／生存技能時 7 秒內對敵造成的傷害+7%（最多 3 層=+21%），輔助／生存技能傷害+5%（舊譯：魔法探求者，依職業輔助技能頻率估算）' },
+    s1_a_claw: { dmg: 24, uptime: 1, model: 'breakSkill',
+      desc: '破防技能造成的傷害+24%，破防削韌量+24%，無防備傷害+24%（依職業破防技能占比與無防備窗口計算）' },
+    s0_a_barrenland: { dmg: 9, pursuitRate: 6, uptime: 1, model: 'lowResource',
+      desc: '持有資源低於 50% 時，對敵人造成的傷害+9%、追加攻擊機率+6%（依職業低資源時間占比估算）' },
+    s1_a_desolation: { dmg: 12, pursuitRate: 7, uptime: 1, model: 'lowResource',
+      desc: '持有資源低於 50% 時，對敵人造成的傷害+12%、追擊機率+7%（依職業低資源時間占比估算）' },
+    s1_a_ruin: { atk: 25, uptime: 1, model: 'ult20',
+      desc: '使用絕招時，20 秒期間攻擊力+25%（依絕招充能週期計算覆蓋率）' },
+    s0_a_downpour: { name: '猛烈驟雨', dmg: 30, uptime: 1, model: 'ult15',
+      desc: '使用絕招時，15 秒期間對敵人造成的傷害+30%（舊譯：傾盆大雨，依絕招充能週期計算覆蓋率）' },
+    s0_a_overcharge0: { name: '過載', procDmg: 14, uptime: 1, model: 'ult10',
+      desc: '使用絕招時，10 秒期間每秒對周圍敵人造成 4.8 倍基準傷害的持續傷害：觸電（舊譯：過充能）' },
+    s0_e_goddessgrace: { name: '加護', dmg: 25, uptime: 1, model: 'grace30',
+      desc: '戰鬥開始時及使用絕招時，30 秒期間對敵人造成的傷害+25%（舊譯：女神之加護，依戰鬥時長與絕招週期計算覆蓋率）' },
+    s0_e_fierce: { heavyDmg: 18, uptime: 1, model: 'fierceHit',
+      desc: '連擊命中時，5 秒期間對敵人造成的強擊傷害+18%（冷卻 10 秒，最高 50% 覆蓋率）' },
+    s0_e_nimble: { multiDmg: 18, uptime: 1, model: 'nimbleHit',
+      desc: '強擊命中時，5 秒期間對敵人造成的連擊傷害+18%（冷卻 10 秒，最高 50% 覆蓋率）' },
+
+    // ---- 台版實機數值校正與幽靈屬性清除 ----
+    s1_a_blindprophet: { awakenCdReduce: 38, uptime: 1,
+      desc: '徽章「覺醒」的冷卻時間減少 38 秒（90s→52s）' },
+    s1_a_meteor: { procDmg: 20, uptime: 0.92,
+      desc: '塔巴勒塔斯團本符文（唯一互斥）：攻擊造成基準直傷並將充能轉為電力追加直傷（CD 15s）；電力≥100 覺醒／絕招進入超載，每秒向目標周圍 3.5m 發射 7.6 倍基準傷害魔力砲' },
+    s1_a_supernova: { atk: 12, procDmg: 15, uptime: 0.92,
+      desc: '塔巴勒塔斯團本符文（唯一互斥）：攻擊造成直傷並於 15 秒內攻+5%＋每點電力額外直傷與+0.04%攻（CD 15s）；覺醒／絕招消耗全電力對周圍 10m 釋放爆發直傷' },
+    s1_a_resoundingthunder: { castSpd: 14, basicAtkSpd: 14, procDmg: 12, uptime: 0.92,
+      desc: '塔巴勒塔斯團本符文（唯一互斥）：攻擊時 15 秒內技能使用速度、攻擊速度、施法蓄力速度+6%＋電力×0.06%（CD 15s）；電力≥100 覺醒／絕招超載命中釋放 7.6 倍電力直傷' },
+    s1_a_lightningwhip: { name: '雷電之鞭', dmg: 18, procDmg: 10, uptime: 0.92,
+      desc: '塔巴勒塔斯團本符文（唯一互斥）：攻擊時 15 秒內對敵人造成的傷害+9%＋電力×0.09%（CD 15s）；電力≥100 覺醒／絕招超載命中揮舞鎖鏈造成 7.6 倍直傷（舊譯：閃電鞭）' },
+    s1_w_echoingwrath: { atk: 11, procDmg: 18, uptime: 0.95,
+      desc: '神話武器：連擊命中造成前方 11 倍直傷＋3.5 倍冰凍持續傷；重擊命中造成前方 11 倍直傷＋3.5 倍灼燒持續傷（各 CD 8s）；常駐攻+5%（強化+10／+15 共+11% 攻）' },
+    s1_a_shadowcorridor: { procDmg: 22, uptime: 1,
+      desc: '神話防具：戰鬥中分別每 2／3／4 秒（+15 追加每 5 秒）發射魔力鎖鏈對前方造成 2.5 倍基準傷害' },
+    s1_a_closedfate: { procDmg: 15, armorBreakDmg: 10, uptime: 0.95,
+      desc: '神話防具：攻擊命中生成 1／2／4 重結界對目標及周圍造成 6.8 倍基準傷害，並賦予防具破壞（10 秒敵受傷+10%，不重複；CD 5s）' },
+    s1_a_worldmalice: { dmg: 22, uptime: 1, model: 'worldMalice',
+      desc: '神話防具：對持有元素持續傷害的敵人給傷+16%，無防備傷害+16%；強化 +10／+15 時給傷各額外+3%（無元素持續傷來源時無法穩定吃滿+16%）' },
+    s1_a_wildfire: { critRate: 14, uptime: 0.9,
+      desc: '攻擊擁有持續傷害：灼燒的敵人時，暴擊率在 5 秒內+14%（冷卻 3 秒）' },
+    s1_a_snowmountain: { pursuitRate: 16, uptime: 0.9,
+      desc: '攻擊擁有持續傷害：冰凍的敵人時，追擊機率在 5 秒內+16%（冷卻 3 秒）' },
+    s1_a_sweepingwind: { procDmg: 15, uptime: 0.9,
+      desc: '攻擊命中時於目標位置召喚龍捲風拉拽周圍 5m 敵人 3 秒，每 0.5 秒造成 3.8 倍基準傷害（冷卻 10 秒）' },
+    s1_a_elemental: { procDmg: 14, uptime: 0.95,
+      desc: '攻擊命中時向前方 10m 發射火／冰／電 3 種屬性投射物，分別造成 4.2 倍基準屬性直傷（冷卻 5 秒；屬直接屬性傷害非持續傷害）' },
+    s1_w_ripplingblade: { procDmg: 15, basicAtkSpd: 10, uptime: 0.95,
+      desc: '使用技能後下次基本攻擊命中額外造成 15.2 倍基準傷害，並使下 1 次攻擊的攻擊速度+10%' },
+    s1_a_rush: { castSpd: 20, uptime: 0.5,
+      desc: '使用技能時，25% 機率 5 秒期間施法與蓄力速度及技能使用速度+20%' },
+    s1_a_sandstorm: { castSpd: 13, basicAtkSpd: 13, uptime: 1,
+      desc: '常駐技能使用速度與攻擊速度+10%；命中無防備狀態敵人時 10 秒內額外+24%' },
+    s1_w_destroyer: { atk: 18, dmg: 7, uptime: 1,
+      desc: '常駐攻擊力+18%，無防備傷害+48%（無防備期折算約常駐給傷+7%）' },
+    s1_a_pulverize: { atk: 6, dmg: 6, uptime: 1,
+      desc: '常駐攻擊力+6%；命中無防備狀態敵人時 10 秒內給傷+28%（折算約常駐給傷+6%）' },
+    s0_e_berserk: { dmg: 18, uptime: 0.15,
+      desc: '對敵人造成的破防傷害+30%，無防備傷害+18%（僅於破防無防備窗口增傷）' },
+    s0_a_stormplus: { name: '風暴+', castSpd: 40, basicAtkSpd: 40, uptime: 0.14,
+      desc: '命中無防備狀態敵人時，5 秒期間技能施放速度與攻擊速度+40%（舊譯：暴風+）' },
     s1_w_goldenemblem: { dmg: 20, uptime: 1, tags: ['給傷'],
       desc: '對敵人造成的傷害+20%；裝備金色聖騎士神器時攻擊力額外+10%（神器加成未計入）' },
     s1_a_fixer: { dmg: 7, basicAtkSpd: 30, basicPursuitRate: 30, uptime: 1,
@@ -4526,25 +4752,10 @@
       tags: ['覺醒', '普攻追擊'],
       desc: '攻擊時 50% 機率覺醒 35 秒，攻擊力+55%、攻擊速度+20%、基本攻擊追擊率+20%（CD 90s）；常駐攻擊速度+24%、基本攻擊追擊率+24%（舊譯：飛散之劍）',
     },
-    s1_e_guidinglight: {
-      atk: 28,
-      uptime: 1,
-      model: 'guidinglight',
-      tags: ['支援'],
-      desc: '施放絕招時自身與周圍 15m 隊友 15 秒內攻擊力+8%；恢復隊友時自身 15 秒內攻擊力+20%（非治療職業僅能觸發絕招+8%）',
-    },
     s0_a_initial: { atk: 20, uptime: 1, model: 'opener',
       desc: '戰鬥開始時 30 秒內攻擊力+20%（戰鬥越長平均越低）' },
-    s0_w_fiercebattle: { dmg: 18, uptime: 1, model: 'crowd',
-      desc: '自身周圍 5m 敵人越多給傷最多+18%（單王團本約半效）' },
-    s0_a_mercenaryking: { dmg: 12, uptime: 1, model: 'crowd',
-      desc: '自身周圍 5m 敵人越多給傷最多+12%、受傷最多-6%（單王團本約半效）' },
-    s1_a_brawler: { dmg: 16, uptime: 1, model: 'crowd',
-      desc: '周圍 6m 內有敵人時給傷+12%~16%、減傷 8%~12%（3 名敵人達上限，單王團本約半效）' },
     s0_a_elementalist: { atk: 10.5, uptime: 1, model: 'elementalist',
       desc: '攻擊持有灼傷／冰凍／觸電的敵人時，各 9 秒內攻擊力+3.5%（各冷卻 10 秒，三系最高+10.5%；依自身元素來源計算）' },
-    s1_a_silentmountain: { atk: 22, uptime: 0.78,
-      desc: '4 秒內未移動時，攻擊力+22%（遠程站樁輸出向）' },
     s0_w_soulreaper: { atk: 20, armorBreakDmg: 10, uptime: 1, model: 'mental',
       desc: '攻擊持有恐懼持續傷害的敵人時，賦予防具破壞（10 秒受傷+10%，不重複），並使自身 10 秒內攻擊力+10%（最多 2 層=+20%）' },
     s0_w_burst: { procDmg: 10, armorBreakDmg: 10, uptime: 0.9,
@@ -4553,26 +4764,20 @@
       desc: '深淵地獄武器：對敵人造成的傷害+25%，所有技能冷卻時間增加 6%' },
     s0_e_wise: { cdr: 18, uptime: 1,
       desc: '所有技能冷卻時間減少 18%' },
-    s0_w_marvel: { cdr: 18, uptime: 1,
-      desc: '基本攻擊命中時，所有技能冷卻時間減少 8%（高頻普攻職業折算約冷卻+18%）' },
-    s1_w_oblivion: { atk: 19, cdr: 16, uptime: 1,
-      desc: '攻擊力+19%；基本攻擊命中時所有技能冷卻時間減少 9%' },
     s0_a_crystal: { dmg: 12, uptime: 1,
       desc: '格里斯貝恩團本防具：戰鬥中每秒獲得共鳴，給傷+2%（最多 12 層=+24%），疊滿後層數逐漸歸零再重疊（平均約+12%）' },
     s0_a_burningheart: { dmg: 12, uptime: 1, model: 'timeramp', ramp: { interval: 5, max: 10, start: 0, stat: 'dmg', per: 1.2 },
       desc: '格里斯貝恩團本防具：戰鬥中每 5 秒給傷+1.2%、受傷+0.4%（最多 10 層=+12%；持有傾盆烈焰時受傷改為減傷）' },
-    s0_e_steadfast: { atk: 10, uptime: 1, model: 'timeramp', ramp: { interval: 15, max: 10, start: 0, stat: 'atk', per: 1 },
-      desc: '戰鬥中每 15 秒攻擊力與防禦力+1%（最多 10 層=+10%，需 150 秒疊滿）' },
+    s0_e_steadfast: { name: '堅實+', atk: 10, uptime: 1, model: 'timeramp', ramp: { interval: 15, max: 10, start: 0, stat: 'atk', per: 1 },
+      desc: '攻擊命中時直到戰鬥結束每 15 秒攻擊力與防禦力各+1%（最多 10 層=+10%，需 150 秒疊滿；舊譯：堅固+）' },
+    s0_a_enlightenment: { name: '領悟', atk: 10, uptime: 1,
+      desc: '職業等級達 40 以上時攻擊力+6%，達 65 以上時額外+4%（常駐+10% 攻；舊譯：覺悟）' },
     s0_a_giantarm: { procDmg: 8, armorBreakDmg: 10, uptime: 0.9,
       desc: '格里斯貝恩團本防具：攻擊命中時對目標與周圍 2.5m 造成 10881 傷害，並賦予護甲破壞（10 秒受傷+10%，不重複；冷卻 10 秒）' },
-    s0_a_gambler: { dmg: 13, uptime: 0.85, model: 'thiefOnly',
-      desc: '對持有中毒／創傷的敵人給傷+12%，對無防備敵人給傷+5%（盜賊系職業專用）' },
     s1_a_hunter: { dmg: 17.5, uptime: 1,
       desc: '對敵人造成的傷害+10%；攻擊體力 80% 以上或 30% 以下的目標時 10 秒內給傷再+15%（約半場觸發）' },
     s1_a_wedge: { procDmg: 10, armorBreakDmg: 10, uptime: 0.75,
       desc: '攻擊時造成 25.4 倍基準傷害；目標無防備時賦予防具破壞（10 秒受傷+10%，不重複；冷卻 10 秒）' },
-    s1_a_breeze: { multiDmg: 22, uptime: 0.7,
-      desc: '戰鬥開始或使用移動技能時獲得 4 層加速（每層連擊傷害+5.5%，最高+22%），每 4 秒失去 1 層' },
     s1_a_treebark: { dmg: 20, uptime: 1,
       desc: '對敵人造成的傷害+20%；使用快捷欄道具時 10 秒內受傷-10%；受到持續傷害時自動使用繃帶（冷卻 20 秒）' },
     s1_a_pouringflame: { heavyDmg: 5, procDmg: 10, uptime: 0.9, tags: ['強擊', '火傷'],
@@ -4582,18 +4787,101 @@
     s1_a_earthrumble: { atk: 8, uptime: 1, model: 'earthrumble',
       desc: '攻擊力+8%；戰鬥開始時額外攻擊力+30%，每 3 秒減少 2%（約 45 秒歸零，短戰速刷極強）' },
 
+    // ---- S0 異常直傷武器（清除幽靈常駐給傷%） ----
+    s0_w_plague: { name: '疫病+', procDmg: 8, uptime: 0.85,
+      desc: '攻擊命中賦予 5 秒腐敗；持有目標死亡時對周圍所有敵人造成 11.6 倍基準傷害的持續傷害：中毒（舊譯：瘟疫+）' },
+    s0_w_harshwinter: { name: '凜冽寒冬', procDmg: 8, uptime: 0.9,
+      desc: '強擊命中造成 4.2 倍基準傷害的持續傷害：冰凍，並使目標 10 秒內移速-50%、攻擊力-10%（冷卻 3 秒；舊譯：冷酷寒冬）' },
+    s0_w_livinglightning: { name: '活體雷霆', procDmg: 8, uptime: 0.9,
+      desc: '使用強擊技能時，6 秒內基本攻擊額外造成 1.7 倍基準傷害的持續傷害：觸電（冷卻 10 秒；舊譯：躍動雷火）' },
+    s0_w_burningember: { name: '燃燒餘燼', procDmg: 8, uptime: 0.9,
+      desc: '使用連擊技能時，6 秒內基本攻擊對周圍最多 4 名敵人造成 1.3 倍基準傷害的持續傷害：灼傷（冷卻 10 秒；舊譯：燃燒火種）' },
+    s0_w_harmony: { procDmg: 9, uptime: 0.9,
+      desc: '攻擊命中時 35% 機率造成 6.3 倍基準傷害的持續傷害：灼傷、冰凍或觸電（冷卻各 10 秒）' },
+    s0_w_lightdark: { procDmg: 9, uptime: 0.9,
+      desc: '攻擊命中時 35% 機率造成 9.4 倍基準傷害的持續傷害：審判或絕望（冷卻各 10 秒）' },
+    s0_w_agony: { procDmg: 9, uptime: 0.9,
+      desc: '攻擊命中時 35% 機率造成 6.3 倍基準傷害的持續傷害：中毒、創傷或恐懼（冷卻各 10 秒）' },
+    s0_w_twistedblade: { procDmg: 11, uptime: 0.9,
+      desc: '深淵地獄武器：使用技能後下次基本攻擊對敵人周圍 3m 所有敵人造成 7.6 倍基準傷害的持續傷害：絕望' },
+    s0_a_loomingshadow: { name: '陰影逼近', dmg: 9, procDmg: 5, uptime: 0.95,
+      desc: '深淵地獄防具：連擊命中造成 0.55 倍絕望持續傷，10 秒內給傷+3%（最多 3 層=+9%，CD 0.5s；舊譯：襲來暗影）' },
+    s0_a_poisonmist0: { name: '毒瘴', procDmg: 7, uptime: 0.95,
+      desc: '攻擊命中於目標位置製造 4 秒毒霧，每秒對 3m 內敵人造成 1 倍中毒持續傷（冷卻 4 秒；舊譯：毒霧）' },
+    s0_a_frozenflame: { name: '冰封火苗', procDmg: 8, uptime: 0.9,
+      desc: '刻印於上衣時普攻 30% 機率造成 12.5 倍灼傷；刻印於下裝時技能 30% 機率造成 12.5 倍冰凍（冷卻 10 秒；舊譯：冰凍之焰）' },
+
+    // ---- 特定持續傷害觸發防具（需對應異常來源） ----
+    s0_a_frozenplus: { name: '冰封+', procDmg: 8, uptime: 1, model: 'dotGate', reqDot: 'ice',
+      desc: '攻擊持有持續傷害：冰凍的敵人時，5 秒後造成 5.2 倍基準追加傷害（冷卻 5 秒；舊譯：凍結+，需冰凍來源）' },
+    s0_a_agonyplus: { procDmg: 8, uptime: 1, model: 'dotGate', reqDot: 'mental',
+      desc: '攻擊持有持續傷害：恐懼的敵人時，對周圍 6m 敵人造成 4 倍基準恐懼持續傷（冷卻 5 秒；需精神恐懼來源）' },
+    s0_a_weakenplus: { procDmg: 8, uptime: 1, model: 'dotGate', reqDot: 'poison',
+      desc: '攻擊持有持續傷害：中毒的敵人時，造成 5.2 倍基準追加傷害（冷卻 5 秒；需中毒來源）' },
+    s0_a_erosion0: { procDmg: 9, uptime: 1, model: 'dotGate', reqDot: 'dark',
+      desc: '攻擊持有持續傷害：絕望的敵人時，依自身賦予弱化數造成 4.16／5.2／7.8 倍基準傷害（冷卻 5 秒；需暗黑絕望來源）' },
+    s0_a_polarnight: { procDmg: 8, uptime: 1, model: 'dotGate', reqDot: 'holy',
+      desc: '攻擊持有持續傷害：審判的敵人時，額外造成 3.1 倍基準傷害的持續傷害：絕望（冷卻 3 秒；需神聖審判來源）' },
+
+    // ---- 純防禦／回血／充能符文（清除虛構輸出給傷%） ----
+    s0_a_blackoath: { name: '黑色誓約', uptime: 1,
+      desc: '攻擊命中時於自身位置製造 10 秒保護符文陣，站在符文上時受到傷害-18%（冷卻 15 秒；舊譯：漆黑誓約，純防禦效果）' },
+    s0_a_offeringplus: { uptime: 1,
+      desc: '攻擊持有持續傷害：審判的敵人時恢復 1.8% 體力（冷卻 5 秒，純續航效果）' },
+    s0_a_protectionplus: { uptime: 1,
+      desc: '受到的持續傷害減少 20%（純防禦效果）' },
+    s0_a_lifeplus: { uptime: 1,
+      desc: '受到敵人傷害時 10 秒內防禦力+0.5% 並總共恢復 0.4% 體力（最多 10 層，純防禦續航效果）' },
+    s0_a_citadelplus: { name: '要塞+', uptime: 1,
+      desc: '體力在 75% 以上時，受到敵人的傷害減少 10%（舊譯：城砦+，純防禦效果）' },
+    s0_a_brawlplus: { uptime: 1,
+      desc: '自身周圍 5m 範圍內敵人越多，受到敵人的傷害最多減少 15%（純防禦效果）' },
+    s0_a_survivalinstinct: { uptime: 1,
+      desc: '被敵人攻擊破防時，6 秒期間受到傷害減少 30%（純防禦效果）' },
+    s0_a_endlessvitality: { uptime: 1,
+      desc: '追加攻擊命中時恢復自身 1.3% 體力（冷卻 0.5 秒，純續航效果）' },
+    s0_a_fiercewill: { ultGauge: 12, uptime: 1, model: 'beHit',
+      desc: '受到敵人傷害時 35% 機率獲得 9 點絕招量條（冷卻 3 秒；純絕招充能效果）' },
+
     // ---- 會被重置／有觸發條件的層數：連動職業參數 ----
     s0_w_blindrage: { dmg: 24, uptime: 1, model: 'resetMulti',
       desc: '連擊命中時給傷+2%（最多 12 層=+24%），非連擊命中立即解除（依職業連擊比例估算平均層數）' },
-    s2_w_giantrage: { model: 'resetHeavy' },
-    s0_w_risingmist: { model: 'hitReset' },
-    s0_w_oldgladiator: { model: 'beHit' },
+    s0_w_risingmist: { name: '翻湧迷霧', atk: 24, uptime: 1, model: 'hitReset',
+      desc: '戰鬥中每 2 秒攻擊力每次+6%（最多 4 層=+24% 攻），受到傷害時效果重置（舊譯：湧起之霧，依職業距離與組隊估算維持率）' },
+    s0_w_oldgladiator: { name: '古劍鬥士', atk: 24, uptime: 1, model: 'beHit',
+      desc: '受到敵人傷害時 6 秒內攻擊力每次+4%（最多 6 層=+24% 攻；舊譯：古角鬥士，依職業距離與單人／組隊受擊率估算）' },
     s1_a_chaos: { model: 'dotNeeded' },
+    s2_w_giantrage: { model: 'resetHeavy' },
+    s2_w_radiance: { model: 'radianceDot' },
+    s2_w_darkcloud: { model: 'darkcloudDot' },
     s2_a_dignity: { model: 'mastery' },
+    s2_a_pride: { model: 'supportMastery' },
+    s2_a_silverhymn: { model: 'allyHealOnly' },
+    s2_a_sleepingearth: { model: 'stationary' },
+    s2_a_blurryform: { model: 'moveSkill' },
+    s2_a_forestguide: { model: 'rangedDist' },
+    s2_a_revenge: { model: 'counterHit' },
+    s2_a_gravekeeper: { model: 'gravekeeperDot' },
+    s2_a_seaserpent: { model: 'seaserpentDot' },
     s2_a_formless: { model: 'formless' },
   };
-  // model-only entries (no TW text available, e.g. S2) keep their stats.
-  const TW_MODEL_ONLY = new Set(['s2_w_giantrage', 's0_w_risingmist', 's0_w_oldgladiator', 's1_a_chaos', 's2_a_dignity', 's2_a_formless']);
+  // model-only entries (no TW text override, e.g. S2) keep their base stats and attach dynamic class/trigger model.
+  const TW_MODEL_ONLY = new Set([
+    's1_a_chaos',
+    's2_w_giantrage',
+    's2_w_radiance',
+    's2_w_darkcloud',
+    's2_a_dignity',
+    's2_a_pride',
+    's2_a_silverhymn',
+    's2_a_sleepingearth',
+    's2_a_blurryform',
+    's2_a_forestguide',
+    's2_a_revenge',
+    's2_a_gravekeeper',
+    's2_a_seaserpent',
+    's2_a_formless',
+  ]);
   OFFICIAL_RUNES.forEach((r) => {
     const ov = TW_RUNE_OVERRIDES[r.id];
     if (!ov) return;
@@ -4932,6 +5220,7 @@
     ARCHETYPES,
     CLASSES,
     CLASS_COMBAT_PROFILES,
+    CLASS_SKILL_TRAITS,
     CLASS_PRIMARY_STATS,
     CHAR_STAT_FIELDS,
     CHAR_STAT_FIELD_BY_KEY,
