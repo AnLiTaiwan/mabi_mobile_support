@@ -6,6 +6,9 @@
 (function () {
   'use strict';
 
+  // 顯示於頁首標題旁的語意化版本號（每次更新必調整，依最高變更層級進位：大改版 MAJOR > 新功能 MINOR > Bug修復 PATCH）
+  const APP_VERSION = 'v1.0.0';
+
   const STORAGE_KEY = 'mabi_mobile_hub_v1';
   const LEGACY_STORAGE_KEYS = [
     'mabi_mobile_manager_state_v5',
@@ -3219,6 +3222,13 @@
     });
   }
 
+  function applyAppVersionBadges() {
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+    document.querySelectorAll('[data-app-version]').forEach((el) => {
+      el.textContent = APP_VERSION;
+    });
+  }
+
   function init(options = {}) {
     if (typeof options.normalizeState === 'function') {
       normalizers.push(options.normalizeState);
@@ -3257,6 +3267,7 @@
     persistLocalState();
 
     applyTheme();
+    applyAppVersionBadges();
     ensureConfirmModalMounted();
     ensureCloudConflictModalMounted();
     ensureSyncModalMounted();
@@ -3483,10 +3494,12 @@
   }
 
   const MabiSync = {
+    APP_VERSION,
     STORAGE_KEY,
     SYNC_CFG_KEY,
     DEFAULT_CHARACTERS,
     init,
+    applyAppVersionBadges,
     getState,
     replaceState,
     saveState,
