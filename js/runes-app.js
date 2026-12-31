@@ -932,6 +932,13 @@
     return avg;
   }
 
+  function getAccessorySkillSlot(rune) {
+    if (!rune || rune.slot !== 'accessory' || !rune.classId) return '';
+    if (rune.skillSlot) return rune.skillSlot;
+    const m = String(rune.skillName || '').match(/^(技能[1-6]|被動)/);
+    return m ? m[1] : '';
+  }
+
   function calcBuildStatsCore(slotMap, options = {}) {
     const char = options.char || getActiveChar();
     const classId = options.classId || char?.classId || 'fighter';
@@ -1001,6 +1008,8 @@
     const duplicates = [];
     const offClassAccessories = [];
     const offClassSlotKeys = new Set();
+    const sameSkillAccConflicts = [];
+    const sameSkillSlotKeys = new Set();
     const incompatibleRunes = [];
     const incompatibleSlotKeys = new Set();
     const equippedRunes = [];
@@ -1020,11 +1029,43 @@
     const uniqueIds = new Set(equippedRunes.map((x) => x.rune.id));
     const raidGroupCounts = {};
     const raidConflictNames = [];
-    equippedRunes.forEach(({ rune }) => {
+    const accSkillGroups = new Map();
+    const seenFirstPassAccKeys = new Set();
+    equippedRunes.forEach(({ slotKey, slotType, rune }) => {
       if (rune.raidExclusiveGroup) {
         raidGroupCounts[rune.raidExclusiveGroup] = (raidGroupCounts[rune.raidExclusiveGroup] || 0) + 1;
       }
+      if ((slotType === 'accessory' || rune.slot === 'accessory') && rune.classId === classId) {
+        const ak = rune.accKey ? `${rune.classId}:${rune.accKey}` : rune.id;
+        if (seenFirstPassAccKeys.has(ak)) return; // Exact duplicate handled separately by duplicates
+        seenFirstPassAccKeys.add(ak);
+        const sk = getAccessorySkillSlot(rune);
+        if (sk && sk !== '被動') {
+          if (!accSkillGroups.has(sk)) {
+            accSkillGroups.set(sk, {
+              skillSlot: sk,
+              skillLabel: rune.skillName || sk,
+              slotKeys: [],
+              names: [],
+            });
+          }
+          const grp = accSkillGroups.get(sk);
+          grp.slotKeys.push(slotKey);
+          grp.names.push(rune.name);
+        }
+      }
     });
+    accSkillGroups.forEach((grp) => {
+      if (grp.slotKeys.length > 1) {
+        grp.slotKeys.forEach((k) => sameSkillSlotKeys.add(k));
+        sameSkillAccConflicts.push({
+          skillSlot: grp.skillSlot,
+          skillLabel: grp.skillLabel,
+          names: [...new Set(grp.names)],
+        });
+      }
+    });
+    const hasSameSkillAccConflict = sameSkillAccConflicts.length > 0;
     const hasRaidConflict = Object.values(raidGroupCounts).some((cnt) => cnt > 1);
     if (hasRaidConflict) {
       equippedRunes.forEach(({ rune }) => {
@@ -1585,6 +1626,9 @@
       duplicateSlotKeys,
       offClassAccessories: [...new Set(offClassAccessories)],
       offClassSlotKeys,
+      hasSameSkillAccConflict,
+      sameSkillAccConflicts,
+      sameSkillSlotKeys,
       incompatibleRunes,
       incompatibleSlotKeys,
       hasRaidConflict,
@@ -2102,8 +2146,9 @@
     const rs = rarityStyle(r.rarity);
     const isDup = stats.duplicateSlotKeys.has(def.key);
     const isOffClass = stats.offClassSlotKeys.has(def.key);
+    const isSameSkill = Boolean(stats.sameSkillSlotKeys && stats.sameSkillSlotKeys.has(def.key));
     const isIncompat = Boolean(stats.incompatibleSlotKeys && stats.incompatibleSlotKeys.has(def.key));
-    const borderCls = isDup || isOffClass || isIncompat ? 'border-ruby' : rs.border;
+    const borderCls = isDup || isOffClass || isSameSkill || isIncompat ? 'border-ruby' : rs.border;
     const isCrossSeason = seasonFilter !== 'ALL' && r.season !== seasonFilter;
 
     const params = stats.params || getCharParams(getActiveChar()?.id);
@@ -2137,6 +2182,8 @@
               ? '<span class="text-ruby-ink font-bold">[重複不生效]</span>'
               : isOffClass
               ? `<span class="text-ruby-ink font-bold">[非${Sync.escapeHtml(activeCls.name)}飾品]</span>`
+              : isSameSkill
+              ? `<span class="text-ruby-ink font-bold">[同技能衝突：${Sync.escapeHtml(getAccessorySkillSlot(r) || '同技')}]</span>`
               : isIncompat
               ? '<span class="text-ruby-ink font-bold">[本職無法觸發]</span>'
               : Sync.escapeHtml(formatRuneStatsBrief(r))
@@ -2263,6 +2310,13 @@
       alerts.push(
         `非「${cls.name}」專屬飾品（${stats.offClassAccessories.join('、')}），請點擊替換。`
       );
+    }
+    if (stats.sameSkillAccConflicts && stats.sameSkillAccConflicts.length > 0) {
+      stats.sameSkillAccConflicts.forEach((c) => {
+        alerts.push(
+          `同技能飾品衝突（${c.names.join('、')} 皆改造「${c.skillLabel}」）：同一技能僅能套用一種飾品變化，請點擊替換其中一顆。`
+        );
+      });
     }
     if (stats.incompatibleRunes && stats.incompatibleRunes.length > 0) {
       const descList = stats.incompatibleRunes.map((x) => `${x.name}：${x.reason}`).join('；');
@@ -2739,6 +2793,14 @@
         .map((id) => Data.findRuneById(id)?.accKey)
         .filter(Boolean)
     );
+    const otherEquippedSkillSlots = new Map();
+    Array.from(otherEquippedIds).forEach((id) => {
+      const er = Data.findRuneById(id);
+      const sk = getAccessorySkillSlot(er);
+      if (er && er.classId === cls.id && sk && sk !== '被動' && !otherEquippedSkillSlots.has(sk)) {
+        otherEquippedSkillSlots.set(sk, er.shortName || er.name);
+      }
+    });
     const isAccPicker = def.type === 'accessory';
 
     const candidates = Data.OFFICIAL_RUNES.filter((r) => r.slot === def.type)
@@ -2756,6 +2818,12 @@
       .map((r) => {
         const isDup =
           otherEquippedIds.has(r.id) || Boolean(r.accKey && otherEquippedAccKeys.has(r.accKey));
+        const rSkillSlot = getAccessorySkillSlot(r);
+        const sameSkillWith =
+          !isDup && isAccPicker && rSkillSlot && rSkillSlot !== '被動'
+            ? otherEquippedSkillSlots.get(rSkillSlot) || ''
+            : '';
+        const isSameSkillConflict = Boolean(sameSkillWith);
         const candidateStats = isAccPicker
           ? null
           : calcBuildStats({ ...currentSlots, [currentPickSlotKey]: r.id }, { char, classId: cls.id, params });
@@ -2777,6 +2845,8 @@
           deltaPct,
           isCurrent: currentSlots[currentPickSlotKey] === r.id,
           isDup,
+          isSameSkillConflict,
+          sameSkillWith,
           isIncompat,
           incompatReason,
           isRaidConflict,
@@ -2786,6 +2856,7 @@
         isAccPicker
           ? Number(b.isCurrent) - Number(a.isCurrent) ||
             Number(a.isDup) - Number(b.isDup) ||
+            Number(a.isSameSkillConflict) - Number(b.isSameSkillConflict) ||
             compareAccessoriesByCommunity(a.rune, b.rune, seasonFilter)
           : Number(a.isIncompat) - Number(b.isIncompat) || b.deltaPct - a.deltaPct
       );
@@ -2803,26 +2874,37 @@
     }
 
     listEl.innerHTML = candidates
-      .map(({ rune, deltaPct, isCurrent, isDup, isIncompat, incompatReason, isRaidConflict }) => {
-        const rs = rarityStyle(rune.rarity);
-        const deltaCls = isIncompat
-          ? 'px-badge px-tone-danger'
-          : deltaPct > 0.05
-          ? 'px-badge px-tone-primary'
-          : deltaPct < -0.05
-          ? 'px-badge px-tone-danger'
-          : 'px-badge px-tone-neutral';
+      .map(
+        ({
+          rune,
+          deltaPct,
+          isCurrent,
+          isDup,
+          isSameSkillConflict,
+          sameSkillWith,
+          isIncompat,
+          incompatReason,
+          isRaidConflict,
+        }) => {
+          const rs = rarityStyle(rune.rarity);
+          const deltaCls = isIncompat
+            ? 'px-badge px-tone-danger'
+            : deltaPct > 0.05
+            ? 'px-badge px-tone-primary'
+            : deltaPct < -0.05
+            ? 'px-badge px-tone-danger'
+            : 'px-badge px-tone-neutral';
 
-        const tagsHtml = (rune.tags || [])
-          .map(
-            (t) =>
-              `<span class="text-[10px] px-1.5 py-0.5 ${tagBadgeStyle(t)}">#${Sync.escapeHtml(
-                t
-              )}</span>`
-          )
-          .join('');
+          const tagsHtml = (rune.tags || [])
+            .map(
+              (t) =>
+                `<span class="text-[10px] px-1.5 py-0.5 ${tagBadgeStyle(t)}">#${Sync.escapeHtml(
+                  t
+                )}</span>`
+            )
+            .join('');
 
-        return `
+          return `
           <button type="button" onclick="RunesApp.equipRuneToSlot('${currentPickSlotKey}', '${rune.id}')" class="w-full text-left p-3 px-card ${
             isCurrent ? 'px-card-active' : ''
           } flex items-center justify-between gap-2.5">
@@ -2837,6 +2919,7 @@
                 ${isCurrent ? '<span class="text-[10px] font-extrabold text-mana-ink">（▶ 目前裝備）</span>' : ''}
                 ${isIncompat ? '<span class="text-[10px] font-bold px-1.5 py-0.5 px-badge px-tone-danger">[本職無法觸發]</span>' : ''}
                 ${isDup ? '<span class="text-[10px] font-bold text-ruby-ink">他格已裝（不疊加）</span>' : ''}
+                ${isSameSkillConflict ? `<span class="text-[10px] font-bold text-ruby-ink">同技能互斥（已裝 ${Sync.escapeHtml(sameSkillWith)}）</span>` : ''}
                 ${isRaidConflict ? '<span class="text-[10px] font-bold text-gold-ink">團本互斥</span>' : ''}
               </div>
               <div class="text-[11px] font-bold text-ink mt-1">
@@ -3323,7 +3406,24 @@
         return;
       }
     } else if (r.slot === 'accessory') {
-      const curAccs = activePinnedRunes.filter((pr) => pr.slot === 'accessory');
+      const rSkillSlot = getAccessorySkillSlot(r);
+      activePinnedRunes
+        .filter(
+          (pr) =>
+            pr.slot === 'accessory' &&
+            ((r.accKey && pr.accKey === r.accKey) ||
+              (rSkillSlot && rSkillSlot !== '被動' && getAccessorySkillSlot(pr) === rSkillSlot))
+        )
+        .forEach((pr) => pinnedSet.delete(pr.id));
+      const curAccs = Array.from(pinnedSet)
+        .map((id) => Data.findRuneById(id))
+        .filter(
+          (pr) =>
+            pr &&
+            pr.slot === 'accessory' &&
+            pr.classId === r.classId &&
+            (top3IncludeCrossSeason || seasonFilter === 'ALL' || pr.season === seasonFilter)
+        );
       if (curAccs.length >= 3) {
         Sync.showToast('飾品最多僅能鎖定 3 顆必帶符文，請先取消其中一顆', 'rose');
         return;
@@ -3464,6 +3564,7 @@
       });
     const pinnedAccs = [];
     const seenPinAccKeys = new Set();
+    const seenPinSkillSlots = new Set();
     byType.accessory
       .filter((r) => pinnedSet.has(r.id))
       .sort((a, b) => compareAccessoriesByCommunity(a, b, seasonFilter))
@@ -3471,7 +3572,10 @@
         if (pinnedAccs.length >= 3) return;
         const ak = r.accKey || r.id;
         if (seenPinAccKeys.has(ak)) return;
+        const sk = getAccessorySkillSlot(r);
+        if (sk && sk !== '被動' && seenPinSkillSlots.has(sk)) return;
         seenPinAccKeys.add(ak);
+        if (sk) seenPinSkillSlots.add(sk);
         pinnedAccs.push(r);
       });
 
@@ -3690,17 +3794,25 @@
         return true;
       });
 
-    // 飾品為技能機制變化（不計入倍率公式）：直接依玩家必帶鎖定＋社群推薦順位填滿 3 格（不與同名跨季飾品重複）
+    // 飾品為技能機制變化（不計入倍率公式）：直接依玩家必帶鎖定＋社群推薦順位填滿 3 格（不與同名跨季飾品或同技能槽飾品衝突）
     const accNeed = Math.max(0, 3 - pinnedAccs.length);
     const chosenRemAccIds = [];
     const usedAccKeys = new Set(pinnedAccs.map((r) => r.accKey || r.id));
+    const usedSkillSlots = new Set(
+      pinnedAccs
+        .map((r) => getAccessorySkillSlot(r))
+        .filter((sk) => sk && sk !== '被動')
+    );
     [...byType.accessory]
       .sort((a, b) => compareAccessoriesByCommunity(a, b, seasonFilter))
       .forEach((r) => {
         if (chosenRemAccIds.length >= accNeed) return;
         const ak = r.accKey || r.id;
         if (usedAccKeys.has(ak)) return;
+        const sk = getAccessorySkillSlot(r);
+        if (sk && sk !== '被動' && usedSkillSlots.has(sk)) return;
         usedAccKeys.add(ak);
+        if (sk && sk !== '被動') usedSkillSlots.add(sk);
         chosenRemAccIds.push(r.id);
       });
     const accCombos = [[...pinnedAccs.map((r) => r.id), ...chosenRemAccIds]];
